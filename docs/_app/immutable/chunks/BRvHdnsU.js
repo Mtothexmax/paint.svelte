@@ -2476,52 +2476,55 @@ void main()
 
     uniform sampler2D uTexture;
     uniform highp vec4 uInputSize;
-    uniform float uShrink;
+    uniform highp vec4 uInputClamp;
+    uniform vec3 uMatchColor;
+    uniform float uTolerance;
+    uniform float uDiagonal;
+
+    const float EMPTY = 0.5 / 255.0;
+
+    bool isEmpty(vec2 offset)
+    {
+        vec2 uv = vTextureCoord + offset * uInputSize.zw;
+        // Outside the layer/canvas does not count as an edge.
+        if (uv.x < uInputClamp.x || uv.y < uInputClamp.y ||
+            uv.x > uInputClamp.z || uv.y > uInputClamp.w) return false;
+        return texture(uTexture, uv).a <= EMPTY;
+    }
 
     void main()
     {
         vec4 original = texture(uTexture, vTextureCoord);
-        float shrink = clamp(uShrink, 0.0, 25.0);
-
-        if (shrink <= 0.001)
+        if (original.a <= EMPTY)
         {
             finalColor = original;
             return;
         }
 
-        vec2 px = uInputSize.zw;
-        float erodedAlpha = original.a;
+        // Texture is premultiplied; compare straight colour like the bucket does.
+        vec3 straight = original.rgb / original.a;
+        vec3 diff = abs(straight - uMatchColor);
+        bool matches = max(diff.r, max(diff.g, diff.b)) <= uTolerance + 0.0001;
 
-        // Direkter, stabiler Loop bis 25 (garantiert keine Aussetzer)
-        for (int y = -25; y <= 25; y++)
+        if (matches)
         {
-            float fy = float(y);
-            if (abs(fy) > shrink) continue;
-
-            for (int x = -25; x <= 25; x++)
+            bool touchesEdge =
+                isEmpty(vec2(1.0, 0.0)) || isEmpty(vec2(-1.0, 0.0)) ||
+                isEmpty(vec2(0.0, 1.0)) || isEmpty(vec2(0.0, -1.0));
+            if (!touchesEdge && uDiagonal > 0.5)
             {
-                float fx = float(x);
-                if (abs(fx) > shrink) continue;
-
-                // length() sorgt dafür, dass Kreise rund bleiben statt zu Rauten zu werden
-                if (length(vec2(fx, fy)) <= shrink)
-                {
-                    vec2 offset = vec2(fx, fy) * px;
-                    float neighborAlpha = texture(uTexture, vTextureCoord + offset).a;
-                    erodedAlpha = min(erodedAlpha, neighborAlpha);
-                }
+                touchesEdge =
+                    isEmpty(vec2(1.0, 1.0)) || isEmpty(vec2(-1.0, 1.0)) ||
+                    isEmpty(vec2(1.0, -1.0)) || isEmpty(vec2(-1.0, -1.0));
+            }
+            if (touchesEdge)
+            {
+                finalColor = vec4(0.0);
+                return;
             }
         }
 
-        if (erodedAlpha <= 0.0001)
-        {
-            finalColor = vec4(0.0);
-            return;
-        }
-
-        // Farb-Invarianz wahren (keine weißen Ränder bei bunten Objekten)
-        float ratio = original.a > 0.0001 ? erodedAlpha / original.a : 0.0;
-        finalColor = vec4(original.rgb * ratio, erodedAlpha);
+        finalColor = original;
     }
 `,Zi=`
     precision highp float;
@@ -2530,64 +2533,64 @@ void main()
 
     uniform sampler2D uTexture;
     uniform highp vec4 uInputSize;
-    uniform float uBlur;
+    uniform highp vec4 uInputClamp;
+    uniform float uRadius;
+    uniform float uOffset;
+
+    const int MAX_R = 51;
+    const float EMPTY = 0.5 / 255.0;
 
     void main()
     {
         vec4 original = texture(uTexture, vTextureCoord);
-        float radius = clamp(uBlur, 0.0, 25.0);
+        float radius = clamp(uRadius, 0.0, 25.0);
+        float offset = clamp(uOffset, 0.0, 25.0);
 
-        if (radius <= 0.001)
+        if ((radius < 0.5 && offset < 0.5) || original.a <= EMPTY)
         {
             finalColor = original;
             return;
         }
 
         vec2 px = uInputSize.zw;
-        float sigma = max(radius * 0.5, 0.0001);
+        // Search out to offset + radius + 1: anything further from the edge is untouched.
+        float limit = offset + radius + 1.0;
+        float minDist = limit;
 
-        float sum = 0.0;
-        float weightSum = 0.0;
-        vec3 colorSum = vec3(0.0);
-
-        for (int y = -25; y <= 25; y++)
+        for (int y = -MAX_R; y <= MAX_R; y++)
         {
             float fy = float(y);
-            if (abs(fy) > radius) continue;
+            if (abs(fy) >= minDist) continue;
 
-            for (int x = -25; x <= 25; x++)
+            for (int x = -MAX_R; x <= MAX_R; x++)
             {
                 float fx = float(x);
-                if (abs(fx) > radius) continue;
+                if (abs(fx) >= minDist) continue;
 
                 float d = length(vec2(fx, fy));
-                if (d > radius) continue;
+                if (d >= minDist) continue;
 
-                vec2 offset = vec2(fx, fy) * px;
-                vec4 sampleCol = texture(uTexture, vTextureCoord + offset);
+                vec2 uv = vTextureCoord + vec2(fx, fy) * px;
+                // Outside the layer/canvas does not count as an edge (like paint.net).
+                if (uv.x < uInputClamp.x || uv.y < uInputClamp.y ||
+                    uv.x > uInputClamp.z || uv.y > uInputClamp.w) continue;
 
-                float w = exp(-(d * d) / (2.0 * sigma * sigma));
-                sum += sampleCol.a * w;
-                colorSum += sampleCol.rgb * w;
-                weightSum += w;
+                if (texture(uTexture, uv).a <= EMPTY)
+                {
+                    minDist = d;
+                }
             }
         }
 
-        if (weightSum <= 0.0001)
-        {
-            finalColor = original;
-            return;
-        }
+        // Inward offset: pixels within 'offset' of the edge are removed, which
+        // moves the edge inward. Then a linear ramp over 'radius': the first kept
+        // pixel gets 1/(r+1), pixels r+1 or more past the new edge keep full alpha.
+        float factor = clamp((minDist - offset) / (radius + 1.0), 0.0, 1.0);
 
-        float blurredAlpha = sum / weightSum;
-        vec3 blurredRgb = colorSum / weightSum;
-
-        // Silhouette nicht über das Original vergrößern
-        float finalAlpha = min(blurredAlpha, original.a);
-
-        finalColor = vec4(blurredRgb, finalAlpha);
+        // Texture is premultiplied, so scale colour and alpha together.
+        finalColor = original * factor;
     }
-`,Qi={label:`Feather`,icon:`🪶`,params:[{key:`shrink`,label:`Shrink`,min:0,max:25,step:1,default:0},{key:`blur`,label:`Blur`,min:0,max:25,step:1,default:3}],filter:e=>{let t=e.shrink??0,n=e.blur??0;return[W(Xi,{uShrink:{value:t,type:`f32`}},Math.ceil(t)),W(Zi,{uBlur:{value:n,type:`f32`}},Math.ceil(n))]},isNoop:e=>(e.shrink??0)<=0&&(e.blur??0)<=0},$i=n({default:()=>ta}),ea=`
+`,Qi={label:`Feather`,icon:`🪶`,params:[{key:`radius`,label:`Feather Radius`,min:0,max:25,step:1,default:2},{key:`offset`,label:`Inward Offset`,min:0,max:25,step:1,default:0},{key:`colorMatch`,label:`Offset Only Matching Color`,kind:`checkbox`,default:0},{key:`matchColor`,label:`Match Color`,min:0,max:16777215,step:1,default:16777215,kind:`color`},{key:`tolerance`,label:`Tolerance (%)`,min:0,max:100,step:1,default:20}],filter:e=>{let t=e.radius??2,n=Math.round(e.offset??0);if(!(e.colorMatch??0)||n<=0)return W(Zi,{uRadius:{value:t,type:`f32`},uOffset:{value:n,type:`f32`}});let r=Math.max(0,Math.floor(e.matchColor??16777215))&16777215,i=[(r>>16&255)/255,(r>>8&255)/255,(r&255)/255],a=Math.max(0,Math.min(100,e.tolerance??20))/100,o=[];for(let e=0;e<n;e++)o.push(W(Xi,{uMatchColor:{value:[i[0],i[1],i[2]],type:`vec3<f32>`},uTolerance:{value:a,type:`f32`},uDiagonal:{value:+(e%2==0),type:`f32`}}));return t>0&&o.push(W(Zi,{uRadius:{value:t,type:`f32`},uOffset:{value:0,type:`f32`}})),o},isNoop:e=>(e.radius??2)<=0&&(e.offset??0)<=0},$i=n({default:()=>ta}),ea=`
     in vec2 vTextureCoord;
     out vec4 finalColor;
 
