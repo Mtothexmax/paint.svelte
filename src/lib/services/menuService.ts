@@ -31,6 +31,7 @@ export const MENUS: MenuDef[] = [
 		enabled: true,
 		entries: [
 			{ type: 'command', commandId: 'file.new' },
+			{ type: 'command', commandId: 'file.newFromClipboard' },
 			{ type: 'command', commandId: 'file.open' },
 			{ type: 'separator' },
 			{ type: 'command', commandId: 'file.save' },

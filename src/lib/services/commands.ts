@@ -10,6 +10,7 @@ import {
 	closeActiveDocument,
 	createNewDocument,
 	exportActiveDocument,
+	openFromClipboard,
 	openFromPicker
 } from './fileService';
 import type { ViewState } from '../core/document/ImageDocument';
@@ -60,6 +61,11 @@ export function registerBuiltinCommands(): void {
 			label: 'New…',
 			shortcut: 'Ctrl+Alt+N',
 			run: () => openDialog('newImage')
+		},
+		{
+			id: 'file.newFromClipboard',
+			label: 'New From Clipboard',
+			run: () => void openFromClipboard()
 		},
 		{ id: 'file.open', label: 'Open…', shortcut: 'Ctrl+O', run: () => openFromPicker() },
 		{

@@ -18,6 +18,7 @@
 
 	const COMMAND_ICONS: Record<string, string> = {
 		'file.new': '🖼️',
+		'file.newFromClipboard': '📋',
 		'file.open': '📂',
 		'file.save': '💾',
 		'file.copyImage': '📋',

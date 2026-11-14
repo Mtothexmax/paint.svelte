@@ -7,19 +7,20 @@ import { createU8Texture } from './surfaceTexture';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from './EditorRenderer';
 import { extractStraightCanvas } from './readback';
+import { SPRITE_BLENDS } from './SurfaceStore';
 
 /**
- * Renders the (bottom-most visible) layer scaled to fit within `size` and
+ * Renders the whole document (every visible layer, with opacity, blend mode
+ * and live layer effects — like export) scaled to fit within `size` and
  * returns a small detached canvas. Only a tiny region is read back.
+ * Advanced blend modes fall back to normal here; exact enough for a tab icon.
  */
 export function renderThumbnail(
 	renderer: EditorRenderer,
 	doc: ImageDocument,
 	size = 40
 ): HTMLCanvasElement | null {
-	const layer = doc.layers[0];
-	if (!layer) return null;
-	const tex = renderer.surfaces.getTexture(layer.surfaceId);
+	if (!doc.layers.length) return null;
 	const scale = Math.min(size / doc.width, size / doc.height, 1) || 1;
 	const cw = Math.max(1, Math.round(doc.width * scale));
 	const ch = Math.max(1, Math.round(doc.height * scale));
@@ -27,9 +28,16 @@ export function renderThumbnail(
 	const rt = createU8Texture(cw, ch);
 
 	const holder = new Container();
-	const sprite = new Sprite(tex);
-	sprite.scale.set(scale, scale);
-	holder.addChild(sprite);
+	for (const layer of doc.layers) {
+		if (!layer.visible || !renderer.surfaces.has(layer.surfaceId)) continue;
+		const tex = renderer.exportTextureFor(layer) ?? renderer.surfaces.getTexture(layer.surfaceId);
+		const sprite = new Sprite(tex);
+		sprite.alpha = layer.opacity;
+		sprite.blendMode = SPRITE_BLENDS[layer.blendMode] ?? 'normal';
+		sprite.width = cw;
+		sprite.height = ch;
+		holder.addChild(sprite);
+	}
 	renderer.app.renderer.render({ container: holder, target: rt, clear: true });
 
 	// Straight-alpha encode (see extractStraightCanvas).
