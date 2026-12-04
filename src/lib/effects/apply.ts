@@ -54,7 +54,10 @@ export function renderFilterChain(
 export function applyFilterSwap(
 	renderer: EditorRenderer,
 	label: string,
-	makeFilter: () => Filter | Filter[]
+	makeFilter: () => Filter | Filter[],
+	/** Use this doc-sized texture as the input instead of the layer (CPU
+	 * effects pass their finished result with an empty filter chain). */
+	source?: Texture
 ): boolean {
 	const doc = documentRegistry.active;
 	const layer = doc?.activeLayer;
@@ -65,7 +68,7 @@ export function applyFilterSwap(
 	const w = doc.width;
 	const h = doc.height;
 	const before = layer.surfaceId;
-	const src = surfaces.getTexture(before);
+	const src = source ?? surfaces.getTexture(before);
 	const target = createSurfaceTexture(w, h);
 
 	const chain = asFilterChain(makeFilter());
@@ -122,6 +125,12 @@ export function applyEffect(
 ): boolean {
 	if (def.isNoop?.(settings)) return false;
 	cancelFloatingMove();
+	if (def.compute) {
+		// Asynchronous (worker); reported via notices. Imported lazily to keep
+		// this module free of the worker plumbing.
+		void import('./cpu/layerIo').then((m) => m.applyCpuEffect(renderer, def, settings));
+		return true;
+	}
 	if (def.apply) {
 		const ctx: EffectContext = {
 			renderer,

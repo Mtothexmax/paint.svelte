@@ -5,7 +5,7 @@
 // actually open a dialog. Instant-apply adjustments (Auto-Level, Black and
 // White, Sepia, Invert Alpha) have no window to replace and are excluded.
 import { getEditorRenderer } from '../../render/EditorRenderer';
-import { adjustmentEffects, effectById } from '../../effects';
+import { adjustmentEffects, effectById, segmentationEffects } from '../../effects';
 import type { ResolvedEffect } from '../../effects';
 import { openDialog } from '../../services/dialogService';
 import type { DialogKind } from '../../services/dialogService';
@@ -16,8 +16,14 @@ export const adjustmentDialogs: ResolvedEffect[] = adjustmentEffects.filter(
 	(e) => e.params.length > 0 || e.dialog
 );
 
+/** Groups for the ▾ switcher of an adjustment window. */
+export const adjustmentSwitcherGroups: { label: string; effects: ResolvedEffect[] }[] = [
+	{ label: 'Standard', effects: adjustmentDialogs },
+	{ label: 'Segmentation', effects: [...segmentationEffects] }
+];
+
 /** Switcher/stepper order (stable ids). Wraps around both ends. */
-export const adjustmentDialogOrder: string[] = adjustmentDialogs.map((e) => e.id);
+export const adjustmentDialogOrder: string[] = adjustmentSwitcherGroups.flatMap((g) => g.effects.map((e) => e.id));
 
 function step(id: string, delta: 1 | -1): string {
 	const i = adjustmentDialogOrder.indexOf(id);

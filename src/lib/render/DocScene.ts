@@ -495,10 +495,11 @@ this.root.addChild(this.checker);
 	 *
 	 * `filter` is consumed (destroyed) by this call.
 	 */
-	setActiveLayerFilter(filter: Filter | Filter[] | null): void {
+	setActiveLayerFilter(filter: Filter | Filter[] | null, source?: Texture): void {
 		this.clearActiveLayerFilter();
 		const chain = filter ? asFilterChain(filter) : [];
-		if (!chain.length) return;
+		// `source` (CPU effects): a finished doc-sized result shown as-is.
+		if (!chain.length && !source) return;
 
 		const layer = this.doc.activeLayer;
 		const sprite = this.activeLayerSprite();
@@ -518,10 +519,10 @@ this.root.addChild(this.checker);
 
 		// 1) the effect, rendered at document resolution — identical to
 		//    applyFilterSwap's off-screen pass.
-		const source = new Sprite(original);
-		source.filters = chain;
-		surfaces.renderInto(filtered, source, true);
-		source.destroy();
+		const input = new Sprite(source ?? original);
+		if (chain.length) input.filters = chain;
+		surfaces.renderInto(filtered, input, true);
+		input.destroy();
 		for (const f of chain) f.destroy();
 
 		// 2) scope it to the selection (the mask is doc-sized, so it lines up
@@ -552,6 +553,11 @@ this.root.addChild(this.checker);
 			sprite.texture = composed;
 		}
 		this.applySampling();
+	}
+
+	/** True while an effect/adjustment preview is shown on a layer. */
+	hasActiveLayerFilter(): boolean {
+		return this.previewTexture !== null;
 	}
 
 	/** Restores the layer's own texture on its sprite and frees the pooled

@@ -23,17 +23,22 @@
 	import { getEditorRenderer } from '../../render/EditorRenderer';
 	import {
 		ADJUSTMENTS_MENU,
+		SEGMENTATION_MENU,
 		applyEffect,
 		effectById,
-		effectMenusWithEntries
+		effectMenusWithEntries,
+		readActiveLayerPixels,
+		pixelsToSurface
 	} from '../../effects';
-	import type { EffectSettings } from '../../effects';
+	import type { CpuImage, EffectSettings } from '../../effects';
+	import { applyCpuResult, applyCpuEffect } from '../../effects/cpu/layerIo';
+	import { showNotice } from '../../state/ui';
 	import { closeDialog } from '../../services/dialogService';
 	import { getSettings, saveSettings } from '../../services/settingsService';
 	import { rememberLastApplied } from '../../state/repeat';
 	import {
 		adjustmentDialogOrder,
-		adjustmentDialogs,
+		adjustmentSwitcherGroups,
 		attachSwitcherDismiss,
 		switchAdjustment
 	} from './adjustmentSwitcher';
@@ -55,7 +60,7 @@
 
 	// An adjustment window browses ONLY dialog-based adjustments (same ▾ + ‹ ›
 	// chrome as filters, but its own cycle); a filter window browses filters.
-	const isAdjustment = def?.menu === ADJUSTMENTS_MENU;
+	const isAdjustment = def?.menu === ADJUSTMENTS_MENU || def?.menu === SEGMENTATION_MENU;
 	const kindWord = isAdjustment ? 'adjustment' : 'filter';
 
 	// Whole filter list in browser-menu order for the ‹ › steppers.
@@ -71,8 +76,88 @@
 	const prevDef = effectById(prevId);
 	const nextDef = effectById(nextId);
 
+	// --- CPU effects (worker): async preview/apply ---------------------------
+	// The layer is read once per dialog; each settings change cancels the
+	// running computation (debounced), the latest result is kept so Apply
+	// does not recompute it.
+	const isCpu = !!def?.compute;
+	let busy = $state(false);
+	let disposed = false;
+	let cpuSource: CpuImage | null = null;
+	let cpuCtrl: AbortController | null = null;
+	let cpuTimer: ReturnType<typeof setTimeout> | null = null;
+	let cpuResult: { key: string; pixels: Uint8ClampedArray } | null = null;
+
+	async function computeCpu(s: EffectSettings): Promise<Uint8ClampedArray | null> {
+		if (!def?.compute) return null;
+		const key = JSON.stringify(s);
+		if (cpuResult?.key === key) return cpuResult.pixels;
+		cpuCtrl?.abort();
+		const ctrl = new AbortController();
+		cpuCtrl = ctrl;
+		busy = true;
+		try {
+			cpuSource ??= readActiveLayerPixels(getEditorRenderer());
+			if (!cpuSource) return null;
+			const pixels = await def.compute(cpuSource, s, ctrl.signal);
+			if (ctrl.signal.aborted) return null;
+			cpuResult = { key, pixels };
+			return pixels;
+		} catch (err) {
+			if (!ctrl.signal.aborted && !disposed)
+				showNotice(`${def.label} failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+			return null;
+		} finally {
+			if (cpuCtrl === ctrl) {
+				cpuCtrl = null;
+				busy = false;
+			}
+		}
+	}
+
+	function previewCpu() {
+		if (cpuTimer) clearTimeout(cpuTimer);
+		const r = getEditorRenderer();
+		if (!previewOn) {
+			cpuCtrl?.abort();
+			r.setActiveLayerFilterPreview(null);
+			return;
+		}
+		const s = $state.snapshot(settings) as EffectSettings;
+		const key = JSON.stringify(s);
+		cpuTimer = setTimeout(async () => {
+			const pixels = await computeCpu(s);
+			if (!pixels || !cpuSource || disposed || !previewOn) return;
+			const id = await pixelsToSurface(r, pixels, cpuSource.width, cpuSource.height);
+			// Still the newest settings? Otherwise a newer run will show itself.
+			if (!disposed && previewOn && JSON.stringify($state.snapshot(settings)) === key)
+				r.setActiveLayerTexturePreview(r.surfaces.getTexture(id));
+			r.surfaces.dispose(id);
+		}, cpuResult ? 0 : 150);
+	}
+
+	async function applyCpu() {
+		if (!def) return;
+		if (cpuTimer) clearTimeout(cpuTimer);
+		const s = $state.snapshot(settings) as EffectSettings;
+		const pixels = await computeCpu(s);
+		if (!pixels || !cpuSource || disposed) return;
+		const r = getEditorRenderer();
+		r.setActiveLayerFilterPreview(null);
+		if (await applyCpuResult(r, def.label, { pixels, width: cpuSource.width, height: cpuSource.height })) {
+			rememberLastApplied({
+				menu: 'effects',
+				name: def.label,
+				effectId: def.id,
+				apply: () => void applyCpuEffect(getEditorRenderer(), def, s)
+			});
+			closeDialog();
+		}
+	}
+
 	function preview() {
 		if (!def) return;
+		if (isCpu) return previewCpu();
 		const r = getEditorRenderer();
 		if (previewOn && !(def.isNoop?.(settings) ?? false))
 			r.setActiveLayerFilterPreview(def.filter(settings));
@@ -88,6 +173,7 @@
 
 	function apply() {
 		if (!def) return;
+		if (isCpu) return void applyCpu();
 		const r = getEditorRenderer();
 		r.setActiveLayerFilterPreview(null);
 		if (applyEffect(r, def, settings)) {
@@ -123,6 +209,9 @@
 			() => (switcherOpen = false)
 		);
 		return () => {
+			disposed = true;
+			if (cpuTimer) clearTimeout(cpuTimer);
+			cpuCtrl?.abort();
 			detachSwitcher();
 			getEditorRenderer().setActiveLayerFilterPreview(null);
 		};
@@ -145,7 +234,7 @@
 						placement="down"
 						ariaLabel="Replace {kindWord}"
 						isEnabled={() => true}
-						groups={isAdjustment ? [{ label: ADJUSTMENTS_MENU, effects: adjustmentDialogs }] : undefined}
+						groups={isAdjustment ? adjustmentSwitcherGroups : undefined}
 						onPick={switchFilter}
 					/>
 				{/if}
@@ -219,11 +308,12 @@
 				<input type="checkbox" bind:checked={previewOn} onchange={togglePreview} />
 				Preview
 			</label>
+			{#if busy}<span class="filter-busy" aria-live="polite">Computing…</span>{/if}
 		{/snippet}
 
 		{#snippet actions()}
 			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled={noop} onclick={apply}>Apply</button>
+			<button class="btn-primary" disabled={noop} onclick={apply}>{busy ? 'Apply…' : 'Apply'}</button>
 		{/snippet}
 	</MovableDialog>
 {/if}

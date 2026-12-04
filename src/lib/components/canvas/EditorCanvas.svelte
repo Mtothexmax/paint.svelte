@@ -1524,7 +1524,11 @@ let zoomRightHeld = $state(false);
 			firstTouchEvent = null;
 		}
 		touchPoints.set(e.pointerId, screenPoint(e));
-		if (touchPoints.size === 1 && !touchGestureActive && mobileSheetOpen()) {
+		// Same view-only finger while an effect dialog shows its live preview:
+		// a tool action would swap the layer texture back and the preview
+		// would vanish (e.g. the first finger of a pinch starting a stroke).
+		const previewing = ready && getEditorRenderer().hasActiveLayerFilterPreview();
+		if (touchPoints.size === 1 && !touchGestureActive && (mobileSheetOpen() || previewing)) {
 			e.stopImmediatePropagation();
 			e.preventDefault();
 			const p = screenPoint(e);

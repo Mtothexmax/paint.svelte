@@ -11,6 +11,7 @@
 	import { ADJUSTMENTS_MENU, applyFilterSwap, effectById } from '../../effects';
 	import {
 		adjustmentDialogs,
+		adjustmentSwitcherGroups,
 		attachSwitcherDismiss,
 		nextAdjustmentId,
 		prevAdjustmentId,
@@ -229,7 +230,7 @@
 					placement="down"
 					ariaLabel="Replace adjustment"
 					isEnabled={() => true}
-					groups={[{ label: ADJUSTMENTS_MENU, effects: adjustmentDialogs }]}
+					groups={adjustmentSwitcherGroups}
 					onPick={switchAdj}
 				/>
 			{/if}

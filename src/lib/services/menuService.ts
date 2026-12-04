@@ -2,7 +2,7 @@
 // (labels/shortcuts/enabled come from the CommandRegistry); disabled groups are
 // placeholders for future slices.
 
-import { adjustmentEffects, effectMenusWithEntries } from '../effects';
+import { adjustmentEffects, effectMenusWithEntries, segmentationEffects } from '../effects';
 
 /** Adjustment IDs that should run instantly (no dialog) — mapped to their
  *  dedicated `adjustments.*` command instead of the dialog-opening `effects.*`. */
@@ -38,6 +38,11 @@ const STANDARD_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[
 	{ label: 'Invert Colors', commandId: 'adjustments.invertColors', icon: '🔁' }
 ].sort((a, b) => a.label.localeCompare(b.label));
 
+/** Threshold, Adaptive B&W and the clustering/graph segmenters. */
+const SEGMENTATION_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = segmentationEffects.map(
+	(e) => ({ label: e.label, commandId: `effects.${e.id}`, icon: e.icon })
+);
+
 /** AI tools (run fully in the browser). Listed under Adjustments → AI. */
 const AI_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = [
 	{ label: 'Remove Background…', commandId: 'ai.removeBackground', icon: '🪄' },
@@ -52,6 +57,10 @@ export const ADJUSTMENT_GROUPS: { label: string; effects: { id: string; label: s
 	{
 		label: 'Standard',
 		effects: STANDARD_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
+	},
+	{
+		label: 'Segmentation',
+		effects: SEGMENTATION_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
 	},
 	{
 		label: 'AI',
@@ -141,6 +150,8 @@ export const MENUS: MenuDef[] = [
 		// flat entries remain the plain-list fallback / command reference.
 		entries: [
 			...STANDARD_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId })),
+			{ type: 'separator' as const },
+			...SEGMENTATION_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId })),
 			{ type: 'separator' as const },
 			...AI_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId }))
 		]

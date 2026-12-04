@@ -1,0 +1,81 @@
+// Layer: effects/cpu. Moves pixels between the active layer (GPU surface) and
+// CPU effects, and runs a CPU effect end to end (read → worker → apply).
+
+import { documentRegistry } from '../../core/document/registry';
+import type { EditorRenderer } from '../../render/EditorRenderer';
+import { extractStraightBytes } from '../../render/readback';
+import type { SurfaceId } from '../../core/layers/Layer';
+import { showNotice } from '../../state/ui';
+import { applyFilterSwap } from '../apply';
+import type { CpuImage, EffectSettings, ResolvedEffect } from '../types';
+
+/** The active layer's own pixels (no live layer effects) as straight RGBA8
+ * at document size, or null without a document/layer. */
+export function readActiveLayerPixels(renderer: EditorRenderer): CpuImage | null {
+	const doc = documentRegistry.active;
+	const layer = doc?.activeLayer;
+	if (!doc || !layer || !renderer.surfaces.has(layer.surfaceId)) return null;
+	const { pixels, width, height } = extractStraightBytes(
+		renderer,
+		renderer.surfaces.getTexture(layer.surfaceId),
+		doc.width,
+		doc.height
+	);
+	return { pixels, width, height };
+}
+
+/** Uploads straight RGBA8 pixels into a new surface (caller disposes it). */
+export async function pixelsToSurface(
+	renderer: EditorRenderer,
+	pixels: Uint8ClampedArray,
+	width: number,
+	height: number
+): Promise<SurfaceId> {
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	const ctx = canvas.getContext('2d')!;
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
+	const bitmap = await createImageBitmap(canvas);
+	try {
+		return renderer.surfaces.createFromBitmap(bitmap);
+	} finally {
+		bitmap.close();
+	}
+}
+
+/** Applies already computed pixels to the active layer (one undo step,
+ * scoped to the selection). */
+export async function applyCpuResult(
+	renderer: EditorRenderer,
+	label: string,
+	result: CpuImage
+): Promise<boolean> {
+	const doc = documentRegistry.active;
+	if (!doc || doc.width !== result.width || doc.height !== result.height) return false;
+	const id = await pixelsToSurface(renderer, result.pixels, result.width, result.height);
+	try {
+		return applyFilterSwap(renderer, label, () => [], renderer.surfaces.getTexture(id));
+	} finally {
+		renderer.surfaces.dispose(id);
+	}
+}
+
+/** Runs a CPU effect on the active layer and applies the result. */
+export async function applyCpuEffect(
+	renderer: EditorRenderer,
+	def: ResolvedEffect,
+	settings: EffectSettings
+): Promise<boolean> {
+	if (!def.compute) return false;
+	const input = readActiveLayerPixels(renderer);
+	if (!input) return false;
+	showNotice(`${def.label}: computing…`);
+	try {
+		const pixels = await def.compute(input, settings, new AbortController().signal);
+		return await applyCpuResult(renderer, def.label, { pixels, width: input.width, height: input.height });
+	} catch (err) {
+		showNotice(`${def.label} failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+		return false;
+	}
+}

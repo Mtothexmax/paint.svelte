@@ -113,6 +113,21 @@ export interface EffectDefinition {
 	dialog?: string;
 	/** Optional custom apply pipeline; defaults to a generic filter swap. */
 	apply?: (ctx: EffectContext, settings: EffectSettings) => boolean;
+	/**
+	 * CPU effect (graph/cluster algorithms that do not map onto a shader).
+	 * Receives the active layer as STRAIGHT RGBA8 at document size and resolves
+	 * to new pixels of the same size; it runs in a Web Worker and must honour
+	 * `signal`. When set, `filter` is unused: the dialog previews and applies
+	 * the computed pixels (still scoped to the selection like any effect).
+	 */
+	compute?: (input: CpuImage, settings: EffectSettings, signal: AbortSignal) => Promise<Uint8ClampedArray>;
+}
+
+/** Straight-alpha RGBA8 pixels plus their size. */
+export interface CpuImage {
+	pixels: Uint8ClampedArray;
+	width: number;
+	height: number;
 }
 
 /** An EffectDefinition resolved by the registry with derived fields filled in. */

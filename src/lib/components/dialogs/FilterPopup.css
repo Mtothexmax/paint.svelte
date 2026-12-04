@@ -1,3 +1,10 @@
 /* ---- filter popup (FL-Studio-style applied-filter dialog) ---- */
 /* (The .filter-switcher anchor lives in MovableDialog.css so adjustment
    dialogs reusing the switcher chrome get it too.) */
+
+/* CPU effects (segmentation): shown while the worker computes. */
+.filter-busy {
+	margin-left: 10px;
+	color: var(--text-dim);
+	font-size: 12px;
+}

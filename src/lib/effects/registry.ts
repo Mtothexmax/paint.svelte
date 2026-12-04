@@ -40,6 +40,7 @@ const modules = import.meta.glob<{ default?: unknown }>(
 		'./object/*.ts',
 		'./photo/*.ts',
 		'./render/*.ts',
+		'./segmentation/*.ts',
 		'./stylize/*.ts'
 	],
 	{ eager: true }
@@ -96,6 +97,21 @@ export const adjustmentEffects: readonly ResolvedEffect[] = effects.filter(
 	(e) => e.menu === ADJUSTMENTS_MENU
 );
 
+/**
+ * Segmentation (everything in `segmentation/`) is the second group of the
+ * Adjustments menu — Threshold, Adaptive Black & White and the clustering /
+ * graph segmenters. Like the adjustments it is kept out of the Effects menu.
+ */
+export const SEGMENTATION_MENU = 'Segmentation';
+
+/** All segmentation entries, sorted by label. */
+export const segmentationEffects: readonly ResolvedEffect[] = effects.filter(
+	(e) => e.menu === SEGMENTATION_MENU
+);
+
+/** Menus that live under Adjustments instead of Effects. */
+const NOT_EFFECTS = new Set([ADJUSTMENTS_MENU, SEGMENTATION_MENU]);
+
 /** Menu submenu labels that actually have at least one effect. */
 export const effectMenus: readonly string[] = MENU_ORDER.filter((menu) =>
 	effects.some((e) => e.menu.toLowerCase().replace(/[^a-z]/g, '') === menu)
@@ -105,7 +121,7 @@ export const effectMenus: readonly string[] = MENU_ORDER.filter((menu) =>
  * Adjustments group is excluded — it has its own top-level menu. */
 export const effectMenusWithEntries: readonly { label: string; effects: ResolvedEffect[] }[] = [
 	...effects
-		.filter((e) => e.menu !== ADJUSTMENTS_MENU)
+		.filter((e) => !NOT_EFFECTS.has(e.menu))
 		.reduce((map, e) => {
 		const list = map.get(e.menu) ?? [];
 		list.push(e);

@@ -1,1 +1,0 @@
-import"./YfZZzUY7.js";import{r as e}from"../nodes/2.DpwrI6xl.js";export{e as createNewDocument};

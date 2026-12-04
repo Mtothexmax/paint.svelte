@@ -45,7 +45,9 @@
 	let { label, value = $bindable(), min, max, step = 1, default: dflt, unit = '', gradient, centerTick = false, grow = false, oninput, onCommit, ondragchange }: Props = $props();
 
 	let trackEl: HTMLDivElement | undefined = $state();
-	let dragging = false;
+	// $state: drives class:dragging — a plain `let` left the class stuck at
+	// whatever it was during the last re-render (often mid-drag).
+	let dragging = $state(false);
 	let dragNotified = false;
 	let valInput: HTMLInputElement | undefined = $state();
 	/** Timestamp of the last track press — a quick second press belongs to a

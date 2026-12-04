@@ -478,6 +478,18 @@ export class EditorRenderer {
 		this.activeScene?.setActiveLayerFilter(filter);
 	}
 
+	/** Shows a finished doc-sized result (CPU effects) as the active layer's
+	 * preview. The texture is copied — the caller keeps ownership. */
+	setActiveLayerTexturePreview(texture: import('pixi.js').Texture | null): void {
+		if (texture) this.activeScene?.setActiveLayerFilter(null, texture);
+		else this.activeScene?.setActiveLayerFilter(null);
+	}
+
+	/** True while an effect/adjustment dialog shows its live preview. */
+	hasActiveLayerFilterPreview(): boolean {
+		return this.activeScene?.hasActiveLayerFilter() ?? false;
+	}
+
 	/** Call whenever the host element's CSS size changes. */
 	resize(widthCss: number, heightCss: number): void {
 		this.cssWidth = widthCss;
