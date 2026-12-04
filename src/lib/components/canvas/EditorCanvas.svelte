@@ -1453,6 +1453,82 @@ let zoomRightHeld = $state(false);
 		refreshRing(); // zoom changed the on-screen brush size
 	}
 
+	// --- touch: two-finger pinch zoom + pan ---------------------------------
+	// One finger is a normal pointer for the active tool. As soon as a second
+	// finger lands, the first finger's tool action is cancelled (a started
+	// brush stroke is discarded, a selection drag dropped …) and both fingers
+	// only zoom/pan until ALL of them are lifted — a leftover finger never
+	// turns back into a paint stroke mid-gesture.
+	const touchPoints = new Map<number, { x: number; y: number }>();
+	let touchGestureActive = false;
+	let firstTouchEvent: PointerEvent | null = null;
+	let gestureLast: { mid: { x: number; y: number }; dist: number } | null = null;
+
+	function gestureSnapshot(): { mid: { x: number; y: number }; dist: number } | null {
+		const pts = [...touchPoints.values()];
+		if (pts.length < 2) return null;
+		const [a, b] = pts;
+		return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+	}
+
+	function onTouchDownCapture(e: PointerEvent): void {
+		if (e.pointerType !== 'touch') return;
+		touchPoints.set(e.pointerId, screenPoint(e));
+		if (touchPoints.size === 1 && !touchGestureActive) {
+			firstTouchEvent = e; // let the tool handle the first finger
+			return;
+		}
+		// Second (or later) finger: this is a view gesture.
+		e.stopImmediatePropagation();
+		e.preventDefault();
+		if (!touchGestureActive) {
+			touchGestureActive = true;
+			if (firstTouchEvent) cancelPointer(firstTouchEvent);
+			// View-dependent drafts would be orphaned by the zoom (same as the wheel).
+			if (textDraft) void commitTextDraft();
+			if (shapeDraft) cancelShapeDraft();
+			if (lineDraft?.drawing) cancelLineDraft();
+			if (gradientDraft?.drawing) cancelGradientDraft();
+		}
+		try {
+			host.setPointerCapture(e.pointerId);
+		} catch {
+			/* ignore */
+		}
+		gestureLast = gestureSnapshot();
+	}
+
+	function onTouchMoveCapture(e: PointerEvent): void {
+		if (e.pointerType !== 'touch' || !touchPoints.has(e.pointerId)) return;
+		touchPoints.set(e.pointerId, screenPoint(e));
+		if (!touchGestureActive) return;
+		e.stopImmediatePropagation();
+		const now = gestureSnapshot();
+		const doc = documentRegistry.active;
+		if (!now || !gestureLast || !doc || !ready) {
+			gestureLast = now;
+			return;
+		}
+		let view = zoomBy(doc.view, now.mid, now.dist / gestureLast.dist);
+		view = { ...view, panX: view.panX + now.mid.x - gestureLast.mid.x, panY: view.panY + now.mid.y - gestureLast.mid.y };
+		doc.view = view;
+		gestureLast = now;
+		getEditorRenderer().refreshActiveView();
+		syncTransformUi();
+		updateStatus(doc);
+		refreshRing();
+	}
+
+	function onTouchEndCapture(e: PointerEvent): void {
+		if (e.pointerType !== 'touch') return;
+		touchPoints.delete(e.pointerId);
+		if (firstTouchEvent?.pointerId === e.pointerId) firstTouchEvent = null;
+		if (!touchGestureActive) return;
+		e.stopImmediatePropagation();
+		gestureLast = gestureSnapshot();
+		if (touchPoints.size === 0) touchGestureActive = false;
+	}
+
 	function imageFromScreen(sp: { x: number; y: number }): { x: number; y: number } {
 		const doc = documentRegistry.active!;
 		return screenToImage(doc.view, sp.x, sp.y);
@@ -2182,6 +2258,18 @@ function onPointerDown(e: PointerEvent) {
 				}
 			};
 
+			// Touch gestures run in the CAPTURE phase, before any tool sees
+			// the event (registered first, so they also win at-target).
+			host.addEventListener('pointerdown', onTouchDownCapture, true);
+			host.addEventListener('pointermove', onTouchMoveCapture, true);
+			host.addEventListener('pointerup', onTouchEndCapture, true);
+			host.addEventListener('pointercancel', onTouchEndCapture, true);
+			disposers.push(() => {
+				host.removeEventListener('pointerdown', onTouchDownCapture, true);
+				host.removeEventListener('pointermove', onTouchMoveCapture, true);
+				host.removeEventListener('pointerup', onTouchEndCapture, true);
+				host.removeEventListener('pointercancel', onTouchEndCapture, true);
+			});
 			host.addEventListener('wheel', onWheel, { passive: false });
 			host.addEventListener('pointerdown', onPointerDown);
 			host.addEventListener('pointermove', onPointerMove);

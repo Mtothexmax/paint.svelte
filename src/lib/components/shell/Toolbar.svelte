@@ -73,6 +73,12 @@
 		{ id: 'shape', label: 'Shapes', src: ShapesIcon, wide: true }
 	];
 
+	interface Props {
+		/** Phone layout: one horizontally scrollable row, no colour picker. */
+		row?: boolean;
+	}
+	let { row = false }: Props = $props();
+
 	function pickTool(id: string, label: string, placeholder?: boolean): void {
 		if (placeholder) {
 			showNotice(`${label} is not implemented yet.`, 'info');
@@ -81,10 +87,10 @@
 	}
 </script>
 
-<div class="toolbar-flex select-none">
+<div class="toolbar-flex select-none" class:toolbar-row={row}>
 	<div
-		class="grid w-full flex-none content-start"
-		style="grid-template-columns:repeat(2, 40px); justify-content:center; gap:4px; padding:4px;"
+		class={row ? 'toolbar-row-list' : 'grid w-full flex-none content-start'}
+		style={row ? '' : 'grid-template-columns:repeat(2, 40px); justify-content:center; gap:4px; padding:4px;'}
 	>
 		{#each tools as tool (tool.id)}
 			<button
@@ -112,7 +118,7 @@
 			</button>
 		{/each}
 	</div>
-	<ToolbarColorPicker />
+	{#if !row}<ToolbarColorPicker />{/if}
 </div>
 
 <style>

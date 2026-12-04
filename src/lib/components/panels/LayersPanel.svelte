@@ -28,6 +28,8 @@
 	import { layerEffectsPanelOpen, toggleLayerEffectsPanel } from '../../state/ui';
 	import { convertTextToRaster } from '../../services/textService';
 	import TextLayerIcon from '@material-symbols/svg-400/rounded/text_fields.svg?raw';
+	// Touch has no hover: on phones the blend dropdown shows for the active row.
+	import { isMobile } from '../../state/mobile';
 	import {
 		removeLayerEffect,
 		toggleLayerEffect,
@@ -554,7 +556,7 @@
 							{/if}
 						</div>
 						<div class="layer-line">
-							{#if row.blendMode !== 'normal' || hoveredId === row.id || focusedBlendId === row.id}
+							{#if row.blendMode !== 'normal' || hoveredId === row.id || focusedBlendId === row.id || ($isMobile && row.active)}
 								<span class="layer-blend-wrap">
 								<select
 									class="layer-blend"
