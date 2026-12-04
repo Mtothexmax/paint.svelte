@@ -14,6 +14,7 @@ export type DialogKind =
 	| 'paste'
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
+	| 'aiDocShadow'
 	| null;
 
 export interface DialogState {
@@ -64,6 +65,11 @@ export interface PasteDialogPayload {
 
 /** Payload for the 'aiBackgroundRemoval' dialog: source layer snapshot. */
 export interface AiBackgroundRemovalPayload {
+	layerId: string;
+}
+
+/** Payload for the 'aiDocShadow' dialog: source layer snapshot. */
+export interface AiDocShadowPayload {
 	layerId: string;
 }
 

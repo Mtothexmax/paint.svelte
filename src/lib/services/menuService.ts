@@ -17,7 +17,9 @@ export type MenuEntry =
 	| { type: 'command'; commandId: string }
 	| { type: 'disabled'; label: string; shortcut?: string }
 	| { type: 'separator' }
-	| { type: 'submenu'; label: string; entries: MenuEntry[] };
+	| { type: 'submenu'; label: string; entries: MenuEntry[] }
+	/** One row with several inline buttons, e.g. "Save as PNG / JPG". */
+	| { type: 'split'; icon?: string; parts: { commandId: string; label: string }[] };
 
 export interface MenuDef {
 	label: string;
@@ -34,7 +36,14 @@ export const MENUS: MenuDef[] = [
 			{ type: 'command', commandId: 'file.newFromClipboard' },
 			{ type: 'command', commandId: 'file.open' },
 			{ type: 'separator' },
-			{ type: 'command', commandId: 'file.save' },
+			{
+				type: 'split',
+				icon: '💾',
+				parts: [
+					{ commandId: 'file.save', label: 'Save as PNG' },
+					{ commandId: 'file.saveJpg', label: 'JPG' }
+				]
+			},
 			{ type: 'command', commandId: 'file.copyImage' },
 			{ type: 'separator' },
 			{ type: 'command', commandId: 'file.close' }
@@ -130,6 +139,9 @@ export const MENUS: MenuDef[] = [
 	{
 		label: 'AI Models',
 		enabled: true,
-		entries: [{ type: 'command', commandId: 'ai.removeBackground' }]
+		entries: [
+			{ type: 'command', commandId: 'ai.removeBackground' },
+			{ type: 'command', commandId: 'ai.removeDocShadows' }
+		]
 	}
 ];

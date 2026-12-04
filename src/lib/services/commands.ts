@@ -70,9 +70,15 @@ export function registerBuiltinCommands(): void {
 		{ id: 'file.open', label: 'Open…', shortcut: 'Ctrl+O', run: () => openFromPicker() },
 		{
 			id: 'file.save',
-			label: 'Save As PNG…',
+			label: 'Save as PNG',
 			shortcut: 'Ctrl+S',
-			run: () => void exportActiveDocument(),
+			run: () => void exportActiveDocument('png'),
+			isEnabled: hasDoc
+		},
+		{
+			id: 'file.saveJpg',
+			label: 'Save as JPG',
+			run: () => void exportActiveDocument('jpg'),
 			isEnabled: hasDoc
 		},
 		{
@@ -242,6 +248,17 @@ export function registerBuiltinCommands(): void {
 				const layer = doc?.activeLayer;
 				if (!doc || !layer) return;
 				openDialog('aiBackgroundRemoval', { layerId: layer.id });
+			},
+			isEnabled: () => !!documentRegistry.active?.activeLayer
+		},
+		{
+			id: 'ai.removeDocShadows',
+			label: 'Remove Document Shadows…',
+			run: () => {
+				const doc = documentRegistry.active;
+				const layer = doc?.activeLayer;
+				if (!doc || !layer) return;
+				openDialog('aiDocShadow', { layerId: layer.id });
 			},
 			isEnabled: () => !!documentRegistry.active?.activeLayer
 		}

@@ -464,6 +464,17 @@ let zoomRightHeld = $state(false);
 	let textValue = $state('');
 	let textAreaEl: HTMLTextAreaElement | undefined = $state();
 
+	// The canvas frames the active text layer; hide that frame while the
+	// editor overlay sits on top of it.
+	$effect(() => {
+		const editing = !!textDraft;
+		try {
+			getEditorRenderer().setTextBoxSuppressed(editing);
+		} catch {
+			/* renderer not ready yet */
+		}
+	});
+
 	/** Syncs the text style controls (and fg colour) from stored content. */
 	function applyTextStyle(t: TextContent): void {
 		textFontFamily.set(t.family || 'Arial');

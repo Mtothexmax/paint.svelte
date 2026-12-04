@@ -38,7 +38,8 @@ import wasmJsepMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url'
 import wasmJsepWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url';
 
 let wasmConfigured = false;
-function configureWasm(): void {
+/** Points ORT at the bundled WASM runtime (idempotent; shared by all AI features). */
+export function configureWasm(): void {
 	if (wasmConfigured) return;
 	wasmConfigured = true;
 	// Pinned in every debug transcript: exact runtime build matters for
@@ -123,14 +124,15 @@ export interface DownloadProgress {
 	totalBytes: number | null;
 }
 
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 	const digest = await crypto.subtle.digest('SHA-256', bytes);
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Fetches model bytes with byte progress. Throws on abort/HTTP errors. */
+/** Fetches model bytes with byte progress. Throws on abort/HTTP errors.
+ * Generic over any pinned Hugging Face file (also used by doc-shadow). */
 export async function downloadModelBytes(
-	model: PinnedModel,
+	model: Pick<PinnedModel, 'repo' | 'revision' | 'file' | 'byteSize'>,
 	onProgress: (p: DownloadProgress) => void,
 	signal: AbortSignal
 ): Promise<ArrayBuffer> {

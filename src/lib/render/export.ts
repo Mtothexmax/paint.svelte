@@ -118,6 +118,35 @@ export async function documentToPngBlob(
 	}
 }
 
+/**
+ * Composites the document like `exportPng`, flattens it onto white (JPEG has
+ * no alpha channel) and downloads it as `<name>.jpg`.
+ */
+export async function exportJpg(
+	renderer: EditorRenderer,
+	doc: ImageDocument,
+	quality = 0.92
+): Promise<void> {
+	const composite = compositeDocumentToCanvas(renderer, doc);
+	try {
+		const flat = document.createElement('canvas');
+		flat.width = composite.canvas.width;
+		flat.height = composite.canvas.height;
+		const g = flat.getContext('2d');
+		if (!g) throw new Error('2D canvas unavailable.');
+		g.fillStyle = '#ffffff';
+		g.fillRect(0, 0, flat.width, flat.height);
+		g.drawImage(composite.canvas, 0, 0);
+		const blob = await new Promise<Blob>((resolve, reject) =>
+			flat.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode JPEG.'))), 'image/jpeg', quality)
+		);
+		const baseName = doc.name.replace(/\.[^.]+$/, '');
+		downloadBlob(blob, `${baseName}.jpg`);
+	} finally {
+		destroyComposite(composite);
+	}
+}
+
 /** Writes the whole composited document to the SYSTEM clipboard as PNG
  * (readable by external image editors) — pixel-identical to Save As PNG.
  * Rejects if the Clipboard API or a permission is unavailable. */

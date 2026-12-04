@@ -1,1 +1,0 @@
-import"./BRvHdnsU.js";import{r as e}from"../nodes/2.BI5DHkne.js";export{e as createNewDocument};

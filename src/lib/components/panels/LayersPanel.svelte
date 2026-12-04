@@ -27,10 +27,14 @@
 	import { openMenu } from '../../state/contextMenu';
 	import { layerEffectsPanelOpen, toggleLayerEffectsPanel } from '../../state/ui';
 	import { convertTextToRaster } from '../../services/textService';
+	import TextLayerIcon from '@material-symbols/svg-400/rounded/text_fields.svg?raw';
 	import {
 		removeLayerEffect,
 		toggleLayerEffect,
-		bakeLayerEffects
+		bakeLayerEffects,
+		copyLayerEffects,
+		pasteLayerEffects,
+		hasCopiedEffects
 	} from '../../services/layerEffectsService';
 	import { openDialog } from '../../services/dialogService';
 	import { effectMenusWithEntries } from '../../effects';
@@ -51,11 +55,120 @@
 	let editingName = $state('');
 	let editInput: HTMLInputElement | null = $state(null);
 
+	// --- multi-selection (Windows Explorer style) ------------------------
+	// The ACTIVE layer is still the single one tools paint on; `selectedIds`
+	// is the set of highlighted rows that panel actions (delete, duplicate,
+	// paste effects) apply to. It always contains the active layer.
+	let selectedIds = $state<string[]>([]);
+	/** Row a Shift range starts from (last plain / Ctrl click). */
+	let anchorId: string | null = null;
+
 	function refresh() {
 		const doc = documentRegistry.active;
 		rows = doc ? layerRows(doc) : [];
 		const active = doc?.activeLayer;
 		opacityVal = active ? Math.round(active.opacity * 100) : 100;
+		// Drop deleted layers; an active layer changed from elsewhere (undo,
+		// new layer, …) that is not part of the selection resets it.
+		const ids = new Set(rows.map((r) => r.id));
+		let sel = selectedIds.filter((id) => ids.has(id));
+		if (active && !sel.includes(active.id)) sel = [active.id];
+		if (sel.length !== selectedIds.length || sel.some((id, i) => id !== selectedIds[i])) selectedIds = sel;
+		if (anchorId && !ids.has(anchorId)) anchorId = null;
+	}
+
+	/** Visual-order ids between two rows (inclusive). */
+	function rangeIds(fromId: string, toId: string): string[] {
+		const a = rows.findIndex((r) => r.id === fromId);
+		const b = rows.findIndex((r) => r.id === toId);
+		if (a < 0 || b < 0) return [toId];
+		const [lo, hi] = a < b ? [a, b] : [b, a];
+		return rows.slice(lo, hi + 1).map((r) => r.id);
+	}
+
+	/**
+	 * Row click like Windows Explorer:
+	 *  - click: select only this row
+	 *  - Ctrl+click: add / remove this row
+	 *  - Shift+click: select the range from the anchor row to this one
+	 *  - Ctrl+Shift+click: add that range to the current selection
+	 */
+	function onRowClick(row: LayerRow, e: MouseEvent): void {
+		const ctrl = e.ctrlKey || e.metaKey;
+		const shift = e.shiftKey;
+		if (shift && anchorId) {
+			const range = rangeIds(anchorId, row.id);
+			selectedIds = ctrl ? [...new Set([...selectedIds, ...range])] : range;
+			selectLayer(row.id);
+			return;
+		}
+		if (ctrl) {
+			anchorId = row.id;
+			if (selectedIds.includes(row.id)) {
+				if (selectedIds.length === 1) return; // keep at least one
+				selectedIds = selectedIds.filter((id) => id !== row.id);
+				if (row.active) selectLayer(selectedIds[selectedIds.length - 1]);
+			} else {
+				selectedIds = [...selectedIds, row.id];
+				selectLayer(row.id);
+			}
+			return;
+		}
+		anchorId = row.id;
+		selectedIds = [row.id];
+		selectLayer(row.id);
+	}
+
+	/** Selected layers in panel order (top-most first). */
+	function selectedRows(): LayerRow[] {
+		return rows.filter((r) => selectedIds.includes(r.id));
+	}
+
+	/** The rows an action on `row` applies to: the whole selection when the row
+	 * is part of it, otherwise just that row. */
+	function targetsFor(row: LayerRow): LayerRow[] {
+		return selectedIds.includes(row.id) ? selectedRows() : [row];
+	}
+
+	function deleteSelected(): void {
+		// Never delete every layer: keep the bottom-most one if all are selected.
+		let ids = selectedRows().map((r) => r.id);
+		if (ids.length >= rows.length) ids = ids.slice(0, rows.length - 1);
+		for (const id of ids) deleteLayer(id);
+	}
+
+	function duplicateSelected(): void {
+		// Bottom-most first so each copy lands right above its source.
+		for (const r of [...selectedRows()].reverse()) duplicateLayer(r.id);
+	}
+
+	/** Right-click on the fx button: copy / paste the effect chain. */
+	function onFxContextMenu(e: MouseEvent, row: LayerRow): void {
+		e.preventDefault();
+		e.stopPropagation();
+		const targets = targetsFor(row);
+		if (!selectedIds.includes(row.id)) {
+			anchorId = row.id;
+			selectedIds = [row.id];
+		}
+		selectLayer(row.id);
+		const many = targets.length > 1;
+		openMenu(e.clientX, e.clientY, [
+			{
+				type: 'action',
+				label: 'Copy Effects',
+				disabled: row.effectCount === 0,
+				action: () => copyLayerEffects(row.id)
+			},
+			{
+				type: 'action',
+				label: many ? `Paste Effects to ${targets.length} Layers` : 'Paste Effects',
+				disabled: !hasCopiedEffects(),
+				action: () => {
+					for (const t of targets) pasteLayerEffects(t.id);
+				}
+			}
+		]);
 	}
 	function attach() {
 		unsubHist?.();
@@ -113,6 +226,13 @@
 	 * name is derived from the text content by the text service). */
 	function startRename(row: LayerRow, e: MouseEvent): void {
 		e.stopPropagation();
+		// With Ctrl/Shift the name click is a selection click, not a rename.
+		if (e.ctrlKey || e.metaKey || e.shiftKey) {
+			onRowClick(row, e);
+			return;
+		}
+		anchorId = row.id;
+		selectedIds = [row.id];
 		selectLayer(row.id);
 		if (row.isText) return;
 		editingId = row.id;
@@ -199,6 +319,11 @@
 	function onRowContextMenu(e: MouseEvent, row: LayerRow): void {
 		e.preventDefault();
 		e.stopPropagation();
+		// Right-click outside the selection selects just that row (Explorer).
+		if (!selectedIds.includes(row.id)) {
+			anchorId = row.id;
+			selectedIds = [row.id];
+		}
 		selectLayer(row.id);
 
 		const items: import('../../state/contextMenu').ContextItem[] = [];
@@ -331,12 +456,9 @@
 			>⇩</button>
 			<button
 				class="mini-btn"
-				title="Duplicate active layer"
+				title={selectedIds.length > 1 ? 'Duplicate selected layers' : 'Duplicate active layer'}
 				disabled={!activeRow()}
-				onclick={() => {
-					const active = activeRow();
-					if (active) duplicateLayer(active.id);
-				}}
+				onclick={duplicateSelected}
 			>⧉</button>
 			<button
 				class="mini-btn"
@@ -352,12 +474,9 @@
 			>↓</button>
 			<button
 				class="mini-btn"
-				title="Delete layer"
+				title={selectedIds.length > 1 ? 'Delete selected layers' : 'Delete layer'}
 				disabled={rows.length <= 1}
-				onclick={() => {
-					const active = rows.find((r) => r.active);
-					if (active) deleteLayer(active.id);
-				}}
+				onclick={deleteSelected}
 			>🗑</button>
 		</div>
 	</div>
@@ -373,12 +492,17 @@
 				<div
 					class="layer-row"
 					class:on={row.active}
+					class:multi={!row.active && selectedIds.includes(row.id)}
 					class:dim={!row.visible}
 					class:dragging={draggedId === row.id}
 					class:drop-before={dropTarget?.id === row.id && dropTarget.before}
 					class:drop-after={dropTarget?.id === row.id && !dropTarget.before}
 					draggable="true"
-					onclick={() => selectLayer(row.id)}
+					onclick={(e) => onRowClick(row, e)}
+					onmousedown={(e) => {
+						// Shift-click would otherwise highlight page text.
+						if (e.shiftKey) e.preventDefault();
+					}}
 					oncontextmenu={(e) => onRowContextMenu(e, row)}
 					ondragstart={(e) => onRowDragStart(e, row.id)}
 					ondragover={(e) => onRowDragOver(e, row.id)}
@@ -426,7 +550,7 @@
 									class:renameable={!row.isText}
 									title={row.isText ? 'Text layers cannot be renamed' : 'Click to rename'}
 									onclick={(e) => startRename(row, e)}
-								>{row.name}</span>
+								>{#if row.isText}<span class="layer-text-ic" aria-label="Text layer">{@html TextLayerIcon}</span>{row.name.replace(/^Text Layer:\s*/, '')}{:else}{row.name}{/if}</span>
 							{/if}
 						</div>
 						<div class="layer-line">
@@ -457,12 +581,19 @@
 						class="layer-fx"
 						class:on={$layerEffectsPanelOpen}
 						class:hasFx={row.effectCount > 0}
-						title="Toggle the layer-effects panel"
+						title="Toggle the layer-effects panel (right-click: copy / paste effects)"
 						onclick={(e) => {
 							e.stopPropagation();
+							anchorId = row.id;
+							selectedIds = [row.id];
+							// Panel already open on ANOTHER layer: switch it to this
+							// layer instead of closing it. Only the active layer's fx
+							// button toggles the panel.
+							const switching = $layerEffectsPanelOpen && !row.active;
 							selectLayer(row.id);
-							toggleLayerEffectsPanel();
+							if (!switching) toggleLayerEffectsPanel();
 						}}
+						oncontextmenu={(e) => onFxContextMenu(e, row)}
 					>fx{#if row.effectCount > 0}<span class="layer-fx-n">{row.effectCount}</span>{/if}</button>
 				</div>
 			{/each}

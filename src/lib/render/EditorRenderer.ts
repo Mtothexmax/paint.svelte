@@ -8,6 +8,7 @@ import { documentRegistry, RegistryEvents } from '../core/document/registry';
 import type { Point } from '../core/geometry';
 import type { SurfaceId, Layer } from '../core/layers/Layer';
 import { DocScene } from './DocScene';
+import { installPixiBlendFix } from './pixiBlendFix';
 import { SurfaceStore } from './SurfaceStore';
 import { affinePoint } from './affine';
 import { selectionOutlinePoints, traceSelectionOutline } from './selection';
@@ -41,6 +42,8 @@ export class EditorRenderer {
 	}
 
 	async init(canvas: HTMLCanvasElement): Promise<void> {
+		// Must run before any BlendModeFilter exists (see pixiBlendFix.ts).
+		installPixiBlendFix();
 		const app = new Application();
 		await app.init({
 			canvas,
@@ -161,6 +164,11 @@ export class EditorRenderer {
 	 * when a stroke begins so the preview composites at the right z-position. */
 	setStrokeOverlayPosition(): void {
 		this.activeScene?.setStrokeOverlayPosition();
+	}
+
+	/** Hides the text-layer frame on every scene while the text editor is open. */
+	setTextBoxSuppressed(suppressed: boolean): void {
+		for (const scene of this.scenes.values()) scene.setTextBoxSuppressed(suppressed);
 	}
 
 	/** Rebuilds the active scene's layer sprites (e.g. after a surface swap). */

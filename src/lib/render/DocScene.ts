@@ -132,7 +132,14 @@ export class DocScene {
 	private readonly antsTick = (dt: number) => {
 		this.antsOffset += ANT_ANIM_SPEED * dt;
 		if (this.outlineLoops && this.outlineDashed) this.strokeOutline();
+		this.updateTextBox();
 	};
+	/** Frame around the active text layer's text (image space). */
+	private textBox = new Graphics();
+	/** Hidden while the text editor overlay is open on top of it. */
+	private textBoxSuppressed = false;
+	/** Cache key of the last drawn frame — only re-stroked when it changes. */
+	private textBoxKey = '';
 	private antsTickerBound = false;
 
 	constructor(doc: ImageDocument, surfaces: SurfaceStore, darkChecker = false) {
@@ -148,6 +155,7 @@ this.root.addChild(this.checker);
 			this.rebuildLayers(surfaces);
 		this.veil.addChild(this.tintShape);
 		this.top.addChild(this.veil);
+		this.top.addChild(this.textBox);
 		this.top.addChild(this.ants);
 		this.top.addChild(this.transformHandles);
 		this.root.addChild(this.top);
@@ -652,7 +660,54 @@ this.root.addChild(this.checker);
 		pass(0x111111, ANT_CORE_SCREEN); // dark core on top
 	}
 
-	showTransformHandles(bounds: { x: number; y: number; width: number; height: number } | null): void {
+	/** Hides/shows the text-layer frame (e.g. while the text editor is open). */
+	setTextBoxSuppressed(suppressed: boolean): void {
+		this.textBoxSuppressed = suppressed;
+		this.updateTextBox();
+	}
+
+	/**
+	 * Draws a frame around the text of the active layer when it is a text
+	 * layer. The layout box is the stored raster box minus the bleed pad that
+	 * rasterizeText adds on every side. Re-stroked only when the box, the zoom
+	 * or the visibility changes.
+	 */
+	private updateTextBox(): void {
+		const layer = this.doc.layers.find((l) => l.id === this.doc.activeLayerId);
+		const t = !this.textBoxSuppressed && layer?.kind === 'text' && layer.visible ? layer.text : undefined;
+		let key = '';
+		let x = 0;
+		let y = 0;
+		let w = 0;
+		let h = 0;
+		if (t) {
+			const pad = Math.ceil(t.size * 0.5);
+			x = t.x;
+			y = t.y;
+			w = Math.max(1, t.width - pad * 2);
+			h = Math.max(1, t.height - pad * 2);
+			key = `${x},${y},${w},${h},${this.zoom}`;
+		}
+		if (key === this.textBoxKey) return;
+		this.textBoxKey = key;
+		this.textBox.clear();
+		if (!t) return;
+		const z = Math.max(this.zoom, 1e-4);
+		// A few screen px of breathing room around the glyphs.
+		const m = 3 / z;
+		const loop: Point[] = [
+			{ x: x - m, y: y - m },
+			{ x: x + w + m, y: y - m },
+			{ x: x + w + m, y: y + h + m },
+			{ x: x - m, y: y + h + m }
+		];
+		addClosedLoop(this.textBox, loop);
+		this.textBox.stroke({ width: ANT_HALO_SCREEN / z, color: 0xffffff, alpha: 0.9, join: 'miter' });
+		addDashedLoop(this.textBox, loop, ANT_DASH_ON_SCREEN / z, ANT_DASH_OFF_SCREEN / z);
+		this.textBox.stroke({ width: ANT_CORE_SCREEN / z, color: 0x3b82f6, alpha: 1, cap: 'butt', join: 'miter' });
+	}
+
+	showTransformHandles(bounds:{ x: number; y: number; width: number; height: number } | null): void {
 		this.transformHandles.clear();
 		this.transformHandles.visible = !!bounds;
 		if (!bounds) return;

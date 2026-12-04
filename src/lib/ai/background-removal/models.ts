@@ -86,8 +86,9 @@ export const MODELS: Record<BackgroundRemovalQuality, PinnedModel> = {
  * opt-in and must never download without the user selecting it. */
 export const DEFAULT_QUALITY: BackgroundRemovalQuality = 'balanced';
 
-/** Stable download URL for a pinned model (follows HF's CDN redirect). */
-export function modelUrl(model: PinnedModel): string {
+/** Stable download URL for a pinned model (follows HF's CDN redirect). Takes
+ * only the fields it needs so other AI features can reuse it. */
+export function modelUrl(model: Pick<PinnedModel, 'repo' | 'revision' | 'file'>): string {
 	return urlOf(model);
 }
 

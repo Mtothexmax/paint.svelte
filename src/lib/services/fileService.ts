@@ -5,7 +5,7 @@ import { newId } from '../core/id';
 import { ImageDocument, type ViewState } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import { MAX_DIMENSION, validateSize } from '../core/limits';
-import { exportPng } from '../render/export';
+import { exportJpg, exportPng } from '../render/export';
 import { decodeClipboardImageBlob } from './clipboardService';
 import { rendererReady } from '../render/EditorRenderer';
 import { fitView } from '../render/Viewport';
@@ -171,8 +171,8 @@ export async function openFromClipboard(): Promise<void> {
 	}
 }
 
-/** Exports the active document as PNG via a download. */
-export async function exportActiveDocument(): Promise<void> {
+/** Exports the active document as PNG (default) or JPG via a download. */
+export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promise<void> {
 	const doc = documentRegistry.active;
 	if (!doc) {
 		showNotice('No document is open.', 'error');
@@ -180,7 +180,8 @@ export async function exportActiveDocument(): Promise<void> {
 	}
 	const renderer = await rendererReady;
 	try {
-		await exportPng(renderer, doc);
+		if (format === 'jpg') await exportJpg(renderer, doc);
+		else await exportPng(renderer, doc);
 	} catch (err) {
 		console.error(err);
 		showNotice('Export failed.', 'error');

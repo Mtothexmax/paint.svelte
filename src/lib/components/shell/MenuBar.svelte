@@ -21,6 +21,7 @@
 		'file.newFromClipboard': '📋',
 		'file.open': '📂',
 		'file.save': '💾',
+		'file.saveJpg': '💾',
 		'file.copyImage': '📋',
 		'file.close': '✖️',
 		'view.zoomIn': '🔍',
@@ -41,6 +42,7 @@
 		'image.canvasSize': '⬜',
 		'image.flatten': '▤',
 		'ai.removeBackground': '🪄',
+		'ai.removeDocShadows': '📄',
 		'adjustments.hueSat': '🌈',
 		'adjustments.invertColors': '🔁',
 		...Object.fromEntries(effects.map((e) => [`effects.${e.id}`, e.icon ?? '✨'])),
@@ -235,6 +237,45 @@
 					{#each menu.entries as entry, i (i)}
 						{#if entry.type === 'separator'}
 							<div class="menu-separator"></div>
+						{:else if entry.type === 'split'}
+							<!-- The whole row is the FIRST command (e.g. Save as PNG); only the
+							     extra parts (e.g. JPG) are their own inline buttons. -->
+							{@const mainId = entry.parts[0].commandId}
+							<div
+								class="menu-item menu-split"
+								class:disabled={!commands.isEnabled(mainId)}
+								role="button"
+								tabindex="0"
+								onclick={() => activate({ type: 'command', commandId: mainId })}
+								onkeydown={(e) => {
+									if (e.key === 'Enter' || e.key === ' ') {
+										e.preventDefault();
+										activate({ type: 'command', commandId: mainId });
+									}
+								}}
+							>
+								<span class="menu-ic">{entry.icon ?? ''}</span>
+								<span class="menu-text">
+									{#each entry.parts as part, k (part.commandId)}
+										{#if k > 0}
+											<span class="menu-split-sep">/</span>
+											<button
+												class="menu-split-btn"
+												disabled={!commands.isEnabled(part.commandId)}
+												onclick={(e) => {
+													e.stopPropagation();
+													activate({ type: 'command', commandId: part.commandId });
+												}}
+											>{part.label}</button>
+										{:else}
+											<span>{part.label}</span>
+										{/if}
+									{/each}
+								</span>
+								{#if commands.shortcut(entry.parts[0].commandId)}
+									<span class="menu-shortcut">{commands.shortcut(entry.parts[0].commandId)}</span>
+								{/if}
+							</div>
 						{:else if entry.type === 'submenu'}
 							{@const subKey = menu.label + '/' + entry.label}
 							<div

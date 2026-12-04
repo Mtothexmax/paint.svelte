@@ -2,7 +2,7 @@
 	// Layer: components. Mounts the currently-open dialog from the dialog store.
 	import { dialog } from '../../services/dialogService';
 	import type { EffectDialogPayload, LayerEffectDialogPayload } from '../../services/dialogService';
-	import type { AiBackgroundRemovalPayload } from '../../services/dialogService';
+	import type { AiBackgroundRemovalPayload, AiDocShadowPayload } from '../../services/dialogService';
 	import NewImageDialog from './NewImageDialog.svelte';
 	import FilterPopup from './FilterPopup.svelte';
 	import LayerEffectDialog from './LayerEffectDialog.svelte';
@@ -16,6 +16,7 @@
 	const CurvesDialog = () => import('./CurvesDialog.svelte');
 	const LevelsDialog = () => import('./LevelsDialog.svelte');
 	const AiBackgroundRemovalDialog = () => import('./AiBackgroundRemovalDialog.svelte');
+	const AiDocShadowDialog = () => import('./AiDocShadowDialog.svelte');
 </script>
 
 {#if $dialog.kind === 'newImage'}
@@ -47,5 +48,9 @@
 {:else if $dialog.kind === 'aiBackgroundRemoval'}
 	{#await AiBackgroundRemovalDialog() then m}
 		<m.default payload={$dialog.payload as AiBackgroundRemovalPayload} />
+	{/await}
+{:else if $dialog.kind === 'aiDocShadow'}
+	{#await AiDocShadowDialog() then m}
+		<m.default payload={$dialog.payload as AiDocShadowPayload} />
 	{/await}
 {/if}
