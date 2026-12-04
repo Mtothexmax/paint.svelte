@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Layer: components/mobile. A bottom sheet: slides up over the canvas, a
-	// tap on the dimmed area or a downward swipe on the grab handle closes it.
+	// tap on the canvas or a downward swipe on the grab handle closes it.
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -35,9 +35,8 @@
 	}
 </script>
 
-{#if open}
-	<button class="m-scrim" aria-label="Close {title}" tabindex="-1" onclick={onClose}></button>
-{/if}
+<!-- No scrim: the canvas above the sheet stays visible and live (pan/zoom;
+     a tap on it closes the sheet — see EditorCanvas). -->
 <section
 	class="m-sheet"
 	class:on={open}

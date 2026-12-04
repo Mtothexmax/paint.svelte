@@ -45,8 +45,11 @@
 		moveToolMode,
 		selectionMode,
 		selectionRatio,
-		showNotice
+		showNotice,
+		layerEffectsPanelOpen,
+		closeLayerEffectsPanel
 	} from '../../state/ui';
+	import { isMobile, mobileSheet, closeMobileSheet } from '../../state/mobile';
 	import { polygonAction } from '../../state/polygon';
 	import { eyedropperSampleMode } from '../../state/eyedropper';
 	import { commitTextDraft as persistTextDraft } from '../../services/textService';
@@ -1471,9 +1474,70 @@ let zoomRightHeld = $state(false);
 		return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
 	}
 
+	// Phone layout with a bottom sheet open: the canvas stays live for the
+	// view (no scrim). One finger pans instead of painting, two fingers
+	// pinch as usual, and a plain tap closes the sheet.
+	let sheetPan: { id: number; last: { x: number; y: number }; start: { x: number; y: number }; moved: boolean } | null =
+		null;
+
+	function mobileSheetOpen(): boolean {
+		return get(isMobile) && (get(mobileSheet) !== null || get(layerEffectsPanelOpen));
+	}
+	function closeMobileSheets(): void {
+		closeMobileSheet();
+		if (get(layerEffectsPanelOpen)) closeLayerEffectsPanel();
+	}
+
+	function applyViewChange(view: ReturnType<typeof zoomBy>): void {
+		const doc = documentRegistry.active;
+		if (!doc) return;
+		doc.view = view;
+		getEditorRenderer().refreshActiveView();
+		syncTransformUi();
+		updateStatus(doc);
+		refreshRing();
+	}
+
 	function onTouchDownCapture(e: PointerEvent): void {
-		if (e.pointerType !== 'touch') return;
+		if (e.pointerType !== 'touch') {
+			// Mouse/pen on a phone-sized window: a click outside the sheet closes it.
+			if (mobileSheetOpen()) {
+				e.stopImmediatePropagation();
+				e.preventDefault();
+				closeMobileSheets();
+			}
+			return;
+		}
+		// The primary touch is the first finger of a fresh contact — no other
+		// finger is on the screen. Anything still tracked is stale (an up/cancel
+		// that never reached the host, e.g. released over another element after
+		// capture was dropped); left in place it would turn every later
+		// one-finger touch into a "second finger" and the tools would never
+		// see a touch again.
+		if (e.isPrimary) {
+			// A stale first finger may still own a tool action: finish it.
+			if (firstTouchEvent && firstTouchEvent.pointerId !== e.pointerId) endPointer(firstTouchEvent);
+			touchPoints.clear();
+			touchGestureActive = false;
+			gestureLast = null;
+			sheetPan = null;
+			firstTouchEvent = null;
+		}
 		touchPoints.set(e.pointerId, screenPoint(e));
+		if (touchPoints.size === 1 && !touchGestureActive && mobileSheetOpen()) {
+			e.stopImmediatePropagation();
+			e.preventDefault();
+			const p = screenPoint(e);
+			sheetPan = { id: e.pointerId, last: p, start: p, moved: false };
+			firstTouchEvent = null;
+			try {
+				host.setPointerCapture(e.pointerId);
+			} catch {
+				/* ignore */
+			}
+			return;
+		}
+		if (sheetPan) sheetPan.moved = true; // a pinch is not a tap
 		if (touchPoints.size === 1 && !touchGestureActive) {
 			firstTouchEvent = e; // let the tool handle the first finger
 			return;
@@ -1500,8 +1564,23 @@ let zoomRightHeld = $state(false);
 
 	function onTouchMoveCapture(e: PointerEvent): void {
 		if (e.pointerType !== 'touch' || !touchPoints.has(e.pointerId)) return;
-		touchPoints.set(e.pointerId, screenPoint(e));
-		if (!touchGestureActive) return;
+		const p = screenPoint(e);
+		touchPoints.set(e.pointerId, p);
+		if (!touchGestureActive) {
+			if (sheetPan?.id !== e.pointerId) return;
+			e.stopImmediatePropagation();
+			if (Math.hypot(p.x - sheetPan.start.x, p.y - sheetPan.start.y) > 8) sheetPan.moved = true;
+			const doc = documentRegistry.active;
+			if (sheetPan.moved && doc && ready) {
+				applyViewChange({
+					...doc.view,
+					panX: doc.view.panX + p.x - sheetPan.last.x,
+					panY: doc.view.panY + p.y - sheetPan.last.y
+				});
+			}
+			sheetPan.last = p;
+			return;
+		}
 		e.stopImmediatePropagation();
 		const now = gestureSnapshot();
 		const doc = documentRegistry.active;
@@ -1511,18 +1590,23 @@ let zoomRightHeld = $state(false);
 		}
 		let view = zoomBy(doc.view, now.mid, now.dist / gestureLast.dist);
 		view = { ...view, panX: view.panX + now.mid.x - gestureLast.mid.x, panY: view.panY + now.mid.y - gestureLast.mid.y };
-		doc.view = view;
 		gestureLast = now;
-		getEditorRenderer().refreshActiveView();
-		syncTransformUi();
-		updateStatus(doc);
-		refreshRing();
+		applyViewChange(view);
 	}
 
 	function onTouchEndCapture(e: PointerEvent): void {
 		if (e.pointerType !== 'touch') return;
 		touchPoints.delete(e.pointerId);
 		if (firstTouchEvent?.pointerId === e.pointerId) firstTouchEvent = null;
+		if (sheetPan?.id === e.pointerId) {
+			const tap = !sheetPan.moved && e.type === 'pointerup';
+			sheetPan = null;
+			if (!touchGestureActive) {
+				e.stopImmediatePropagation();
+				if (tap) closeMobileSheets();
+				return;
+			}
+		}
 		if (!touchGestureActive) return;
 		e.stopImmediatePropagation();
 		gestureLast = gestureSnapshot();
@@ -2264,11 +2348,27 @@ function onPointerDown(e: PointerEvent) {
 			host.addEventListener('pointermove', onTouchMoveCapture, true);
 			host.addEventListener('pointerup', onTouchEndCapture, true);
 			host.addEventListener('pointercancel', onTouchEndCapture, true);
+			// A finger lifted outside the canvas (pointer capture lost) never
+			// reaches the host: forget it anyway so it cannot linger as a
+			// phantom "first finger".
+			const forgetTouch = (e: PointerEvent) => {
+				if (e.pointerType !== 'touch' || !touchPoints.has(e.pointerId)) return;
+				if (host.contains(e.target as Node)) return; // the host handles its own
+				touchPoints.delete(e.pointerId);
+				if (firstTouchEvent?.pointerId === e.pointerId) firstTouchEvent = null;
+				if (sheetPan?.id === e.pointerId) sheetPan = null;
+				gestureLast = gestureSnapshot();
+				if (touchPoints.size === 0) touchGestureActive = false;
+			};
+			window.addEventListener('pointerup', forgetTouch, true);
+			window.addEventListener('pointercancel', forgetTouch, true);
 			disposers.push(() => {
 				host.removeEventListener('pointerdown', onTouchDownCapture, true);
 				host.removeEventListener('pointermove', onTouchMoveCapture, true);
 				host.removeEventListener('pointerup', onTouchEndCapture, true);
 				host.removeEventListener('pointercancel', onTouchEndCapture, true);
+				window.removeEventListener('pointerup', forgetTouch, true);
+				window.removeEventListener('pointercancel', forgetTouch, true);
 			});
 			host.addEventListener('wheel', onWheel, { passive: false });
 			host.addEventListener('pointerdown', onPointerDown);

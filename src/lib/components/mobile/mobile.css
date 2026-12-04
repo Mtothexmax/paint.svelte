@@ -244,13 +244,6 @@
 }
 
 /* ---- bottom sheets ---- */
-.m-scrim {
-	position: fixed;
-	inset: 0;
-	z-index: 60;
-	background: rgba(0, 0, 0, 0.35);
-	border: 0;
-}
 .m-sheet {
 	position: fixed;
 	left: 0;
