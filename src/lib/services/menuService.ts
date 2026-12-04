@@ -27,6 +27,38 @@ export interface MenuDef {
 	entries: MenuEntry[];
 }
 
+/** Adjustments as command ids, sorted by label. The four simple (no-param)
+ * adjustments run instantly; everything else opens its effect dialog. */
+const STANDARD_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = [
+	...adjustmentEffects.map((e) => ({
+		label: e.label,
+		commandId: INSTANT_ADJUSTMENTS[e.id] ?? `effects.${e.id}`,
+		icon: e.icon
+	})),
+	{ label: 'Invert Colors', commandId: 'adjustments.invertColors', icon: '🔁' }
+].sort((a, b) => a.label.localeCompare(b.label));
+
+/** AI tools (run fully in the browser). Listed under Adjustments → AI. */
+const AI_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = [
+	{ label: 'Remove Background…', commandId: 'ai.removeBackground', icon: '🪄' },
+	{ label: 'Remove Document Shadows…', commandId: 'ai.removeDocShadows', icon: '📄' }
+];
+
+/**
+ * Groups for the Adjustments browser menu (same multi-column + search UI as
+ * Effects). Item ids are COMMAND ids — the menu runs them directly.
+ */
+export const ADJUSTMENT_GROUPS: { label: string; effects: { id: string; label: string; icon?: string }[] }[] = [
+	{
+		label: 'Standard',
+		effects: STANDARD_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
+	},
+	{
+		label: 'AI',
+		effects: AI_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
+	}
+];
+
 export const MENUS: MenuDef[] = [
 	{
 		label: 'File',
@@ -105,18 +137,12 @@ export const MENUS: MenuDef[] = [
 	{
 		label: 'Adjustments',
 		enabled: true,
+		// Rendered by MenuBar as the browser menu (ADJUSTMENT_GROUPS); these
+		// flat entries remain the plain-list fallback / command reference.
 		entries: [
-			// The four simple (no-param) adjustments run instantly; everything else
-			// that still has a dialog stays as effects.*.
-			...[
-				...adjustmentEffects.map((e) => ({
-					label: e.label,
-					commandId: INSTANT_ADJUSTMENTS[e.id] ?? `effects.${e.id}`
-				})),
-				{ label: 'Invert Colors', commandId: 'adjustments.invertColors' }
-			]
-				.sort((a, b) => a.label.localeCompare(b.label))
-				.map((e) => ({ type: 'command' as const, commandId: e.commandId }))
+			...STANDARD_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId })),
+			{ type: 'separator' as const },
+			...AI_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId }))
 		]
 	},
 	{
@@ -131,17 +157,6 @@ export const MENUS: MenuDef[] = [
 				)
 			}))
 		]
-	},
-	// Deliberately LAST in the array: `MenuBar` renders `{#each MENUS}`, so
-	// array order is the on-screen order. AI Models is a self-contained
-	// one-entry menu rather than an editing step, so it sits at the far right
-	// instead of interrupting the File → Effects run.
-	{
-		label: 'AI Models',
-		enabled: true,
-		entries: [
-			{ type: 'command', commandId: 'ai.removeBackground' },
-			{ type: 'command', commandId: 'ai.removeDocShadows' }
-		]
 	}
+	// (The former "AI Models" menu now lives under Adjustments → AI.)
 ];

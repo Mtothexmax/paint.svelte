@@ -209,23 +209,55 @@ img.layer-thumb {
 	gap: 6px;
 	min-width: 0;
 }
-.layer-blend {
-	/* Overlay (not flow) so mounting the <select> on hover doesn't change
-	   the row height. */
+/* Overlay (not flow) so mounting the <select> on hover doesn't change the
+   row height. Fixed, small click target: a native <select> otherwise sizes
+   itself to its LONGEST option ("Color Dodge"). The popup list still opens
+   as wide as it needs. */
+.layer-blend-wrap {
 	position: absolute;
 	left: 0;
 	bottom: -1px;
-	max-width: 92px;
-	padding: 0 2px;
+	width: 56px;
+	display: block;
+	/* The frame lives on the wrapper so the <select> itself can be masked
+	   without fading its border/background. */
 	background: var(--bg);
 	border: 1px solid var(--border);
 	border-radius: 3px;
+}
+.layer-blend-wrap:focus-within {
+	border-color: var(--text);
+	box-shadow: 0 0 0 1px var(--text);
+}
+.layer-blend {
+	display: block;
+	width: 100%;
+	padding: 0 2px;
+	background: transparent;
+	border: none;
 	color: var(--text-dim);
 	font-size: 10px;
 	line-height: 14px;
 	overflow: hidden;
-	text-overflow: ellipsis;
+	/* No "…": the label fades out right before the arrow (≈14 px wide),
+	   which leaves room for a few more letters. The arrow stays opaque. */
+	text-overflow: clip;
 	white-space: nowrap;
+	/* The focus ring would be masked too (gap before the arrow) — it is
+	   drawn on the unmasked wrapper instead (:focus-within below). */
+	outline: none;
+	-webkit-mask-image: linear-gradient(
+		to right,
+		#000 calc(100% - 26px),
+		transparent calc(100% - 15px),
+		#000 calc(100% - 15px)
+	);
+	mask-image: linear-gradient(
+		to right,
+		#000 calc(100% - 26px),
+		transparent calc(100% - 15px),
+		#000 calc(100% - 15px)
+	);
 }
 .layer-opacity {
 	border-top: 1px solid var(--border);

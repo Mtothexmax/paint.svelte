@@ -31,7 +31,13 @@ export interface TextDraftInput {
  * is created on top and activated. Returns false for blank text (or missing
  * doc), true on success.
  */
-export function commitTextDraft(input: TextDraftInput, existingLayerId?: string | null): boolean {
+export function commitTextDraft(
+	input: TextDraftInput,
+	existingLayerId?: string | null,
+	/** false: keep the currently active layer (the user just selected another
+	 * layer while the draft was open); the new text layer is still created. */
+	activate = true
+): boolean {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return false;
 	if (!input.text.trim()) return false;
@@ -106,7 +112,7 @@ export function commitTextDraft(input: TextDraftInput, existingLayerId?: string 
 	const layer = createTextLayer(afterId, `Text Layer: ${singleLine}`, content);
 	const index = doc.layers.length;
 	doc.insertLayer(layer, index);
-	doc.setActiveLayer(layer.id);
+	if (activate) doc.setActiveLayer(layer.id);
 	renderer.rebuildActiveLayers();
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);

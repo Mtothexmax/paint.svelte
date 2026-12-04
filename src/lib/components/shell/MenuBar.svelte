@@ -3,7 +3,7 @@
 	// metadata (label/shortcut/enabled) from the CommandRegistry. Every entry
 	// shows a small icon.
 	import { onMount } from 'svelte';
-	import { MENUS } from '../../services/menuService';
+	import { MENUS, ADJUSTMENT_GROUPS } from '../../services/menuService';
 	import { commands } from '../../services/commandRegistry';
 	import { lastApplied } from '../../state/repeat';
 	import { effects, adjustmentEffects } from '../../effects';
@@ -117,6 +117,13 @@
 		openSub = null;
 	}
 
+	/** Adjustments browser: item ids ARE command ids (Standard + AI). */
+	function pickCommand(commandId: string) {
+		if (commands.isEnabled(commandId)) commands.run(commandId);
+		openMenu = null;
+		openSub = null;
+	}
+
 	function repeatApplied() {
 		const last = $lastApplied;
 		openMenu = null;
@@ -173,19 +180,29 @@
 		return { text: '', disabled: true, icon: '', checked: false, checkable: false };
 	}
 
-	function onGlobalMouseDown(e: MouseEvent) {
+	/**
+	 * Closes the open menu on any press outside the menu bar. Listens to
+	 * `pointerdown` in the CAPTURE phase: the canvas calls preventDefault() on
+	 * pointerdown (which suppresses the compatibility `mousedown` entirely)
+	 * and widgets like the colour picker stop propagation — a bubbling
+	 * `mousedown` listener never saw those clicks, so the menu stayed open.
+	 */
+	function onGlobalPointerDown(e: PointerEvent) {
 		if (!openMenu) return;
-		if (bar && !bar.contains(e.target as Node)) openMenu = null;
+		if (bar && !bar.contains(e.target as Node)) {
+			openMenu = null;
+			openSub = null;
+		}
 	}
 	function onGlobalKeyDown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && openMenu) openMenu = null;
 	}
 
 	onMount(() => {
-		document.addEventListener('mousedown', onGlobalMouseDown);
+		document.addEventListener('pointerdown', onGlobalPointerDown, true);
 		document.addEventListener('keydown', onGlobalKeyDown);
 		return () => {
-			document.removeEventListener('mousedown', onGlobalMouseDown);
+			document.removeEventListener('pointerdown', onGlobalPointerDown, true);
 			document.removeEventListener('keydown', onGlobalKeyDown);
 		};
 });
@@ -218,6 +235,21 @@
 						isEnabled={(id) => commands.isEnabled(`effects.${id}`)}
 						getShortcut={(id) => commands.shortcut(`effects.${id}`)}
 						onPick={pickAppliedEffect}
+					/>
+				{:else if menu.label === 'Adjustments'}
+					<!-- Same browser as Effects: Standard + AI columns and a filter. -->
+					<EffectBrowserMenu
+						placement="down"
+						ariaLabel="Adjustments"
+						groups={ADJUSTMENT_GROUPS}
+						repeatLabel={$lastApplied?.menu === 'adjustments'
+							? `Repeat ${$lastApplied.name}`
+							: null}
+						onRepeat={repeatApplied}
+						getLabel={(id, fallback) => commands.label(id) || fallback}
+						isEnabled={(id) => commands.isEnabled(id)}
+						getShortcut={(id) => commands.shortcut(id)}
+						onPick={pickCommand}
 					/>
 				{:else}
 					<div class="menu-panel">

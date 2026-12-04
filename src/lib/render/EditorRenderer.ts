@@ -88,7 +88,9 @@ export class EditorRenderer {
 	private addDoc(doc: ImageDocument): void {
 		if (this.scenes.has(doc.id)) return;
 		try {
-			this.scenes.set(doc.id, new DocScene(doc, this.surfaces, this.checkerDark));
+			const scene = new DocScene(doc, this.surfaces, this.checkerDark);
+			scene.setTextBoxSuppressed(this.textBoxSuppressed);
+			this.scenes.set(doc.id, scene);
 		} catch (err) {
 			if (typeof console !== 'undefined')
 				console.error(`[EditorRenderer] could not build scene for doc "${doc.name}":`, err);
@@ -166,8 +168,14 @@ export class EditorRenderer {
 		this.activeScene?.setStrokeOverlayPosition();
 	}
 
-	/** Hides the text-layer frame on every scene while the text editor is open. */
+	/** Whether the active-text-layer frame is hidden (no text tool / editor
+	 * open). Remembered so scenes created later (new docs) start correct. */
+	private textBoxSuppressed = true;
+
+	/** Hides the text-layer frame on every scene (text tool not selected, or
+	 * the text editor overlay is open). */
 	setTextBoxSuppressed(suppressed: boolean): void {
+		this.textBoxSuppressed = suppressed;
 		for (const scene of this.scenes.values()) scene.setTextBoxSuppressed(suppressed);
 	}
 

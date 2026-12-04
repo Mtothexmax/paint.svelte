@@ -985,6 +985,10 @@ background-size: 6px 6px;
 	outline-style: solid;
 	outline-color: var(--accent, #2c6fe0);
 }
+/* Committed text shown in place while its layer renders: no editor frame. */
+.text-draft.text-pending {
+	outline: none;
+}
 /* drag handle (nub) for the uncommitted text draft */
 .text-nub {
 	width: 10px;

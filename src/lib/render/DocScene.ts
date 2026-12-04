@@ -137,7 +137,7 @@ export class DocScene {
 	/** Frame around the active text layer's text (image space). */
 	private textBox = new Graphics();
 	/** Hidden while the text editor overlay is open on top of it. */
-	private textBoxSuppressed = false;
+	private textBoxSuppressed = true;
 	/** Cache key of the last drawn frame — only re-stroked when it changes. */
 	private textBoxKey = '';
 	private antsTickerBound = false;

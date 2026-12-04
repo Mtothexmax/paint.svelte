@@ -6,7 +6,14 @@
 	// - MenuBar passes an onPick that runs the APPLIED (destructive) command.
 	import { onMount } from 'svelte';
 	import { effectMenusWithEntries } from '../../effects';
-	import type { ResolvedEffect } from '../../effects';
+
+	/** One pickable row. Effects satisfy this, but so does any command
+	 * (Adjustments → Standard / AI use command ids here). */
+	interface BrowserItem {
+		id: string;
+		label: string;
+		icon?: string;
+	}
 
 	import BlurIcon from '@material-symbols/svg-400/rounded/blur_on.svg';
 	import DistortIcon from '@material-symbols/svg-400/rounded/transform.svg';
@@ -15,6 +22,8 @@
 	import PhotoIcon from '@material-symbols/svg-400/rounded/photo_camera.svg';
 	import RenderIcon from '@material-symbols/svg-400/rounded/landscape.svg';
 	import StylizeIcon from '@material-symbols/svg-400/rounded/wand_stars.svg';
+	import StandardIcon from '@material-symbols/svg-400/rounded/tune.svg';
+	import AiIcon from '@material-symbols/svg-400/rounded/neurology.svg';
 
 	interface Props {
 		onPick: (effectId: string) => void;
@@ -23,7 +32,7 @@
 		getShortcut?: (effectId: string) => string | undefined;
 		/** Effect groups to browse. Defaults to the Effects submenus —
 		 * pass a single Adjustments group to browse adjustments instead. */
-		groups?: readonly { label: string; effects: readonly ResolvedEffect[] }[];
+		groups?: readonly { label: string; effects: readonly BrowserItem[] }[];
 		/** Element the menu is anchored to (e.g. the button that opened it).
 		 * Used for the first-paint bounds before the menu itself is measured.
 		 * Optional — falls back to the menu's own rect. */
@@ -79,7 +88,9 @@
 		object: ObjectIcon,
 		photo: PhotoIcon,
 		render: RenderIcon,
-		stylize: StylizeIcon
+		stylize: StylizeIcon,
+		standard: StandardIcon,
+		ai: AiIcon
 	};
 
 	/** Categories cannot be collapsed — they're always expanded. */

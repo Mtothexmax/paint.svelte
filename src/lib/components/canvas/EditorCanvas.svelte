@@ -7,7 +7,7 @@
 	import type { Point, Rect } from '../../core/geometry';
 	import { pointInPolygon, rectFromCorners, squareCornerFromDrag, framePointsFromLoops, framePointsFromRect, type FramePoints } from '../../core/geometry';
 	import { screenToImage, imageToScreen, zoomBy } from '../../render/Viewport';
-	import { getEditorRenderer, initEditorRenderer } from '../../render/EditorRenderer';
+	import { getEditorRenderer, initEditorRenderer, rendererReady } from '../../render/EditorRenderer';
 	import { BrushEngine } from '../../render/BrushEngine';
 	import { CloneEngine } from '../../render/CloneEngine';
 	import { RecolorEngine } from '../../render/RecolorEngine';
@@ -460,19 +460,19 @@ let zoomRightHeld = $state(false);
 		sy: number;
 		zoom: number;
 		layerId: string | null;
+		/** Layer that was active when the draft opened. Selecting a different
+		 * layer while the draft is open commits it (see the registry listener). */
+		ownerLayerId: string | null;
 	} | null>(null);
 	let textValue = $state('');
 	let textAreaEl: HTMLTextAreaElement | undefined = $state();
 
-	// The canvas frames the active text layer; hide that frame while the
-	// editor overlay sits on top of it.
+	// The canvas frames the active text layer — only while the TEXT TOOL is
+	// selected, and hidden while the editor overlay sits on top of it.
 	$effect(() => {
-		const editing = !!textDraft;
-		try {
-			getEditorRenderer().setTextBoxSuppressed(editing);
-		} catch {
-			/* renderer not ready yet */
-		}
+		const hide = !!textDraft || $activeToolId !== 'text';
+		// The renderer may not exist yet on first run — apply once it does.
+		void rendererReady.then((r) => r.setTextBoxSuppressed(hide));
 	});
 
 	/** Syncs the text style controls (and fg colour) from stored content. */
@@ -512,23 +512,59 @@ let zoomRightHeld = $state(false);
 		}
 		if (!layerId) textValue = '';
 		const snapped = imageToScreen(doc.view, ax, ay);
-		textDraft = { imgX: ax, imgY: ay, sx: snapped.x, sy: snapped.y, zoom: doc.view.zoom, layerId };
+		textDraft = {
+			imgX: ax,
+			imgY: ay,
+			sx: snapped.x,
+			sy: snapped.y,
+			zoom: doc.view.zoom,
+			layerId,
+			ownerLayerId: doc.activeLayerId ?? null
+		};
 		// Activate the family in the background so the overlay renders in it.
 		void ensureSystemFontLoaded(get(textFontFamily), { bold: get(textBold), italic: get(textItalic) });
 		// focus after the overlay mounts
 		requestAnimationFrame(() => textAreaEl?.focus());
 	}
 
-	async function commitTextDraft(): Promise<void> {
+	/** Texts being committed right now. The commit awaits font loading (up to
+	 * several seconds for a font that is not active yet); without this the
+	 * typed text vanished the moment the editor closed and only reappeared
+	 * once the layer was rendered — or looked lost when the user had already
+	 * clicked on to start the next text. Shown read-only at the same spot. */
+	let pendingTexts = $state<{ id: number; text: string; style: string }[]>([]);
+	let pendingTextSeq = 0;
+	/** > 0 while a text commit is writing its layer (see persistCommittedText). */
+	let committingText = 0;
+
+	/** `activate` false keeps the active layer as it is (used when the user
+	 * selected another layer while the draft was open). */
+	async function commitTextDraft(activate = true): Promise<void> {
 		const draft = textDraft;
 		// Capture synchronously — the commit awaits font loading, during which
 		// a new draft may already reset these.
 		const text = textValue;
 		const layerId = draft?.layerId ?? null;
+		const ghostStyle = textAreaEl?.getAttribute('style') ?? '';
 		textDraft = null;
 		textValue = '';
 		if (!draft) return;
 		if (!text.trim()) return;
+		const pendingId = ++pendingTextSeq;
+		pendingTexts = [...pendingTexts, { id: pendingId, text, style: ghostStyle }];
+		try {
+			await persistCommittedText(draft, text, layerId, activate);
+		} finally {
+			pendingTexts = pendingTexts.filter((p) => p.id !== pendingId);
+		}
+	}
+
+	async function persistCommittedText(
+		draft: { imgX: number; imgY: number },
+		text: string,
+		layerId: string | null,
+		activate: boolean
+	): Promise<void> {
 		const family = get(textFontFamily);
 		const size = get(textFontSize);
 		const bold = get(textBold);
@@ -545,7 +581,13 @@ let zoomRightHeld = $state(false);
 			} catch {
 				/* fall back to whatever is available */
 			}
-			const ok = persistTextDraft(
+			// The commit itself may activate its new layer; that is not the user
+			// picking another layer, so the listener must not close a draft that
+			// was opened meanwhile — it adopts the new active layer instead.
+			committingText++;
+			let ok = false;
+			try {
+				ok = persistTextDraft(
 				{
 					x: draft.imgX,
 					y: draft.imgY,
@@ -559,8 +601,13 @@ let zoomRightHeld = $state(false);
 					align: get(textAlign),
 					color: get(foregroundColor)
 				},
-				layerId
+				layerId,
+				activate
 			);
+			} finally {
+				committingText--;
+			}
+			if (textDraft) textDraft.ownerLayerId = documentRegistry.active?.activeLayerId ?? null;
 			if (!ok) showNotice('Could not commit text.', 'error');
 		} catch (err) {
 			console.error('[text] commit failed', err);
@@ -1001,9 +1048,12 @@ let zoomRightHeld = $state(false);
 			recoloring = false;
 			recolorPointerId = -1;
 		}
-		// Switching away from the move tool resets a floating selection
-		// (only Apply keeps it) — committing silently here used to surprise.
-		if (moveEngine?.floating && !moveArmed) moveEngine.cancel();
+		// Switching away from the move tool APPLIES the floating transform
+		// (move / rotate / scale / distort), like Paint.NET finishing the move.
+		// Throwing it away here lost every rotation the moment the user picked
+		// the select tool again. Escape / Cancel in the options strip still
+		// discard it explicitly.
+		if (moveEngine?.floating && !moveArmed) dropMoveTransform();
 		// Switching away from the move-selection tool cancels an in-progress drag.
 		if (moveSelEngine?.dragging && !moveSelArmed) moveSelEngine.cancel();
 		// Debug: only log when the ACTIVE TOOL actually changed (not on every
@@ -1977,9 +2027,35 @@ function onPointerDown(e: PointerEvent) {
 			const idle = () =>
 				setTimeout(() => {
 					if (pointerInDialog && document.querySelector('.m-dialog')) return;
+					// With a text draft open, typing belongs to the draft: after
+					// clicking e.g. Bold/Italic in the toolbar, focus goes back to
+					// it. Real inputs (font size, font search) keep their focus.
+					if (textDraft && textAreaEl) {
+						const a = document.activeElement as HTMLElement | null;
+						const typingElsewhere =
+							!!a && a !== textAreaEl && a !== pasteCatcherEl &&
+							(a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
+						if (!typingElsewhere && a !== textAreaEl) textAreaEl.focus({ preventScroll: true });
+						return;
+					}
 					focusPasteCatcher();
 				}, 0);
-			const onWindowFocus = () => focusPasteCatcher();
+			const onWindowFocus = () => {
+				if (textDraft) textAreaEl?.focus();
+				else focusPasteCatcher();
+			};
+			// An open text draft owns the keyboard. Font activation for the
+			// text tool (Local Font Access) can blur/refocus the window, and the
+			// catcher's re-grab then swallowed every typed key — the text
+			// "never appeared". Whatever moves focus into the catcher while a
+			// draft is open, hand it straight back to the draft.
+			const onFocusIn = (e: FocusEvent) => {
+				if (textDraft && textAreaEl && e.target === pasteCatcherEl) {
+					queueMicrotask(() => textAreaEl?.focus({ preventScroll: true }));
+				}
+			};
+			document.addEventListener('focusin', onFocusIn, true);
+			disposers.push(() => document.removeEventListener('focusin', onFocusIn, true));
 			document.addEventListener('pointerdown', notePointerOrigin, true);
 			document.addEventListener('focusout', idle);
 			// Clicks too: closing a dialog removes the focused node, which
@@ -2011,6 +2087,13 @@ function onPointerDown(e: PointerEvent) {
 				documentRegistry.events.on(RegistryEvents.changed, () => {
 					updateStatus(documentRegistry.active);
 					syncTransformUi();
+					// Another layer was selected (layers panel) while a text draft
+					// is open: keep the typed text (an empty draft is dropped) and
+					// leave the clicked layer selected — its text frame then shows.
+					const doc = documentRegistry.active;
+					if (textDraft && doc && committingText === 0 && doc.activeLayerId !== textDraft.ownerLayerId) {
+						void commitTextDraft(false);
+					}
 				})
 			);
 			const unTool = activeToolId.subscribe((tool) => {
@@ -2173,6 +2256,11 @@ function onPointerDown(e: PointerEvent) {
 		{@const act = documentRegistry.active}
 		<ShapePreview draft={shapeDraft} view={act.view} />
 	{/if}
+	{#each pendingTexts as pending (pending.id)}
+		<!-- Committed text while its layer is still being rendered (font
+		     loading); same geometry as the editor it came from. -->
+		<div class="text-draft text-pending pointer-events-none absolute z-30" style={pending.style} aria-hidden="true">{pending.text}</div>
+	{/each}
 	{#if textDraft}
 		{@const td = textDraft}
 		<div

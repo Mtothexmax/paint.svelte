@@ -555,6 +555,7 @@
 						</div>
 						<div class="layer-line">
 							{#if row.blendMode !== 'normal' || hoveredId === row.id || focusedBlendId === row.id}
+								<span class="layer-blend-wrap">
 								<select
 									class="layer-blend"
 									value={row.blendMode}
@@ -571,6 +572,7 @@
 										<option value={b.id}>{b.label}</option>
 									{/each}
 								</select>
+								</span>
 							{/if}
 						</div>
 					</div>
