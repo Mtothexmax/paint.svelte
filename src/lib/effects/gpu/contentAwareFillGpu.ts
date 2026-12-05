@@ -29,6 +29,9 @@ import {
 	type Field,
 	type Level
 } from '../cpu/contentAwareFill';
+import { abortError, getDevice, readBuffer } from './device';
+
+export { webGpuAvailable } from './device';
 
 const WG = 64;
 
@@ -174,36 +177,6 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_id) lid
 }
 `;
 
-// --------------------------------------------------------------- device
-
-let devicePromise: Promise<GPUDevice> | null = null;
-
-async function getDevice(): Promise<GPUDevice> {
-	if (devicePromise) return devicePromise;
-	devicePromise = (async () => {
-		if (typeof navigator === 'undefined' || !navigator.gpu) throw new Error('WebGPU unavailable');
-		const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-		if (!adapter) throw new Error('No WebGPU adapter');
-		const device = await adapter.requestDevice({
-			requiredLimits: {
-				maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
-				maxBufferSize: adapter.limits.maxBufferSize,
-				maxStorageBuffersPerShaderStage: Math.min(8, adapter.limits.maxStorageBuffersPerShaderStage)
-			}
-		});
-		device.lost.then(() => {
-			devicePromise = null; // next run gets a fresh device
-		});
-		return device;
-	})();
-	devicePromise.catch(() => (devicePromise = null));
-	return devicePromise;
-}
-
-export function webGpuAvailable(): boolean {
-	return typeof navigator !== 'undefined' && !!navigator.gpu;
-}
-
 // ------------------------------------------------------------- pipelines
 
 interface Pipes {
@@ -227,22 +200,6 @@ function pipes(device: GPUDevice): Pipes {
 }
 
 // ------------------------------------------------------------- run
-
-function abortError(): Error {
-	return new DOMException('Aborted', 'AbortError');
-}
-
-async function readBuffer(device: GPUDevice, src: GPUBuffer, size: number): Promise<ArrayBuffer> {
-	const staging = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-	const enc = device.createCommandEncoder();
-	enc.copyBufferToBuffer(src, 0, staging, 0, size);
-	device.queue.submit([enc.finish()]);
-	await staging.mapAsync(GPUMapMode.READ);
-	const out = staging.getMappedRange().slice(0);
-	staging.unmap();
-	staging.destroy();
-	return out;
-}
 
 export async function contentAwareFillGpu(
 	src: Uint8ClampedArray,

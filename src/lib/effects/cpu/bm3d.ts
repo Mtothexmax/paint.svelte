@@ -30,16 +30,16 @@ export interface Bm3dOptions {
 	wiener: number;
 }
 
-const B = 8; // block size
+export const B = 8; // block size
 const BB = B * B;
 
-interface Preset {
+export interface Preset {
 	step: number;
 	radius: number;
 	n1: number;
 	n2: number;
 }
-const PRESETS: Preset[] = [
+export const PRESETS: Preset[] = [
 	{ step: 6, radius: 7, n1: 8, n2: 8 },
 	{ step: 4, radius: 10, n1: 16, n2: 16 },
 	{ step: 3, radius: 16, n1: 16, n2: 32 }
@@ -139,7 +139,7 @@ function haar(g: Float32Array, count: number, inverse: boolean): void {
 	}
 }
 
-function kaiser(beta: number): Float32Array {
+export function kaiser(beta: number): Float32Array {
 	const i0 = (x: number) => {
 		let sum = 1;
 		let term = 1;
