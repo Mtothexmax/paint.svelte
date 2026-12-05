@@ -5,6 +5,8 @@
 //   Sauvola & Pietikäinen, "Adaptive document image binarization",
 //   Pattern Recognition 33 (2000):  T = m · (1 + k · (s / R − 1)),  R = 128
 //                                                      (k ≈ 0.2 … 0.5)
+//   Bradley & Roth, "Adaptive Thresholding Using the Integral Image",
+//   J. Graphics Tools 12(2) (2007):  T = m · (1 − t)   (t ≈ 0.15, `k` here)
 //
 // Luminance (Rec. 601) below T → black, else white. m and s come from two
 // integral images (sum and sum of squares), so the cost per pixel does not
@@ -12,7 +14,7 @@
 // Transparent pixels keep their alpha and do not count towards the windows.
 
 export interface LocalThresholdOptions {
-	/** 0 = Sauvola, 1 = Niblack. */
+	/** 0 = Sauvola, 1 = Niblack, 2 = Bradley. */
 	method: number;
 	/** Window radius r → (2r+1)² square. */
 	radius: number;
@@ -53,7 +55,7 @@ export function localThreshold(
 			cnt[j] = cnt[j - W] + rc;
 		}
 	}
-	const sauvola = o.method === 0;
+	const method = o.method;
 	const k = o.k;
 	const black = o.invert !== 0 ? 255 : 0;
 	const white = 255 - black;
@@ -71,7 +73,7 @@ export function localThreshold(
 				const m = (sum[y1 + x1] - sum[y0 + x1] - sum[y1 + x0] + sum[y0 + x0]) / n;
 				const q = (sq[y1 + x1] - sq[y0 + x1] - sq[y1 + x0] + sq[y0 + x0]) / n;
 				const s = Math.sqrt(Math.max(0, q - m * m));
-				const t = sauvola ? m * (1 + k * (s / 128 - 1)) : m + k * s;
+				const t = method === 0 ? m * (1 + k * (s / 128 - 1)) : method === 1 ? m + k * s : m * (1 - k);
 				if (lum[i] < t) v = black;
 			}
 			out[i * 4] = v;

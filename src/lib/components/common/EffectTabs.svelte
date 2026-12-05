@@ -41,10 +41,12 @@
 		background: var(--well);
 		border: 1px solid var(--border);
 	}
+	/* Width follows the label (spare room shared out), so short and long
+	   names both fit before anything has to be ellipsised. */
 	.ftab {
-		flex: 1 1 0;
+		flex: 1 1 auto;
 		min-width: 0;
-		padding: 5px 6px;
+		padding: 5px 4px;
 		border: none;
 		border-radius: 4px;
 		background: transparent;

@@ -10,6 +10,7 @@ import { adaptiveMeanFilters } from './binarize/adaptiveMean';
 //   Adaptive  — vs. the local Gaussian mean (shader)        binarize/adaptiveMean.ts
 //   Sauvola   — local mean + std, T = m·(1 + k(s/R − 1))    ../cpu/localThreshold.ts
 //   Niblack   — local mean + std, T = m + k·s               ../cpu/localThreshold.ts
+//   Bradley   — local mean, T = m·(1 − t) (integral image)  ../cpu/localThreshold.ts
 //   Fuzzy C-Means with a Markov prior (CPU)                 ../cpu/fuzzyCMeans.ts
 // The shader methods preview instantly; the CPU ones run in the worker.
 
@@ -17,8 +18,10 @@ const GLOBAL: MethodSpec = { value: 0, label: 'Global', title: 'Global threshold
 const ADAPTIVE: MethodSpec = { value: 1, label: 'Adaptive', title: 'Adaptive (local mean)', prefix: 'ad_' };
 const SAUVOLA: MethodSpec = { value: 2, label: 'Sauvola', title: 'Sauvola (local mean + deviation)', prefix: 'sv_' };
 const NIBLACK: MethodSpec = { value: 3, label: 'Niblack', title: 'Niblack (local mean + deviation)', prefix: 'nb_' };
+const BRADLEY: MethodSpec = { value: 5, label: 'Bradley', title: 'Bradley–Roth (local mean)', prefix: 'br_' };
 const FCM: MethodSpec = { value: 4, label: 'FCM', title: 'Fuzzy C-Means segmentation', prefix: 'fc_' };
-const METHODS = [GLOBAL, ADAPTIVE, SAUVOLA, NIBLACK, FCM];
+// (values are stored settings: new methods get new values, the tab order is the array order)
+const METHODS = [GLOBAL, ADAPTIVE, SAUVOLA, NIBLACK, BRADLEY, FCM];
 
 const method = (s: EffectSettings) => METHODS.find((m) => m.value === s.method) ?? GLOBAL;
 
@@ -59,6 +62,11 @@ const definition: EffectDefinition = {
 		...forMethod(NIBLACK, [
 			{ key: 'radius', label: 'Window Radius', min: 2, max: 100, step: 1, default: 15 },
 			{ key: 'k', label: 'Sensitivity (k)', min: -1, max: 0.5, step: 0.01, default: -0.2, centerTick: true },
+			{ key: 'invert', label: 'Invert (white on black)', kind: 'checkbox', default: 0 }
+		]),
+		...forMethod(BRADLEY, [
+			{ key: 'radius', label: 'Window Radius', min: 2, max: 200, step: 1, default: 40 },
+			{ key: 'k', label: 'Threshold Below Mean (%)', min: 0, max: 50, step: 1, default: 15 },
 			{ key: 'invert', label: 'Invert (white on black)', kind: 'checkbox', default: 0 }
 		]),
 		...forMethod(FCM, [
@@ -103,7 +111,12 @@ const definition: EffectDefinition = {
 		return runCpuAlgorithm(
 			'localThreshold',
 			input,
-			{ method: m === SAUVOLA ? 0 : 1, radius: own.radius, k: own.k, invert: own.invert },
+			{
+				method: m === SAUVOLA ? 0 : m === NIBLACK ? 1 : 2,
+				radius: own.radius,
+				k: m === BRADLEY ? own.k / 100 : own.k,
+				invert: own.invert
+			},
 			signal
 		);
 	},

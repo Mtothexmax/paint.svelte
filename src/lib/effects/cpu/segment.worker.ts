@@ -9,6 +9,7 @@ import { edgeMerge, type EdgeMergeOptions } from './edgeMerge';
 import { bm3d, type Bm3dOptions } from './bm3d';
 import { contentAwareFill, type ContentAwareOptions } from './contentAwareFill';
 import { localThreshold, type LocalThresholdOptions } from './localThreshold';
+import { clahe, type ClaheOptions } from './clahe';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
@@ -35,6 +36,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
 			out = contentAwareFill(src, mask, width, height, settings as unknown as ContentAwareOptions);
 		} else if (algorithm === 'bm3d') {
 			out = bm3d(src, width, height, settings as unknown as Bm3dOptions);
+		} else if (algorithm === 'clahe') {
+			out = clahe(src, width, height, settings as unknown as ClaheOptions);
 		} else if (algorithm === 'localThreshold') {
 			out = localThreshold(src, width, height, settings as unknown as LocalThresholdOptions);
 		} else if (algorithm === 'docShadow') {
