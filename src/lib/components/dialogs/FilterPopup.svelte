@@ -18,7 +18,7 @@
 	import EffectCheckbox from '../common/EffectCheckbox.svelte';
 	import EffectSelect from '../common/EffectSelect.svelte';
 	import EffectTabs from '../common/EffectTabs.svelte';
-	import { paramVisible } from '../../effects/types';
+	import { paramVisible, runsCompute } from '../../effects/types';
 	import XYPicker from '../common/XYPicker.svelte';
 	import AnglePicker from '../common/AnglePicker.svelte';
 	import XyParam from '../common/XyParam.svelte';
@@ -82,7 +82,8 @@
 	// The layer is read once per dialog; each settings change cancels the
 	// running computation (debounced), the latest result is kept so Apply
 	// does not recompute it.
-	const isCpu = !!def?.compute;
+	// Per settings: an effect may mix shader and CPU methods (method tabs).
+	const isCpu = () => !!def && runsCompute(def, settings);
 	let busy = $state(false);
 	let disposed = false;
 	let cpuSource: CpuImage | null = null;
@@ -159,7 +160,10 @@
 
 	function preview() {
 		if (!def) return;
-		if (isCpu) return previewCpu();
+		if (isCpu()) return previewCpu();
+		// Switched from a CPU method to a shader one: drop the pending run.
+		if (cpuTimer) clearTimeout(cpuTimer);
+		cpuCtrl?.abort();
 		const r = getEditorRenderer();
 		if (previewOn && !(def.isNoop?.(settings) ?? false))
 			r.setActiveLayerFilterPreview(def.filter(settings));
@@ -175,7 +179,7 @@
 
 	function apply() {
 		if (!def) return;
-		if (isCpu) return void applyCpu();
+		if (isCpu()) return void applyCpu();
 		const r = getEditorRenderer();
 		r.setActiveLayerFilterPreview(null);
 		if (applyEffect(r, def, settings)) {

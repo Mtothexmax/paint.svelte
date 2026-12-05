@@ -5,7 +5,7 @@
 	interface Props {
 		label: string;
 		value: number;
-		options: { value: number; label: string }[];
+		options: { value: number; label: string; title?: string }[];
 		oninput?: () => void;
 	}
 	let { label, value = $bindable(), options, oninput }: Props = $props();
@@ -25,6 +25,7 @@
 			class="ftab"
 			class:on={o.value === value}
 			aria-selected={o.value === value}
+			title={o.title ?? o.label}
 			onclick={() => pick(o.value)}>{o.label}</button
 		>
 	{/each}

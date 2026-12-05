@@ -8,7 +8,7 @@ import { documentRegistry } from '../core/document/registry';
 import type { EditorRenderer } from '../render/EditorRenderer';
 import { blitMaskedInto, eraseSelectionRegion } from '../render/selection';
 import type { SurfaceId } from '../core/layers/Layer';
-import { asFilterChain, type EffectContext, type EffectSettings, type ResolvedEffect } from './types';
+import { asFilterChain, runsCompute, type EffectContext, type EffectSettings, type ResolvedEffect } from './types';
 import { cancelFloatingMove } from '../state/moveTransform';
 
 /**
@@ -125,7 +125,7 @@ export function applyEffect(
 ): boolean {
 	if (def.isNoop?.(settings)) return false;
 	cancelFloatingMove();
-	if (def.compute) {
+	if (runsCompute(def, settings)) {
 		// Asynchronous (worker); reported via notices. Imported lazily to keep
 		// this module free of the worker plumbing.
 		void import('./cpu/layerIo').then((m) => m.applyCpuEffect(renderer, def, settings));

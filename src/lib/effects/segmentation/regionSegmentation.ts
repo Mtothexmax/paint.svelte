@@ -1,5 +1,6 @@
-import type { EffectDefinition, EffectParam, EffectSettings } from '../types';
+import type { EffectDefinition } from '../types';
 import { runCpuAlgorithm } from '../cpu/run';
+import { forMethod, methodSettings } from '../methodParams';
 
 // Region segmentation: three CPU (Web Worker) segmenters behind one window,
 // switched with the Method tabs. Each method's sliders carry a prefix in the
@@ -15,11 +16,6 @@ const METHODS = [
 	{ value: 1, label: 'Edge Merge', algorithm: 'edgeMerge', prefix: 'em_' },
 	{ value: 2, label: 'HHTS', algorithm: 'hhts', prefix: 'hh_' }
 ] as const;
-
-/** Prefixes each param's key and shows it only for its method. */
-function forMethod(method: (typeof METHODS)[number], params: EffectParam[]): EffectParam[] {
-	return params.map((p) => ({ ...p, key: method.prefix + p.key, showWhen: { key: 'method', values: [method.value] } }));
-}
 
 const definition: EffectDefinition = {
 	label: 'Region Segmentation',
@@ -75,10 +71,7 @@ const definition: EffectDefinition = {
 	isNoop: () => false,
 	compute: (input, settings, signal) => {
 		const method = METHODS.find((m) => m.value === settings.method) ?? METHODS[0];
-		const own: EffectSettings = { output: settings.output, boundaryColor: settings.boundaryColor };
-		for (const [key, value] of Object.entries(settings)) {
-			if (key.startsWith(method.prefix)) own[key.slice(method.prefix.length)] = value;
-		}
+		const own = methodSettings(settings, method, ['output', 'boundaryColor']);
 		return runCpuAlgorithm(method.algorithm, input, own, signal);
 	}
 };

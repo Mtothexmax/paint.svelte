@@ -44,7 +44,7 @@ export interface EffectParam {
 	 * genuine enumeration — a slider whose label has to spell out its own
 	 * options ("Edge Behavior (0:Clamp, 1:Wrap, ...)") is the smell it replaces.
 	 */
-	options?: { value: number; label: string }[];
+	options?: { value: number; label: string; title?: string }[];
 	/**
 	 * Show this param only while `settings[showWhen.key]` is one of
 	 * `showWhen.values` — e.g. the per-method sliders under a 'tabs' method
@@ -71,6 +71,14 @@ export interface EffectParam {
 }
 
 export type EffectSettings = Record<string, number>;
+
+/** Whether `def` runs its CPU `compute` (not its shader) for `settings`. */
+export function runsCompute(
+	def: { compute?: unknown; usesCompute?: (s: EffectSettings) => boolean },
+	settings: EffectSettings
+): boolean {
+	return !!def.compute && (def.usesCompute?.(settings) ?? true);
+}
 
 /** Whether `param` is shown for the current settings (see `showWhen`). */
 export function paramVisible(param: EffectParam, settings: EffectSettings): boolean {
@@ -133,6 +141,12 @@ export interface EffectDefinition {
 	 * the computed pixels (still scoped to the selection like any effect).
 	 */
 	compute?: (input: CpuImage, settings: EffectSettings, signal: AbortSignal) => Promise<Uint8ClampedArray>;
+	/**
+	 * For effects with BOTH a shader `filter` and a `compute`: which one the
+	 * current settings use (e.g. a method switch mixing shader and CPU
+	 * methods). Omitted → `compute` whenever it exists.
+	 */
+	usesCompute?: (settings: EffectSettings) => boolean;
 }
 
 /** Straight-alpha RGBA8 pixels plus their size. */

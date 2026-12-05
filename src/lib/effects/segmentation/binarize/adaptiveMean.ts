@@ -1,8 +1,9 @@
-import type { EffectDefinition, EffectSettings } from '../types';
-import { makeGlFilter } from '../shaders';
+import type { Filter } from 'pixi.js';
+import { makeGlFilter } from '../../shaders';
 
 /**
- * Adaptive Black & White — local (not global) contrast / thresholding.
+ * Adaptive Black & White — local (not global) contrast / thresholding; the
+ * "Adaptive" method of ../binarization.ts.
  *
  * A global threshold fails on photographed pages: one corner is darker than
  * the other, so a single cut-off turns half the page black. Here every pixel
@@ -93,75 +94,33 @@ const MAP_FRAGMENT = `
 	}
 `;
 
-const definition: EffectDefinition = {
-	label: 'Adaptive Black & White',
-	icon: '◐',
-	params: [
-		{
-			key: 'radius',
-			label: 'Neighbourhood Radius',
-			min: 2,
-			max: 96,
-			step: 1,
-			default: 20
-		},
-		{
-			key: 'offset',
-			label: 'Threshold Offset (%)',
-			min: -30,
-			max: 50,
-			step: 1,
-			default: 8
-		},
-		{
-			key: 'contrast',
-			label: 'Contrast',
-			min: 1,
-			max: 100,
-			step: 1,
-			default: 25
-		},
-		{
-			key: 'hardness',
-			label: 'Hardness (%)',
-			min: 0,
-			max: 100,
-			step: 1,
-			default: 100
-		},
-		{
-			key: 'invert',
-			label: 'Invert (white on black)',
-			kind: 'checkbox',
-			default: 0
-		}
-	],
-	filter: (settings: EffectSettings) => {
-		const radius = Math.max(1, Math.round(settings.radius ?? 20));
-		return [
-			// (Pixi cannot sync an EMPTY uniform group, so the Rec. 709 luma
-			// weights travel as a uniform instead of a shader constant.)
-			makeGlFilter(PREP_FRAGMENT, {
-				uLumWeights: { value: [0.2126, 0.7152, 0.0722], type: 'vec3<f32>' }
-			}),
-			makeGlFilter(BLUR_FRAGMENT, {
-				uDir: { value: [1, 0], type: 'vec2<f32>' },
-				uRadius: { value: radius, type: 'f32' }
-			}),
-			makeGlFilter(BLUR_FRAGMENT, {
-				uDir: { value: [0, 1], type: 'vec2<f32>' },
-				uRadius: { value: radius, type: 'f32' }
-			}),
-			makeGlFilter(MAP_FRAGMENT, {
-				uOffset: { value: (settings.offset ?? 8) / 100, type: 'f32' },
-				uContrast: { value: (settings.contrast ?? 25) * 0.4, type: 'f32' },
-				uHardness: { value: (settings.hardness ?? 100) / 100, type: 'f32' },
-				uInvert: { value: settings.invert ? 1 : 0, type: 'f32' }
-			})
-		];
-	},
-	// Always changes the image, even at the default settings.
-	isNoop: () => false
-};
-
-export default definition;
+export function adaptiveMeanFilters(settings: {
+	radius: number;
+	offset: number;
+	contrast: number;
+	hardness: number;
+	invert: number;
+}): Filter[] {
+	const radius = Math.max(1, Math.round(settings.radius ?? 20));
+	return [
+		// (Pixi cannot sync an EMPTY uniform group, so the Rec. 709 luma
+		// weights travel as a uniform instead of a shader constant.)
+		makeGlFilter(PREP_FRAGMENT, {
+			uLumWeights: { value: [0.2126, 0.7152, 0.0722], type: 'vec3<f32>' }
+		}),
+		makeGlFilter(BLUR_FRAGMENT, {
+			uDir: { value: [1, 0], type: 'vec2<f32>' },
+			uRadius: { value: radius, type: 'f32' }
+		}),
+		makeGlFilter(BLUR_FRAGMENT, {
+			uDir: { value: [0, 1], type: 'vec2<f32>' },
+			uRadius: { value: radius, type: 'f32' }
+		}),
+		makeGlFilter(MAP_FRAGMENT, {
+			uOffset: { value: (settings.offset ?? 8) / 100, type: 'f32' },
+			uContrast: { value: (settings.contrast ?? 25) * 0.4, type: 'f32' },
+			uHardness: { value: (settings.hardness ?? 100) / 100, type: 'f32' },
+			uInvert: { value: settings.invert ? 1 : 0, type: 'f32' }
+		})
+	];
+}
