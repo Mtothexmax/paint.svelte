@@ -22,6 +22,12 @@ npm run tauri build          # release installer (MSI + NSIS setup.exe)
 npm run tauri dev            # live-reloading dev window (vite on :5181)
 ```
 
+The window opens with `"focus": false` (tauri.conf.json). With focus on,
+WebView2 grabs keyboard focus while the window is still being created, and when
+the window isn't foreground yet (e.g. launched from the Start menu, which is
+still closing) Windows plays its "ding". Without it the window is activated the
+normal way: the first click or Alt+Tab focuses the editor.
+
 ## Android
 
 Needs the Android SDK + NDK and the Rust Android targets
