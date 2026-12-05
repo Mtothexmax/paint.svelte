@@ -2196,18 +2196,22 @@ function onPointerDown(e: PointerEvent) {
 		if (!ready) return;
 		const w = Math.max(1, Math.round(host.clientWidth));
 		const h = Math.max(1, Math.round(host.clientHeight));
-		if (lastSize && (w !== lastSize.width || h !== lastSize.height)) {
-			const to = { width: w, height: h };
-			for (const doc of documentRegistry.all) {
-				doc.view = viewAfterResize(doc.view, doc.width, doc.height, lastSize, to);
-			}
-		}
-		lastSize = { width: w, height: h };
 		const renderer = getEditorRenderer();
-		renderer.resize(w, h);
-		renderer.refreshActiveView();
+		// Views move with the drawing buffer, not with the element: the buffer
+		// resize is throttled, and until it lands the old-size canvas stays
+		// centred in the host (see the markup), so the picture stays put.
+		renderer.resize(w, h, (width, height) => {
+			const to = { width, height };
+			if (lastSize && (width !== lastSize.width || height !== lastSize.height)) {
+				for (const doc of documentRegistry.all) {
+					doc.view = viewAfterResize(doc.view, doc.width, doc.height, lastSize, to);
+				}
+			}
+			lastSize = to;
+			renderer.refreshActiveView();
+		});
 	}
-	/** Canvas size at the previous measure() — views follow size changes. */
+	/** Drawing-buffer size at the previous resize — views follow size changes. */
 	let lastSize: { width: number; height: number } | null = null;
 
 	onMount(() => {
@@ -2483,7 +2487,14 @@ function onPointerDown(e: PointerEvent) {
 	class="relative h-full w-full overflow-hidden select-none"
 	style="touch-action: none; {cursorCss}"
 >
-	<canvas bind:this={canvasEl} class="absolute inset-0 block h-full w-full" style="touch-action:none;"></canvas>
+	<!-- Centred, not pinned top-left: Pixi gives the canvas a fixed CSS size,
+	which lags the host by up to one resize throttle while the window is
+	dragged; centred, the picture stays still instead of jumping. -->
+	<canvas
+		bind:this={canvasEl}
+		class="absolute block h-full w-full"
+		style="touch-action:none; left:50%; top:50%; transform:translate(-50%, -50%);"
+	></canvas>
 	<!-- Chrome emits a 'paste' event for IMAGE clipboard content ONLY when an
 	editable element holds focus. This offscreen textarea is that element; see
 	./pasteCatcher.ts -->

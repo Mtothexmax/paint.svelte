@@ -498,10 +498,14 @@ export class EditorRenderer {
 		return this.activeScene?.hasActiveLayerFilter() ?? false;
 	}
 
-	/** Call whenever the host element's CSS size changes. */
-	resize(widthCss: number, heightCss: number): void {
+	/** Call whenever the host element's CSS size changes. `onApply` runs right
+	 * before the drawing buffer actually takes the new size (possibly later,
+	 * see the throttle) — the place to move views along, so the picture never
+	 * shifts against a canvas that still has the old size. */
+	resize(widthCss: number, heightCss: number, onApply?: (width: number, height: number) => void): void {
 		this.cssWidth = widthCss;
 		this.cssHeight = heightCss;
+		this.onResizeApply = onApply ?? null;
 		// Resizing the renderer reallocates the canvas' WebGL drawing buffer
 		// (width × height × devicePixelRatio², twice: width and height are
 		// set separately). While the user drags the window edge that ran on
@@ -522,14 +526,23 @@ export class EditorRenderer {
 	}
 
 	private lastResizeAt = -Infinity;
+	private onResizeApply: ((width: number, height: number) => void) | null = null;
 	private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
 	private applyResize(now: number): void {
 		this.lastResizeAt = now;
 		if (!this.app || this.disposed) return;
+		this.onResizeApply?.(this.cssWidth, this.cssHeight);
+		this.onResizeApply = null;
 		const { width, height } = this.app.renderer.screen;
-		if (width === this.cssWidth && height === this.cssHeight) return;
-		this.app.renderer.resize(this.cssWidth, this.cssHeight);
+		if (width !== this.cssWidth || height !== this.cssHeight) {
+			this.app.renderer.resize(this.cssWidth, this.cssHeight);
+		}
+		// Resizing clears the drawing buffer. Draw it again right away, in the
+		// same task (ResizeObserver runs before paint): waiting for the next
+		// ticker frame let the browser show one blank frame — the flicker
+		// while dragging the window edge.
+		this.app.render();
 	}
 
 	dispose(): void {
