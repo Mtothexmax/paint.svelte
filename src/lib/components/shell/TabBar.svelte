@@ -5,13 +5,39 @@
 	import { documents } from '../../state/documents';
 	import { thumbnails } from '../../state/thumbnails';
 	import { switchToDocument, closeDocument } from '../../services/fileService';
+
+	let tray: HTMLDivElement | undefined = $state();
+
+	/** A plain mouse wheel scrolls the single tab row sideways. */
+	function onWheel(e: WheelEvent): void {
+		if (!tray || tray.scrollWidth <= tray.clientWidth) return;
+		if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // touchpad sideways swipe: native
+		e.preventDefault();
+		tray.scrollLeft += e.deltaY;
+	}
+
+	// Svelte attaches `onwheel` passively; preventDefault needs a real listener.
+	$effect(() => {
+		const el = tray;
+		if (!el) return;
+		el.addEventListener('wheel', onWheel, { passive: false });
+		return () => el.removeEventListener('wheel', onWheel);
+	});
+
+	/** Keeps the active tab in view (switching, opening a new image). */
+	$effect(() => {
+		const id = $documents.activeId;
+		if (!tray || !id) return;
+		tray.querySelector<HTMLElement>(`[data-doc-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	});
 </script>
 
-	<div class="fltab-tray select-none">
+	<div class="fltab-tray select-none" bind:this={tray}>
 	{#each $documents.docs as doc (doc.id)}
 		<button
 			class="fltab"
 			class:active={doc.id === $documents.activeId}
+			data-doc-id={doc.id}
 			title={doc.name}
 			onclick={() => switchToDocument(doc.id)}
 			onauxclick={(e) => e.button === 1 && closeDocument(doc.id)}

@@ -52,7 +52,7 @@
 	let menubarEl: HTMLDivElement | undefined = $state();
 	let optionsEl: HTMLDivElement | undefined = $state();
 	let trayCompact = $state(false);
-	/** Compact tray start: after the menubar labels when they reach past 75%. */
+	/** Compact tray start: right after the menubar labels. */
 	let trayLeft = $state<number | null>(null);
 
 	/** Right edge of the last visible control inside a strip (its root is
@@ -72,7 +72,8 @@
 		const twoRowLeft = window.innerWidth * TRAY_FRACTION;
 		trayCompact = contentRight(optionsEl) > twoRowLeft - TRAY_GAP;
 		const menuRight = contentRight(menubarEl);
-		trayLeft = trayCompact && menuRight + TRAY_GAP > twoRowLeft ? Math.round(menuRight + TRAY_GAP) : null;
+		// The single row uses all the room right of the last menu (Effects).
+		trayLeft = trayCompact ? Math.round(menuRight + TRAY_GAP) : null;
 	}
 
 	$effect(() => {

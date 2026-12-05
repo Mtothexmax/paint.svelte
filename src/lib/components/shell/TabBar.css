@@ -2,10 +2,25 @@
 .fltab-tray {
 	display: flex;
 	align-items: stretch;
+	/* One row only: scroll sideways, never down. */
 	overflow-x: auto;
-	width: 100%;
+	overflow-y: hidden;
+	/* Hug the tabs (up to the full overlay width) so the empty rest of the
+	   overlay stays click-through, while the tray itself — tabs, scrollbar,
+	   wheel — takes input. */
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 100%;
+	pointer-events: auto;
 	gap: 4px;
 	padding: 6px 8px;
+}
+/* A slim scrollbar in the tray's bottom padding, clear of the tabs. */
+.fltab-tray::-webkit-scrollbar {
+	height: 4px;
+}
+.fltab-tray::-webkit-scrollbar-thumb {
+	border-radius: 2px;
 }
 .fltab {
 	position: relative;
@@ -90,7 +105,7 @@
 }
 /* ---- compact tray (one row in the menubar line, see .tab-tray-overlay.compact) ---- */
 .compact .fltab-tray {
-	padding: 3px 8px;
+	padding: 2px 8px 0;
 	gap: 3px;
 }
 .compact .fltab {
