@@ -18,6 +18,9 @@ import { get } from 'svelte/store';
 
 type DocId = string;
 
+/** Minimum spacing of drawing-buffer reallocations while the window resizes. */
+const RESIZE_THROTTLE_MS = 100;
+
 export class EditorRenderer {
 	app!: Application;
 	readonly surfaces = new SurfaceStore();
@@ -499,11 +502,39 @@ export class EditorRenderer {
 	resize(widthCss: number, heightCss: number): void {
 		this.cssWidth = widthCss;
 		this.cssHeight = heightCss;
-		if (this.app) this.app.renderer.resize(widthCss, heightCss);
+		// Resizing the renderer reallocates the canvas' WebGL drawing buffer
+		// (width × height × devicePixelRatio², twice: width and height are
+		// set separately). While the user drags the window edge that ran on
+		// every frame and stalled the page for up to ~100 ms at a time — most
+		// visible in the desktop app on HiDPI screens. Throttle it: the first
+		// change applies at once, a burst after that at most every
+		// RESIZE_THROTTLE_MS, and the final size always lands.
+		const now = performance.now();
+		const wait = this.lastResizeAt + RESIZE_THROTTLE_MS - now;
+		if (wait <= 0 && this.resizeTimer === null) {
+			this.applyResize(now);
+		} else if (this.resizeTimer === null) {
+			this.resizeTimer = setTimeout(() => {
+				this.resizeTimer = null;
+				this.applyResize(performance.now());
+			}, Math.max(0, wait));
+		}
+	}
+
+	private lastResizeAt = -Infinity;
+	private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+	private applyResize(now: number): void {
+		this.lastResizeAt = now;
+		if (!this.app || this.disposed) return;
+		const { width, height } = this.app.renderer.screen;
+		if (width === this.cssWidth && height === this.cssHeight) return;
+		this.app.renderer.resize(this.cssWidth, this.cssHeight);
 	}
 
 	dispose(): void {
 		this.disposed = true;
+		if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
 		for (const unsub of this.unsubs) unsub();
 		this.unsubs = [];
 		for (const scene of this.scenes.values()) scene.dispose();
