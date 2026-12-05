@@ -33,10 +33,11 @@ export interface EffectParam {
 	 * 'xy' renders an XYPicker (FL Studio style pad) writing `settings[keyX]` /
 	 * `settings[keyY]`; 'angle' renders an AnglePicker (dial) bound to
 	 * `settings[key]`; 'select' renders a dropdown over `options`, storing the
-	 * chosen option's numeric value in `settings[key]`. min/max/step are ignored
-	 * for 'color', 'checkbox' and 'select'.
+	 * chosen option's numeric value in `settings[key]`; 'tabs' is the same over a
+	 * row of tab buttons (for a mode switch at the top of the window). min/max/
+	 * step are ignored for 'color', 'checkbox', 'select' and 'tabs'.
 	 */
-	kind?: 'slider' | 'color' | 'checkbox' | 'xy' | 'angle' | 'select';
+	kind?: 'slider' | 'color' | 'checkbox' | 'xy' | 'angle' | 'select' | 'tabs';
 	/**
 	 * (select only) The choices, in order. `value` is what lands in
 	 * `settings[key]`; `label` is what the dropdown shows. Use a select for a
@@ -44,6 +45,12 @@ export interface EffectParam {
 	 * options ("Edge Behavior (0:Clamp, 1:Wrap, ...)") is the smell it replaces.
 	 */
 	options?: { value: number; label: string }[];
+	/**
+	 * Show this param only while `settings[showWhen.key]` is one of
+	 * `showWhen.values` — e.g. the per-method sliders under a 'tabs' method
+	 * switch. Hidden params keep their values.
+	 */
+	showWhen?: { key: string; values: number[] };
 	/** (xy only) horizontal range; defaults to -100..100 */
 	minX?: number;
 	maxX?: number;
@@ -64,6 +71,11 @@ export interface EffectParam {
 }
 
 export type EffectSettings = Record<string, number>;
+
+/** Whether `param` is shown for the current settings (see `showWhen`). */
+export function paramVisible(param: EffectParam, settings: EffectSettings): boolean {
+	return !param.showWhen || param.showWhen.values.includes(settings[param.showWhen.key]);
+}
 
 /** Runtime context handed to effects that need a custom apply pipeline. */
 export interface EffectContext {

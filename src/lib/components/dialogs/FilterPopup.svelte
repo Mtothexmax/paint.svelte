@@ -17,6 +17,8 @@
 	import EffectColorRow from '../common/EffectColorRow.svelte';
 	import EffectCheckbox from '../common/EffectCheckbox.svelte';
 	import EffectSelect from '../common/EffectSelect.svelte';
+	import EffectTabs from '../common/EffectTabs.svelte';
+	import { paramVisible } from '../../effects/types';
 	import XYPicker from '../common/XYPicker.svelte';
 	import AnglePicker from '../common/AnglePicker.svelte';
 	import XyParam from '../common/XyParam.svelte';
@@ -258,8 +260,10 @@
 			{/if}
 		{/snippet}
 
-		{#each def.params as param (param.key)}
-			{#if param.kind === 'color'}
+		{#each def.params.filter((p) => paramVisible(p, settings)) as param (param.key)}
+			{#if param.kind === 'tabs'}
+				<EffectTabs label={param.label} bind:value={settings[param.key]} options={param.options ?? []} oninput={preview} />
+			{:else if param.kind === 'color'}
 				<EffectColorRow
 					label={param.label}
 					bind:value={settings[param.key]}
