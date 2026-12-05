@@ -255,6 +255,8 @@ export function registerBuiltinCommands(): void {
 		{
 			id: 'image.resize',
 			label: 'Resize…',
+			// Paint.NET's shortcut; also stops the app/browser from reloading.
+			shortcut: 'Ctrl+R',
 			run: () => openDialog('imageSize', { mode: 'resize' }),
 			isEnabled: hasDoc
 		},

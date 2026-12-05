@@ -5,8 +5,13 @@ import { commands } from './commandRegistry';
 import { dialog } from './dialogService';
 import { get } from 'svelte/store';
 import { cycleBrushSize } from '../state/ui';
+import { isPasteCatcher } from '../components/canvas/pasteCatcher';
 
 function isEditable(target: EventTarget | null): boolean {
+	// The canvas keeps focus on a hidden textarea so image pastes arrive (see
+	// pasteCatcher.ts). It is not a text field: shortcuts must still fire —
+	// without this, Ctrl+W / Ctrl+O / Ctrl+S did nothing while it had focus.
+	if (isPasteCatcher(target)) return false;
 	if (!(target instanceof HTMLElement)) return false;
 	const el = target;
 	if (el.tagName === 'TEXTAREA') return true;

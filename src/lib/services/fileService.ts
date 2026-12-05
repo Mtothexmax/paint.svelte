@@ -198,8 +198,10 @@ export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promi
 	}
 	const renderer = await rendererReady;
 	try {
-		if (format === 'jpg') await exportJpg(renderer, doc);
-		else await exportPng(renderer, doc);
+		const saved = format === 'jpg' ? await exportJpg(renderer, doc) : await exportPng(renderer, doc);
+		if (saved.path) {
+			showNotice(saved.pathCopied ? `Saved to ${saved.path} (path copied)` : `Saved to ${saved.path}`);
+		}
 		doc.markSaved();
 		documentRegistry.notifyChange(doc);
 		return true;

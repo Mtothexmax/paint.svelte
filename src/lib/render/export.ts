@@ -8,6 +8,7 @@ import { advancedBlendModeIndex } from './layerBlend';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from './EditorRenderer';
 import { extractStraightCanvas } from './readback';
+import { saveToDownloads, type SaveResult } from '../platform/saveFile';
 
 function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png'): Promise<Blob> {
 	return new Promise((resolve, reject) => {
@@ -15,27 +16,16 @@ function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png'): Promise<Bl
 	});
 }
 
-function downloadBlob(blob: Blob, filename: string): void {
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement('a');
-	a.href = url;
-	a.download = filename;
-	document.body.appendChild(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
 /**
  * Renders the document's layers at 100% into a temporary render target and
  * downloads the result as a PNG. Layers with enabled live effects are
  * composited through their effect chain (same texture the canvas shows).
  */
-export async function exportPng(renderer: EditorRenderer, doc: ImageDocument): Promise<void> {
+export async function exportPng(renderer: EditorRenderer, doc: ImageDocument): Promise<SaveResult> {
 	const blob = await documentToPngBlob(renderer, doc);
 
 	const baseName = doc.name.replace(/\.[^.]+$/, '');
-	downloadBlob(blob, `${baseName}.png`);
+	return saveToDownloads(blob, `${baseName}.png`);
 }
 
 /**
@@ -126,7 +116,7 @@ export async function exportJpg(
 	renderer: EditorRenderer,
 	doc: ImageDocument,
 	quality = 0.92
-): Promise<void> {
+): Promise<SaveResult> {
 	const composite = compositeDocumentToCanvas(renderer, doc);
 	try {
 		const flat = document.createElement('canvas');
@@ -141,7 +131,7 @@ export async function exportJpg(
 			flat.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode JPEG.'))), 'image/jpeg', quality)
 		);
 		const baseName = doc.name.replace(/\.[^.]+$/, '');
-		downloadBlob(blob, `${baseName}.jpg`);
+		return await saveToDownloads(blob, `${baseName}.jpg`);
 	} finally {
 		destroyComposite(composite);
 	}

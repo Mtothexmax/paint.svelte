@@ -337,32 +337,60 @@
 	// Shared by the brush preview (dab circle) and the text-size preview ("Ag").
 	let showBrushPreview = $state(false);
 	let anchorTextSize: HTMLElement | undefined = $state();
-	let brushPreviewPos = $state({ left: 0, top: 0 });
+	/** Where the preview opens: the reference rect (slider or phone bar) and the
+	 * left toolbar's right edge, kept so the popup can re-place itself while
+	 * it grows with the brush size. */
+	let previewRef = $state<{ left: number; top: number; bottom: number; height: number; minLeft: number }>({
+		left: 0,
+		top: 0,
+		bottom: 0,
+		height: 0,
+		minLeft: 8
+	});
 	let anchorSize: HTMLElement | undefined = $state();
 	let anchorOpacity: HTMLElement | undefined = $state();
 	let anchorHardness: HTMLElement | undefined = $state();
 	function openBrushPreview(anchor: HTMLElement | undefined): void {
 		showBrushPreview = true;
+		viewZoom = documentRegistry.active?.view.zoom ?? 1;
 		if (!anchor) return;
 		// Phone layout: the slider sits in a popover bar next to the chip (see
 		// ToolSlider) — position the preview relative to that bar, on its far
 		// side, so the finger-operated slider stays uncovered.
 		const r = (document.querySelector('.ts-pop') ?? anchor).getBoundingClientRect();
 		const tb = document.querySelector('.toolbar-flex')?.getBoundingClientRect();
-		const POP_W = 152;
-		const POP_H = 170;
-		let left = r.left;
-		const minLeft = (tb ? tb.right : 0) + 8;
-		if (left < minLeft) left = minLeft;
-		left = Math.max(8, Math.min(left, window.innerWidth - POP_W - 8));
+		previewRef = { left: r.left, top: r.top, bottom: r.bottom, height: r.height, minLeft: (tb ? tb.right : 0) + 8 };
+	}
+	/** Active document zoom, read when the preview opens (the document view
+	 * itself is not reactive). */
+	let viewZoom = $state(1);
+	/** Preview circle diameter: the brush as it appears on the canvas at the
+	 * current zoom, capped so the popup still fits the window. */
+	const brushPreviewSize = $derived(
+		Math.max(
+			2,
+			Math.min(
+				Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.8) - 48,
+				Math.round($brushSize * viewZoom)
+			)
+		)
+	);
+	/** Popup edge length: fits the preview circle plus padding (min 152). */
+	const previewPopSize = $derived(Math.max(152, brushPreviewSize + 32));
+	function placePreview(W: number, H: number): { left: number; top: number } {
+		const r = previewRef;
+		let left = Math.max(r.left, r.minLeft);
+		left = Math.max(8, Math.min(left, window.innerWidth - W - 8));
 		// Open towards the free side: below a reference in the upper half of the
 		// screen, above one in the lower half (phone bars sit at the bottom).
 		const lowerHalf = r.top + r.height / 2 > window.innerHeight / 2;
-		let top = lowerHalf ? r.top - POP_H - 8 : r.bottom + 8;
-		if (top + POP_H > window.innerHeight - 8) top = r.top - POP_H - 8;
+		let top = lowerHalf ? r.top - H - 8 : r.bottom + 8;
+		if (top + H > window.innerHeight - 8) top = r.top - H - 8;
 		top = Math.max(8, top);
-		brushPreviewPos = { left: Math.round(left), top: Math.round(top) };
+		return { left: Math.round(left), top: Math.round(top) };
 	}
+	const brushPreviewPos = $derived(placePreview(previewPopSize, previewPopSize));
+	const textPreviewPos = $derived(placePreview(152, 170));
 	function previewDrag(anchor: HTMLElement | undefined, dragging: boolean): void {
 		if (dragging) openBrushPreview(anchor);
 		else showBrushPreview = false;
@@ -383,8 +411,6 @@
 			.filter(Boolean)
 			.join(';')
 	);
-	/** Preview circle diameter, capped to the popup. */
-	const brushPreviewSize = $derived(Math.max(2, Math.min(120, Math.round($brushSize))));
 	/** Dab falloff mirrored from getDabAlpha (BrushEngine, read-only): solid core
 	 * to h%, then smoothstep falloff to 0 at the dab edge. `circle
 	 * closest-side` puts the 100% stop exactly on the visible rim — the default
@@ -426,6 +452,7 @@
 		pointer-events: none;
 	}
 	.brush-preview-circle {
+		flex-shrink: 0;
 		border-radius: 50%;
 	}
 	.text-preview-sample {
@@ -482,7 +509,7 @@
 				class="brush-preview-pop"
 				role="presentation"
 				title="Brush preview"
-				style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px;"
+				style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px; width:{previewPopSize}px; height:{previewPopSize}px;"
 			>
 				<span
 					class="brush-preview-circle"
@@ -625,7 +652,7 @@
 				class="brush-preview-pop"
 				role="presentation"
 				title="Text size preview"
-				style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px;"
+				style="left:{textPreviewPos.left}px; top:{textPreviewPos.top}px;"
 			>
 				<span class="text-preview-sample" style={textPreviewStyle}>Ag</span>
 			</span>
