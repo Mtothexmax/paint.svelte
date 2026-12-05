@@ -91,6 +91,7 @@ const FILE_MENU: MenuDef = {
 		{ type: 'command', commandId: 'file.new' },
 		{ type: 'command', commandId: 'file.newFromClipboard' },
 		{ type: 'command', commandId: 'file.open' },
+		{ type: 'command', commandId: 'file.importLayers' },
 		{ type: 'separator' },
 		{
 			type: 'split',

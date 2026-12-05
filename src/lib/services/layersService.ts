@@ -65,6 +65,45 @@ export function addLayer(): void {
 	});
 }
 
+/**
+ * Adds a doc-sized bitmap as a new raster layer on top (File > Import as
+ * Layers). One undo step per layer. The caller keeps the bitmap.
+ */
+export function addLayerFromBitmap(bitmap: ImageBitmap, name: string): void {
+	const doc = activeDoc();
+	if (!doc) return;
+	cancelFloatingMove();
+	const renderer = getEditorRenderer();
+	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
+	const layer = createRasterLayer(surfaceId, name);
+	const index = doc.layers.length;
+
+	doc.insertLayer(layer, index);
+	doc.setActiveLayer(layer.id);
+	rebuild();
+	touch(doc);
+
+	doc.history.push({
+		label: 'Import Layer',
+		memoryBytes: doc.width * doc.height * 4,
+		undo: () => {
+			doc.removeLayer(layer.id);
+			ensureActive(doc, layer.id);
+			rebuild();
+			documentRegistry.notifyChange(doc);
+		},
+		redo: () => {
+			doc.insertLayer(layer, index);
+			doc.setActiveLayer(layer.id);
+			rebuild();
+			documentRegistry.notifyChange(doc);
+		},
+		dispose: () => {
+			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
+		}
+	});
+}
+
 /** Deletes a layer (never the last one). */
 export function deleteLayer(id?: string): void {
 	const doc = activeDoc();

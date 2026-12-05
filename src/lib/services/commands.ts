@@ -17,6 +17,7 @@ import type { ViewState } from '../core/document/ImageDocument';
 import { get } from 'svelte/store';
 import { checkerTheme } from '../state/view';
 import { addLayer, deleteLayer, duplicateLayer, flattenImage } from './layersService';
+import { importLayersFromPicker } from './importService';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
 import { cancelFloatingMove } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer } from './clipboardService';
@@ -70,6 +71,13 @@ export function registerBuiltinCommands(): void {
 			run: () => void openFromClipboard()
 		},
 		{ id: 'file.open', label: 'Open…', shortcut: 'Ctrl+O', run: () => openFromPicker() },
+		{
+			id: 'file.importLayers',
+			label: 'Import as Layers…',
+			shortcut: 'Ctrl+Shift+O',
+			run: () => importLayersFromPicker(),
+			isEnabled: hasDoc
+		},
 		{
 			id: 'file.save',
 			label: 'Save as PNG',

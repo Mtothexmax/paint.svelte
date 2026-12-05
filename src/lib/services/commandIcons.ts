@@ -9,6 +9,7 @@ const STATIC_ICONS: Record<string, string> = {
 	'file.new': '🖼️',
 	'file.newFromClipboard': '📋',
 	'file.open': '📂',
+	'file.importLayers': '📥',
 	'file.save': '💾',
 	'file.saveJpg': '💾',
 	'file.copyImage': '📋',

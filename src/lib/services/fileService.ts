@@ -7,6 +7,7 @@ import { documentRegistry } from '../core/document/registry';
 import { MAX_DIMENSION, validateSize } from '../core/limits';
 import { exportJpg, exportPng } from '../render/export';
 import { decodeClipboardImageBlob } from './clipboardService';
+import { decodeSvgFile, isSvgFile } from './importService';
 import { rendererReady, getEditorRenderer } from '../render/EditorRenderer';
 import type { SurfaceId } from '../core/layers/Layer';
 import { openDialog, type CloseConfirmPayload } from './dialogService';
@@ -63,7 +64,7 @@ export async function createNewDocument(req: NewCanvasRequest): Promise<boolean>
 export function openFromPicker(): void {
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = 'image/*';
+	input.accept = 'image/*,.svg';
 	input.multiple = true;
 	input.onchange = () => {
 		if (input.files && input.files.length) void openFiles(input.files);
@@ -80,8 +81,9 @@ export async function openFiles(fileList: FileList | File[]): Promise<void> {
 	const limit = deviceMaxTextureSize();
 	for (const file of files) {
 		try {
-			// DIB-tolerant: clipboard managers (Ditto) serve bare CF_DIB.
-			const bitmap = await decodeClipboardImageBlob(file);
+			// DIB-tolerant: clipboard managers (Ditto) serve bare CF_DIB. SVGs
+			// are rasterised at their own size.
+			const bitmap = isSvgFile(file) ? await decodeSvgFile(file) : await decodeClipboardImageBlob(file);
 			if (bitmap.width > MAX_DIMENSION || bitmap.height > MAX_DIMENSION || bitmap.width * bitmap.height > 2 ** 26) {
 				bitmap.close();
 				failed++;
