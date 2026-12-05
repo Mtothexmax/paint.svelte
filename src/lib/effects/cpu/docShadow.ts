@@ -121,8 +121,25 @@ export function removeDocShadows(
 			if (d > hi) hi = d;
 		}
 		const norm = o.normalize !== 0 && hi > lo;
-		const scale = norm ? 255 / (hi - lo) : 1;
-		for (let i = 0; i < n; i++) out[i * 4 + c] = norm ? (diff[i] - lo) * scale : diff[i];
+		if (!norm) {
+			for (let i = 0; i < n; i++) out[i * 4 + c] = diff[i];
+			continue;
+		}
+		// (d − lo) · 255 / (hi − lo), rounded half to even in exact integers —
+		// a float scale turned ties like 229.5 into 229.4999… (and the WebGPU
+		// path, ../gpu/docShadowGpu.ts, computes the same integers).
+		const den = hi - lo;
+		for (let i = 0; i < n; i++) {
+			const d = diff[i];
+			if (d <= lo) out[i * 4 + c] = 0; // transparent pixels may lie outside the range
+			else if (d >= hi) out[i * 4 + c] = 255;
+			else {
+				const num = (d - lo) * 255;
+				const q = Math.floor(num / den);
+				const rem2 = (num - q * den) * 2;
+				out[i * 4 + c] = q + (rem2 > den || (rem2 === den && (q & 1) === 1) ? 1 : 0);
+			}
+		}
 	}
 	for (let i = 0; i < n; i++) out[i * 4 + 3] = src[i * 4 + 3];
 	return out;

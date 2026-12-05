@@ -333,17 +333,23 @@ interface Pipes {
 	filter: GPUComputePipeline;
 	resolve: GPUComputePipeline;
 }
-const pipeCache = new WeakMap<GPUDevice, Pipes>();
+const pipeCache = new WeakMap<GPUDevice, Promise<Pipes>>();
 
-function pipes(device: GPUDevice): Pipes {
+/** Compiles once per device; async creation REJECTS on a shader error (the
+ * sync variant only logs it and hands back an invalid pipeline). */
+function pipes(device: GPUDevice): Promise<Pipes> {
 	let p = pipeCache.get(device);
 	if (p) return p;
 	const make = (code: string) =>
-		device.createComputePipeline({
+		device.createComputePipelineAsync({
 			layout: 'auto',
 			compute: { module: device.createShaderModule({ code }), entryPoint: 'main' }
 		});
-	p = { match: make(MATCH), filter: make(FILTER), resolve: make(RESOLVE) };
+	p = (async () => {
+		const [match, filter, resolve] = await Promise.all([make(MATCH), make(FILTER), make(RESOLVE)]);
+		return { match, filter, resolve };
+	})();
+	p.catch(() => pipeCache.delete(device));
 	pipeCache.set(device, p);
 	return p;
 }
@@ -378,7 +384,7 @@ export async function bm3dGpu(
 	const n = w * h;
 	const planes = n * 3 * 4;
 	if (planes > device.limits.maxStorageBufferBindingSize) throw new Error('Image too large for this GPU');
-	const P = pipes(device);
+	const P = await pipes(device);
 	const preset = PRESETS[Math.max(0, Math.min(2, Math.round(o.quality)))];
 	const nx = gridCount(w, preset.step);
 	const nRefs = nx * gridCount(h, preset.step);
@@ -400,6 +406,13 @@ export async function bm3dGpu(
 		const b = device.createBuffer({ size: Math.max(16, size), usage });
 		buffers.push(b);
 		return b;
+	};
+	device.pushErrorScope('validation');
+	let scoped = true;
+	const checkErrors = async () => {
+		scoped = false;
+		const err = await device.popErrorScope();
+		if (err) throw new Error(`WebGPU: ${err.message}`);
 	};
 	try {
 		const noisy = buf(planes);
@@ -494,6 +507,7 @@ export async function bm3dGpu(
 
 		await runStep(1, null, est1);
 		if (est2) await runStep(2, est1, est2);
+		await checkErrors();
 		const est = new Float32Array(await readBuffer(device, est2 ?? est1, planes));
 		if (signal.aborted) throw abortError();
 
@@ -509,6 +523,7 @@ export async function bm3dGpu(
 		}
 		return out;
 	} finally {
+		if (scoped) void device.popErrorScope();
 		for (const b of buffers) b.destroy();
 	}
 }
