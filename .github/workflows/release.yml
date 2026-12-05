@@ -86,6 +86,22 @@ jobs:
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: Paint ${{ needs.prepare.outputs.tag }}
           args: ${{ matrix.args }}
+      # Microsoft Store: an MSIX of the same paint.exe (the Store signs MSIX
+      # uploads itself). Identity values: Partner Center → Product management
+      # → Product identity. Skipped while they are empty.
+      - name: MSIX package (Microsoft Store)
+        if: startsWith(matrix.os, 'windows')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          MSIX_IDENTITY_NAME: ''
+          MSIX_PUBLISHER: ''
+          MSIX_PUBLISHER_DISPLAY_NAME: ''
+        run: |
+          if (-not $env:MSIX_IDENTITY_NAME) { Write-Host '::notice::MSIX identity not set yet - skipping the Store package'; exit 0 }
+          ./scripts/build-msix.ps1 -IdentityName $env:MSIX_IDENTITY_NAME -Publisher $env:MSIX_PUBLISHER -PublisherDisplayName $env:MSIX_PUBLISHER_DISPLAY_NAME
+          gh release upload $env:TAG (Get-Item dist/msix/*.msix).FullName --clobber
 
   android:
     needs: prepare
