@@ -7,7 +7,9 @@ import { documentRegistry } from '../core/document/registry';
 import { MAX_DIMENSION, validateSize } from '../core/limits';
 import { exportJpg, exportPng } from '../render/export';
 import { decodeClipboardImageBlob } from './clipboardService';
-import { rendererReady } from '../render/EditorRenderer';
+import { rendererReady, getEditorRenderer } from '../render/EditorRenderer';
+import type { SurfaceId } from '../core/layers/Layer';
+import { openDialog, type CloseConfirmPayload } from './dialogService';
 import { fitView } from '../render/Viewport';
 import { deviceMaxTextureSize } from './device';
 import { showNotice } from '../state/ui';
@@ -153,14 +155,7 @@ export async function openFromClipboard(): Promise<void> {
 			const h = bitmap.height;
 			const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 			bitmap.close();
-			const doc = new ImageDocument({
-				name: 'Clipboard',
-				width: w,
-				height: h,
-				surfaceId,
-				view: initialView(w, h, renderer.viewWidth, renderer.viewHeight)
-			});
-			documentRegistry.open(doc);
+			openSurfaceAsDocument(surfaceId, w, h, 'Clipboard');
 			showNotice('Opened image from clipboard.');
 			return;
 		}
@@ -171,28 +166,51 @@ export async function openFromClipboard(): Promise<void> {
 	}
 }
 
-/** Exports the active document as PNG (default) or JPG via a download. */
-export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promise<void> {
+/**
+ * Opens an already uploaded surface (`width`×`height`, now owned by the new
+ * document) in a new tab. It never came from a file, so it starts out
+ * unsaved and closing it asks first.
+ */
+export function openSurfaceAsDocument(surfaceId: SurfaceId, width: number, height: number, name: string): ImageDocument {
+	const renderer = getEditorRenderer();
+	const doc = new ImageDocument({
+		name,
+		width,
+		height,
+		surfaceId,
+		view: initialView(width, height, renderer.viewWidth, renderer.viewHeight)
+	});
+	doc.setDirty(true);
+	documentRegistry.open(doc);
+	return doc;
+}
+
+/** Exports the active document as PNG (default) or JPG via a download.
+ * Resolves true when the file was written (the document then counts as saved). */
+export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promise<boolean> {
 	const doc = documentRegistry.active;
 	if (!doc) {
 		showNotice('No document is open.', 'error');
-		return;
+		return false;
 	}
 	const renderer = await rendererReady;
 	try {
 		if (format === 'jpg') await exportJpg(renderer, doc);
 		else await exportPng(renderer, doc);
+		doc.markSaved();
+		documentRegistry.notifyChange(doc);
+		return true;
 	} catch (err) {
 		console.error(err);
 		showNotice('Export failed.', 'error');
+		return false;
 	}
 }
 
-/** Closes the active document (if any). */
+/** Closes the active document (if any), asking first when it has unsaved changes. */
 export function closeActiveDocument(): void {
 	const doc = documentRegistry.active;
-	cancelFloatingMove();
-	if (doc) documentRegistry.close(doc.id);
+	if (doc) closeDocument(doc.id);
 }
 
 /** Switches the active tab to the given document. */
@@ -201,10 +219,31 @@ export function switchToDocument(id: string): void {
 	documentRegistry.setActive(id);
 }
 
-/** Closes a specific document (tab). */
+/**
+ * Closes a specific document (tab). With unsaved changes the user is asked
+ * first: Save (as PNG, then close), Don't Save (close) or Cancel.
+ */
 export function closeDocument(id: string): void {
+	const doc = documentRegistry.getById(id);
+	if (!doc) return;
 	cancelFloatingMove();
-	documentRegistry.close(id);
+	if (!doc.modified) {
+		documentRegistry.close(id);
+		return;
+	}
+	// Show which image is meant.
+	documentRegistry.setActive(id);
+	openDialog('closeConfirm', {
+		docName: doc.name,
+		onSave: async () => {
+			if (documentRegistry.getById(id) !== doc) return;
+			documentRegistry.setActive(id);
+			if (await exportActiveDocument('png')) documentRegistry.close(id);
+		},
+		onDiscard: () => {
+			if (documentRegistry.getById(id) === doc) documentRegistry.close(id);
+		}
+	} satisfies CloseConfirmPayload);
 }
 
 /** Convenience id generator re-export kept local to this service. */

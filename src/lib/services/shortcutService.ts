@@ -91,7 +91,9 @@ export function startShortcutService(): () => void {
 			}
 		}
 		const combo = comboFromEvent(e);
-		const match = commands.all().find((def) => def.shortcut && comboFromShortcut(def.shortcut) === combo);
+		const match = commands
+			.all()
+			.find((def) => [def.shortcut, ...(def.altShortcuts ?? [])].some((s) => s && comboFromShortcut(s) === combo));
 		if (!match) return;
 		e.preventDefault();
 		if (commands.isEnabled(match.id)) {

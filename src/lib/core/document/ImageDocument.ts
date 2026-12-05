@@ -99,6 +99,18 @@ export class ImageDocument {
 		if (this.dirty !== dirty) this.dirty = dirty;
 	}
 
+	/** Unsaved changes: edits since the last save (undoing back to the saved
+	 * state counts as clean), or content that never came from a file. */
+	get modified(): boolean {
+		return this.dirty || !this.history.isAtSaved;
+	}
+
+	/** Records the current state as saved. */
+	markSaved(): void {
+		this.dirty = false;
+		this.history.markSaved();
+	}
+
 	get displayName(): string {
 		return this.name;
 	}

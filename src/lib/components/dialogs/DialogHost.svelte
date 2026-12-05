@@ -18,6 +18,7 @@
 	const LayerOpacityDialog = () => import('./LayerOpacityDialog.svelte');
 	const SelectionSizeDialog = () => import('./SelectionSizeDialog.svelte');
 	const PasteDialog = () => import('./PasteDialog.svelte');
+	const CloseConfirmDialog = () => import('./CloseConfirmDialog.svelte');
 	const CurvesDialog = () => import('./CurvesDialog.svelte');
 	const LevelsDialog = () => import('./LevelsDialog.svelte');
 	const AiBackgroundRemovalDialog = () => import('./AiBackgroundRemovalDialog.svelte');
@@ -51,6 +52,8 @@
 	{#await LevelsDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'paste'}
 	{#await PasteDialog() then m}<m.default />{/await}
+{:else if $dialog.kind === 'closeConfirm'}
+	{#await CloseConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'aiBackgroundRemoval'}
 	{#await AiBackgroundRemovalDialog() then m}
 		<m.default payload={$dialog.payload as AiBackgroundRemovalPayload} />

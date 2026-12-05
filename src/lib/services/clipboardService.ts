@@ -11,6 +11,7 @@ import { surfaceToPngThumbnailUrl, writeSurfaceToSystemClipboard, documentToPngB
 import { resizeCanvas } from '../render/resize';
 import { openDialog, type PasteDialogPayload, type PasteOversizeChoice } from './dialogService';
 import { deleteSelection } from './selectionService';
+import { openSurfaceAsDocument } from './fileService';
 import { showNotice, statusBar } from '../state/ui';
 import { fitView } from '../render/Viewport';
 import { cancelFloatingMove } from '../state/moveTransform';
@@ -305,7 +306,9 @@ function askOversize(srcId: SurfaceId, w: number, h: number, ownsSource: boolean
 		// A copy while the dialog was open may have dropped the surface.
 		const alive = renderer.surfaces.has(srcId);
 		if (alive && choice !== 'cancel') {
-			if (choice === 'expand') {
+			if (choice === 'newImage') {
+				pasteIntoNewImage(srcId, w, h);
+			} else if (choice === 'expand') {
 				growCanvasFor(w, h);
 				pasteAt(srcId);
 				// The canvas just outgrew the viewport — frame it all
@@ -327,6 +330,14 @@ function askOversize(srcId: SurfaceId, w: number, h: number, ownsSource: boolean
 		canvasHeight: doc.height,
 		onChoose: finish
 	} satisfies PasteDialogPayload);
+}
+
+/** Opens a copy of `srcId` (`w`×`h`) as a new image in its own tab. */
+function pasteIntoNewImage(srcId: SurfaceId, w: number, h: number): void {
+	const surfaces = getEditorRenderer().surfaces;
+	const surfaceId = surfaces.create(w, h);
+	surfaces.blitRegion(srcId, surfaceId, 0, 0, 'normal', 1);
+	openSurfaceAsDocument(surfaceId, w, h, 'Pasted Image');
 }
 
 /** Grows the canvas (top-left anchored, so nothing moves) to at least

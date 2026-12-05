@@ -93,7 +93,8 @@ export function registerBuiltinCommands(): void {
 		{
 			id: 'file.close',
 			label: 'Close Tab',
-			shortcut: 'Ctrl+F4',
+			shortcut: 'Ctrl+W',
+			altShortcuts: ['Ctrl+F4'],
 			run: () => closeActiveDocument(),
 			isEnabled: hasDoc
 		},

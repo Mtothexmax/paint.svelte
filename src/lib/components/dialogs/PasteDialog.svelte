@@ -4,8 +4,8 @@
 	// smaller images are pasted straight at the top-left without asking.
 	//
 	// Layout mirrors Paint.NET: a small preview of the image at the top with
-	// the explanatory text right under it, then three big stacked buttons
-	// (Expand Canvas / Keep Canvas Size / Cancel).
+	// the explanatory text right under it, then big stacked buttons
+	// (Expand Canvas / Keep Canvas Size / Open as New Image / Cancel).
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { dialog, closeDialog, type PasteDialogPayload } from '../../services/dialogService';
 	// Full-colour Fluent emoji, like the toolbar tools: a blue arrow for
@@ -13,6 +13,7 @@
 	// cancelling.
 	import ExpandIcon from '@fluentui-emoji/svg/icons/flat/up-right-arrow.svg';
 	import KeepIcon from '@fluentui-emoji/svg/icons/flat/framed-picture.svg';
+	import NewImageIcon from '@fluentui-emoji/svg/icons/flat/new-button.svg';
 	import CancelIcon from '@fluentui-emoji/svg/icons/flat/cross-mark.svg';
 
 	const payload = $dialog.payload as PasteDialogPayload | undefined;
@@ -26,7 +27,7 @@
 	const expandW = $derived(Math.max(canW, imgW));
 	const expandH = $derived(Math.max(canH, imgH));
 
-	function choose(choice: 'expand' | 'keep' | 'cancel'): void {
+	function choose(choice: 'expand' | 'keep' | 'newImage' | 'cancel'): void {
 		try {
 			payload?.onChoose?.(choice);
 		} finally {
@@ -54,7 +55,7 @@
 		</div>
 	</div>
 
-	<!-- three big buttons, Paint.NET style -->
+	<!-- big buttons, Paint.NET style -->
 	<div class="pd-choices">
 		<button class="pd-choice primary" type="button" onclick={() => choose('expand')}>
 			<img class="pd-icon" src={ExpandIcon} alt="" draggable="false" />
@@ -70,6 +71,13 @@
 				<span class="pd-choice-hint">
 					Paste at the top-left; the part outside {canW} × {canH} is cut off.
 				</span>
+			</span>
+		</button>
+		<button class="pd-choice" type="button" onclick={() => choose('newImage')}>
+			<img class="pd-icon" src={NewImageIcon} alt="" draggable="false" />
+			<span class="pd-choice-body">
+				<span class="pd-choice-title">Add as New Image</span>
+				<span class="pd-choice-hint">Open it in its own tab at {imgW} × {imgH}; this canvas stays unchanged.</span>
 			</span>
 		</button>
 		<button class="pd-choice danger" type="button" onclick={() => choose('cancel')}>

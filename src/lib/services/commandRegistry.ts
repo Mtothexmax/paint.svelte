@@ -6,6 +6,8 @@ export interface CommandDef {
 	label: string;
 	/** Human display shortcut, e.g. "Ctrl+S". */
 	shortcut?: string;
+	/** Further key combos that run the command (not shown in menus). */
+	altShortcuts?: string[];
 	run: () => void | Promise<void>;
 	isEnabled?: () => boolean;
 	/** When present the menu renders a checkmark column for this command. */

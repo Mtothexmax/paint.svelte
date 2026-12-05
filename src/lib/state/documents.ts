@@ -25,7 +25,7 @@ function buildSnapshot(): DocumentsSnapshot {
 			name: doc.name,
 			width: doc.width,
 			height: doc.height,
-			dirty: doc.dirty
+			dirty: doc.modified
 		})),
 		activeId: documentRegistry.activeId
 	};
@@ -33,7 +33,22 @@ function buildSnapshot(): DocumentsSnapshot {
 
 /** Read-only snapshot store kept in sync with the registry. */
 export const documents = readable<DocumentsSnapshot>(buildSnapshot(), (set) => {
-	const sync = () => set(buildSnapshot());
+	// Undo/redo/new edits change `modified` without a registry event, so each
+	// open document's history is watched too.
+	const historyUnsubs = new Map<DocId, () => void>();
+	const sync = () => {
+		const open = new Set(documentRegistry.all.map((d) => d.id));
+		for (const [id, unsub] of historyUnsubs) {
+			if (!open.has(id)) {
+				unsub();
+				historyUnsubs.delete(id);
+			}
+		}
+		for (const doc of documentRegistry.all) {
+			if (!historyUnsubs.has(doc.id)) historyUnsubs.set(doc.id, doc.history.subscribe(sync));
+		}
+		set(buildSnapshot());
+	};
 	const unsubs = [
 		documentRegistry.events.on(RegistryEvents.opened, sync),
 		documentRegistry.events.on(RegistryEvents.closed, sync),
@@ -41,7 +56,11 @@ export const documents = readable<DocumentsSnapshot>(buildSnapshot(), (set) => {
 		documentRegistry.events.on(RegistryEvents.changed, sync)
 	];
 	sync();
-	return () => unsubs.forEach((u) => u());
+	return () => {
+		unsubs.forEach((u) => u());
+		historyUnsubs.forEach((u) => u());
+		historyUnsubs.clear();
+	};
 });
 
 /** True while the active document has a live selection. Re-emits on every

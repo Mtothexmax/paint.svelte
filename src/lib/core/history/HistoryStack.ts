@@ -21,6 +21,9 @@ export class HistoryStack {
 	private index = -1;
 	private maxEntries: number;
 	private listeners = new Set<() => void>();
+	/** The entry under the cursor when the document was last saved
+	 * (`null` = saved / opened with nothing done yet). */
+	private savedEntry: HistoryEntry | null = null;
 
 	constructor(opts: { maxEntries?: number } = {}) {
 		this.maxEntries = opts.maxEntries ?? 100;
@@ -37,6 +40,16 @@ export class HistoryStack {
 	}
 	get canRedo(): boolean {
 		return this.index < this.entries.length - 1;
+	}
+
+	/** Remembers the current state as the saved one (see `isAtSaved`). */
+	markSaved(): void {
+		this.savedEntry = this.index >= 0 ? this.entries[this.index] : null;
+	}
+
+	/** True while undo/redo sits exactly at the last saved state. */
+	get isAtSaved(): boolean {
+		return (this.index >= 0 ? this.entries[this.index] : null) === this.savedEntry;
 	}
 
 	labels(): string[] {

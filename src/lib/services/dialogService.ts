@@ -12,6 +12,7 @@ export type DialogKind =
 	| 'imageSize'
 	| 'selectionSize'
 	| 'paste'
+	| 'closeConfirm'
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
 	| 'aiDocShadow'
@@ -48,7 +49,7 @@ export interface ImageSizeDialogPayload {
 
 /** How an oversized paste should be handled (Paint.NET's "larger than the
  * canvas" question). 'cancel' aborts the paste entirely. */
-export type PasteOversizeChoice = 'expand' | 'keep' | 'cancel';
+export type PasteOversizeChoice = 'expand' | 'keep' | 'newImage' | 'cancel';
 
 /** Payload for the 'paste' dialog: shown when the pasted image does not fit
  * on the canvas. `onChoose` is called exactly once with the user's answer. */
@@ -62,6 +63,15 @@ export interface PasteDialogPayload {
 	canvasWidth: number;
 	canvasHeight: number;
 	onChoose: (choice: PasteOversizeChoice) => void;
+}
+
+/** Payload for the 'closeConfirm' dialog: closing an image with unsaved changes. */
+export interface CloseConfirmPayload {
+	docName: string;
+	/** Save, then close (only if saving worked). */
+	onSave: () => void | Promise<void>;
+	/** Close without saving. */
+	onDiscard: () => void;
 }
 
 /** Payload for the 'aiBackgroundRemoval' dialog: source layer snapshot. */
