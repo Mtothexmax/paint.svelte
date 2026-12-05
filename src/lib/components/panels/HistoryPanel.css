@@ -26,3 +26,8 @@
 	background: var(--accent-soft);
 	color: var(--text);
 }
+/* Undo / redo icons: drawn, sized like the Layers header's glyph buttons. */
+.panel-head .mini-btn svg {
+	display: block;
+	margin: 3px 0;
+}
