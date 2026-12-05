@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Paint",
+        "title": "Paint.svelte",
         "width": 1400,
         "height": 900,
         "minWidth": 360,
