@@ -104,14 +104,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
+      # No rust-cache here: a restored target/ from an earlier run broke the
+      # Android build, and the job is fast enough without it.
       - run: npm ci
       - name: Build APK (arm64 phones + armv7)
         env:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: npx tauri android build --apk --target aarch64 --target armv7
+        run: |
+          set -o pipefail
+          npx tauri android build --apk --target aarch64 --target armv7 2>&1 | tee android-build.log || {
+            # Job logs need a GitHub login; annotations are visible to anyone.
+            grep -aiE 'error|failed|exception|what went wrong' android-build.log | tail -n 20 |
+              while IFS= read -r l; do echo "::error::${l:0:400}"; done
+            exit 1
+          }
       - name: Sign APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
