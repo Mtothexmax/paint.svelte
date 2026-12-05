@@ -73,7 +73,7 @@ export function registerBuiltinCommands(): void {
 		{ id: 'file.open', label: 'Open…', shortcut: 'Ctrl+O', run: () => openFromPicker() },
 		{
 			id: 'file.importLayers',
-			label: 'Import as Layers…',
+			label: 'Import…',
 			shortcut: 'Ctrl+Shift+O',
 			run: () => importLayersFromPicker(),
 			isEnabled: hasDoc

@@ -13,6 +13,7 @@ export type DialogKind =
 	| 'selectionSize'
 	| 'paste'
 	| 'closeConfirm'
+	| 'svgSize'
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
 	| 'aiDocShadow'
@@ -63,6 +64,24 @@ export interface PasteDialogPayload {
 	canvasWidth: number;
 	canvasHeight: number;
 	onChoose: (choice: PasteOversizeChoice) => void;
+}
+
+/** Payload for the 'svgSize' dialog: the resolution an SVG is rasterised at. */
+export interface SvgSizePayload {
+	fileName: string;
+	/** Object URL of the SVG for the preview (owned by the caller). */
+	previewUrl: string;
+	/** width / height of the SVG. */
+	aspect: number;
+	/** Long-side pixels the slider starts at, and its range. */
+	defaultLong: number;
+	maxLong: number;
+	/** 'open' (new image) or 'import' (layer on a canvas of this size). */
+	purpose: 'open' | 'import';
+	canvasWidth?: number;
+	canvasHeight?: number;
+	/** Called once: the chosen long side, or null when cancelled. */
+	onChoose: (longSide: number | null) => void;
 }
 
 /** Payload for the 'closeConfirm' dialog: closing an image with unsaved changes. */

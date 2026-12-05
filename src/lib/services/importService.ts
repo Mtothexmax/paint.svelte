@@ -3,13 +3,16 @@
 // file, named after the file.
 //
 // Placement (like "Place" in other editors): centred on the canvas, scaled
-// down to fit when larger, never scaled up. SVGs are rasterised at exactly
-// the placed size, so they stay crisp.
+// down to fit when larger, never scaled up. SVGs ask for their resolution
+// first (SvgSizeDialog, also on File > Open) and are rasterised at exactly
+// that size, so they stay crisp.
 
 import { documentRegistry } from '../core/document/registry';
 import { addLayerFromBitmap } from './layersService';
 import { decodeClipboardImageBlob } from './clipboardService';
 import { showNotice } from '../state/ui';
+import { openDialog, type SvgSizePayload } from './dialogService';
+import { deviceMaxTextureSize } from './device';
 
 export function isSvgFile(file: File): boolean {
 	return file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name);
@@ -50,32 +53,88 @@ function svgSize(img: HTMLImageElement, text: string): { width: number; height: 
 		: { width: Math.max(1, Math.round(SVG_DEFAULT * aspect)), height: SVG_DEFAULT };
 }
 
+/** Largest long side the resolution slider offers. */
+function maxLongSide(): number {
+	return Math.max(16, Math.min(8192, deviceMaxTextureSize() ?? 8192));
+}
+
+/** Asks for the rasterising resolution; resolves the size, or null on Cancel. */
+function askSvgSize(
+	file: File,
+	text: string,
+	natural: { width: number; height: number },
+	defaultLong: number,
+	purpose: 'open' | 'import',
+	canvas?: { width: number; height: number }
+): Promise<{ width: number; height: number } | null> {
+	const aspect = natural.width / natural.height;
+	const maxLong = maxLongSide();
+	const previewUrl = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+	return new Promise((resolve) => {
+		openDialog('svgSize', {
+			fileName: file.name,
+			previewUrl,
+			aspect,
+			defaultLong: Math.max(16, Math.min(maxLong, Math.round(defaultLong))),
+			maxLong,
+			purpose,
+			canvasWidth: canvas?.width,
+			canvasHeight: canvas?.height,
+			onChoose: (long) => {
+				URL.revokeObjectURL(previewUrl);
+				if (long === null) return resolve(null);
+				resolve(
+					aspect >= 1
+						? { width: long, height: Math.max(1, Math.round(long / aspect)) }
+						: { width: Math.max(1, Math.round(long * aspect)), height: long }
+				);
+			}
+		} satisfies SvgSizePayload);
+	});
+}
+
 /**
- * Decodes an SVG to a bitmap at its own size (or `maxW`×`maxH`, scaled to
- * fit, when given) — used by File > Open for .svg files.
+ * File > Open for an .svg: asks for the resolution (starting at the SVG's
+ * own size) and rasterises it. Null when the user cancels.
  */
-export async function decodeSvgFile(file: File, maxW?: number, maxH?: number): Promise<ImageBitmap> {
+export async function decodeSvgFile(file: File): Promise<ImageBitmap | null> {
 	const { img, text } = await loadSvg(file);
-	let { width, height } = svgSize(img, text);
-	if (maxW && maxH) {
-		const s = Math.min(maxW / width, maxH / height);
-		width = Math.max(1, Math.round(width * s));
-		height = Math.max(1, Math.round(height * s));
-	}
-	const canvas = new OffscreenCanvas(width, height);
-	canvas.getContext('2d')!.drawImage(img, 0, 0, width, height);
+	const natural = svgSize(img, text);
+	const size = await askSvgSize(file, text, natural, Math.max(natural.width, natural.height), 'open');
+	if (!size) return null;
+	const canvas = new OffscreenCanvas(size.width, size.height);
+	canvas.getContext('2d')!.drawImage(img, 0, 0, size.width, size.height);
 	return canvas.transferToImageBitmap();
 }
 
+/** What gets drawn for one imported file, at the size it is placed at. */
 type Source = { draw: CanvasImageSource; width: number; height: number; close?: () => void };
 
-async function decodeForImport(file: File): Promise<Source> {
+async function decodeForImport(file: File, docW: number, docH: number): Promise<Source | null> {
 	if (isSvgFile(file)) {
 		const { img, text } = await loadSvg(file);
-		return { draw: img, ...svgSize(img, text) };
+		const natural = svgSize(img, text);
+		// Starts at the fitted size, but may go larger than the canvas.
+		const fit = Math.min(1, docW / natural.width, docH / natural.height);
+		const size = await askSvgSize(
+			file,
+			text,
+			natural,
+			Math.max(natural.width, natural.height) * fit,
+			'import',
+			{ width: docW, height: docH }
+		);
+		return size ? { draw: img, ...size } : null;
 	}
+	// Raster images: scaled down to fit, never up.
 	const bitmap = await decodeClipboardImageBlob(file);
-	return { draw: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+	const fit = Math.min(1, docW / bitmap.width, docH / bitmap.height);
+	return {
+		draw: bitmap,
+		width: bitmap.width * fit,
+		height: bitmap.height * fit,
+		close: () => bitmap.close()
+	};
 }
 
 /** Adds each file as a new layer of the active document. */
@@ -90,12 +149,12 @@ export async function importFilesAsLayers(fileList: FileList | File[]): Promise<
 	let failed = 0;
 	for (const file of files) {
 		try {
-			const src = await decodeForImport(file);
+			const src = await decodeForImport(file, doc.width, doc.height);
+			if (!src) continue; // SVG resolution dialog cancelled
 			try {
-				// Fit inside the canvas (never enlarge), centred.
-				const scale = Math.min(1, doc.width / src.width, doc.height / src.height);
-				const w = src.width * scale;
-				const h = src.height * scale;
+				// Centred at its placed size.
+				const w = src.width;
+				const h = src.height;
 				const canvas = new OffscreenCanvas(doc.width, doc.height);
 				const ctx = canvas.getContext('2d')!;
 				ctx.imageSmoothingQuality = 'high';

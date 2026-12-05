@@ -84,6 +84,7 @@ export async function openFiles(fileList: FileList | File[]): Promise<void> {
 			// DIB-tolerant: clipboard managers (Ditto) serve bare CF_DIB. SVGs
 			// are rasterised at their own size.
 			const bitmap = isSvgFile(file) ? await decodeSvgFile(file) : await decodeClipboardImageBlob(file);
+			if (!bitmap) continue; // SVG resolution dialog cancelled
 			if (bitmap.width > MAX_DIMENSION || bitmap.height > MAX_DIMENSION || bitmap.width * bitmap.height > 2 ** 26) {
 				bitmap.close();
 				failed++;
