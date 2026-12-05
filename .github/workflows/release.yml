@@ -96,22 +96,20 @@ jobs:
           distribution: temurin
           java-version: 17
       # The Ubuntu runner image already ships the Android SDK ($ANDROID_HOME).
-      - uses: nttld/setup-ndk@v1
-        id: ndk
-        with:
-          ndk-version: r27c
-          local-cache: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
-      # No rust-cache here: a restored target/ from an earlier run broke the
-      # Android build, and the job is fast enough without it.
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
       - run: npm ci
       - name: Build APK (arm64 phones + armv7)
-        env:
-          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        # The runner's preinstalled NDK. (nttld/setup-ndk's cached copy lost
+        # its toolchain executables: the linker failed with exit status 127.)
         run: |
           set -o pipefail
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          echo "NDK: $NDK_HOME"
           npx tauri android build --apk --target aarch64 --target armv7 2>&1 | tee android-build.log || {
             # Job logs need a GitHub login; annotations are visible to anyone.
             grep -aiE 'error|failed|exception|what went wrong' android-build.log | tail -n 20 |
