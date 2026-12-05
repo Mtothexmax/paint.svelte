@@ -10,6 +10,11 @@
 #   ANDROID_KEY_ALIAS         key alias
 # Without them the APK is signed with a throwaway key made for that run: it
 # installs fine, but an update over a previous install then needs an uninstall.
+#
+# Snap Store (optional repository secret):
+#   SNAPCRAFT_STORE_CREDENTIALS  output of `snapcraft export-login -`
+# With it the snap is published to the store's `edge` channel; without it the
+# .snap is only attached to the GitHub release.
 name: Release
 
 on:
@@ -145,3 +150,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: gh release upload "$TAG" "Paint_${TAG#v}_android.apk" --clobber
+
+  snap:
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: snapcore/action-build@v1
+        id: build
+      - name: Upload snap to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          cp "$SNAP_FILE" "Paint_${TAG#v}_amd64.snap"
+          gh release upload "$TAG" "Paint_${TAG#v}_amd64.snap" --clobber
+      - name: Publish to the Snap Store (edge channel)
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        uses: snapcore/action-publish@v1
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          release: edge

@@ -40,6 +40,9 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
-    }
+    },
+    "category": "GraphicsAndDesign",
+    "shortDescription": "A fast, free image editor",
+    "longDescription": "Paint is a fast, free image editor with layers, selections, adjustments and effects, document tools and optional on-device AI. Your images never leave your device."
   }
 }

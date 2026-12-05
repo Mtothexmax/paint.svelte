@@ -1,0 +1,22 @@
+# Builds the snap only (no release, no store upload) — for trying changes to
+# snap/snapcraft.yaml on a `ci/*` branch or by hand. The result is kept as a
+# workflow artifact for a few days.
+name: Snap build check
+
+on:
+  push:
+    branches: ['ci/**']
+  workflow_dispatch:
+
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: snapcore/action-build@v1
+        id: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap
+          path: ${{ steps.build.outputs.snap }}
+          retention-days: 5

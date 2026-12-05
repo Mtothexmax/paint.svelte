@@ -1,0 +1,72 @@
+# Snap Store package (https://snapcraft.io). Built by the `snap` job in
+# .github/workflows/release.yml: the Tauri app is compiled from source in a
+# clean Ubuntu 22.04 (core22) build environment, its .deb is unpacked into the
+# snap, and WebKitGTK comes from the GNOME extension's content snap.
+# The name must match the one registered on snapcraft.io.
+name: paint-svelte
+title: Paint
+base: core22
+adopt-info: paint
+summary: A fast, free image editor
+description: |
+  Paint is a fast, free image editor with layers, selections, painting
+  tools, adjustments and live-preview effects — plus document tools
+  (shadow removal, black-and-white conversion) and optional on-device AI
+  (background removal, upscaling).
+
+  Everything runs on your device: no account, no ads, no tracking. AI
+  models are downloaded once from Hugging Face when you first use an AI
+  tool and are checked against a pinned SHA-256 checksum before use.
+license: Proprietary
+website: https://mtothexmax.github.io/paint.svelte/
+source-code: https://github.com/Mtothexmax/paint.svelte
+issues: https://github.com/Mtothexmax/paint.svelte/issues
+icon: src-tauri/icons/icon.png
+grade: stable
+confinement: strict
+
+# WebKitGTK looks for its helper processes at a fixed path.
+layout:
+  /usr/lib/$CRAFT_ARCH_TRIPLET/webkit2gtk-4.1:
+    bind: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET/webkit2gtk-4.1
+
+apps:
+  paint-svelte:
+    command: usr/bin/paint
+    desktop: usr/share/applications/Paint.desktop
+    extensions: [gnome]
+    plugs:
+      - network        # one-time AI model downloads (Hugging Face)
+      - opengl         # GPU rendering / WebGPU
+      - home           # open and save images in your home folder
+      - removable-media
+
+parts:
+  paint:
+    plugin: dump
+    source: .
+    build-snaps:
+      - node/22/stable
+      - rustup/latest/stable
+    build-packages:
+      - build-essential
+      - curl
+      - file
+      - libssl-dev
+      - libwebkit2gtk-4.1-dev
+      - libayatana-appindicator3-dev
+      - librsvg2-dev
+      - libxdo-dev
+    stage-packages:
+      - libwebkit2gtk-4.1-0
+      - libayatana-appindicator3-1
+    override-build: |
+      set -eu
+      craftctl set version="$(grep -m1 '"version"' src-tauri/tauri.conf.json | cut -d'"' -f4)"
+      rustup default stable
+      npm ci
+      npx tauri build --bundles deb
+      dpkg -x src-tauri/target/release/bundle/deb/*.deb "$CRAFT_PART_INSTALL/"
+      # Point the menu entry at the icon inside the snap.
+      sed -i -e 's|^Icon=.*|Icon=/usr/share/icons/hicolor/128x128/apps/paint.png|' \
+        "$CRAFT_PART_INSTALL/usr/share/applications/Paint.desktop"
