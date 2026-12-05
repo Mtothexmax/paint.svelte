@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { base } from '$app/paths';
+	/** Running inside the Tauri app (desktop/Android) rather than a browser. */
+	const inApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 	import favicon from '$lib/assets/favicon.svg';
 	import { openFromPicker, openFiles, openFromClipboard, createNewDocument } from '../../services/fileService';
 	import { openDialog } from '../../services/dialogService';
@@ -64,6 +67,16 @@
 		<button class="btn-secondary" onclick={() => void openFromClipboard()}>From Clipboard…</button>
 		<button class="btn-secondary" onclick={() => openFromPicker()}>Open…</button>
 	</div>
+
+	<!-- Static page (static/privacy.html); same window in the desktop/Android
+	     app (no browser tabs there), a new tab on the web. -->
+	<a
+		class="text-xs underline"
+		style="color:var(--text-faint);"
+		href="{base}/privacy.html"
+		target={inApp ? undefined : '_blank'}
+		rel="noopener">Privacy policy</a
+	>
 </div>
 {/if}
 

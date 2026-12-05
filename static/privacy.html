@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy Policy — Paint</title>
+<link rel="icon" href="favicon.svg" />
+<style>
+	:root { color-scheme: dark; --bg: #111214; --text: #e6e7ea; --dim: #9aa0aa; --line: #2a2d33; --accent: #3b82f6; }
+	@media (prefers-color-scheme: light) {
+		:root { color-scheme: light; --bg: #f6f7f9; --text: #1b1d22; --dim: #5b616c; --line: #d9dce1; --accent: #2563eb; }
+	}
+	html { background: var(--bg); }
+	body { margin: 0 auto; max-width: 760px; padding: 24px 16px 64px; font: 15px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text); background: var(--bg); }
+	h1 { font-size: 26px; margin: 8px 0 4px; }
+	h2 { font-size: 18px; margin: 28px 0 8px; }
+	p, li { color: var(--text); }
+	.meta { color: var(--dim); margin: 0 0 16px; }
+	a { color: var(--accent); }
+	table { width: 100%; border-collapse: collapse; font-size: 14px; }
+	th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); }
+	th { color: var(--dim); font-weight: 600; }
+	code { font-size: 13px; }
+	.back { display: inline-block; margin-bottom: 8px; }
+	.box { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px; }
+	@media (max-width: 560px) { table, thead, tbody, tr, th, td { display: block; } thead { display: none; } td { border: none; padding: 2px 0; } tr { border-bottom: 1px solid var(--line); padding: 8px 0; } }
+</style>
+</head>
+<body>
+<a class="back" href="./">← Back to Paint</a>
+<h1>Privacy Policy</h1>
+<p class="meta">Paint (paint.svelte) · Effective date: 5 December 2026</p>
+
+<p>This policy covers Paint, the image editor published at
+<a href="https://github.com/Mtothexmax/paint.svelte">github.com/Mtothexmax/paint.svelte</a>:
+the web app (GitHub Pages) and the desktop and Android apps built from the same code.</p>
+
+<h2>Short version</h2>
+<div class="box">
+<ul>
+	<li>Your images are processed <strong>only on your own device</strong>. They are never uploaded.</li>
+	<li>There are <strong>no accounts, no analytics, no ads, no tracking and no cookies</strong>.</li>
+	<li>The app only goes online to <strong>download AI models</strong> when you use an AI feature, and (for the web app) to load the app itself.</li>
+</ul>
+</div>
+
+<h2>What stays on your device</h2>
+<p>Everything you open, paint, edit, filter or export is processed locally in your browser or in the
+app's built-in browser engine (CPU and graphics card). Saving or exporting writes files only where you choose.</p>
+<p>To make the app convenient, it stores the following <strong>locally on your device</strong>
+(browser storage / the app's own storage folder). None of it is sent anywhere:</p>
+<table>
+	<thead><tr><th>What</th><th>Why</th><th>How to remove it</th></tr></thead>
+	<tbody>
+		<tr><td>Your open images and their layers (session)</td><td>Restores your work after a reload or restart</td><td>Close the images, or clear the site's / app's data</td></tr>
+		<tr><td>Settings (last used tool and filter values, layout)</td><td>Remembers your preferences</td><td>Clear the site's / app's data</td></tr>
+		<tr><td>Downloaded AI models</td><td>So they are only downloaded once</td><td>Clear the site's / app's data</td></tr>
+	</tbody>
+</table>
+
+<h2>Clipboard</h2>
+<p>The app reads the clipboard <strong>only when you paste</strong> (Ctrl+V, "New From Clipboard",
+"From Clipboard…") and writes to it only when you copy. Your browser or operating system may ask for permission first.</p>
+
+<h2>Network connections</h2>
+<p><strong>AI models.</strong> When you use an AI feature (for example background removal, AI document
+shadow removal or AI upscaling), the app downloads the required model file once from
+<strong>Hugging Face</strong> (<code>huggingface.co</code>, operated by Hugging Face, Inc.). Like any
+download, this request transmits technical data such as your IP address and browser/app version to
+Hugging Face. No image data is sent — the model runs on your device. See
+<a href="https://huggingface.co/privacy">Hugging Face's privacy policy</a>.</p>
+<p><strong>Web app hosting.</strong> The web version is hosted on <strong>GitHub Pages</strong>
+(GitHub, Inc.). When you load it, GitHub receives technical data such as your IP address, as described in the
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>.</p>
+<p><strong>App downloads.</strong> The desktop and Android installers are downloaded from GitHub Releases;
+the same GitHub privacy statement applies to that download. The installed apps do not check for updates
+and make no other connections.</p>
+
+<h2>Android permissions</h2>
+<p>The Android app requests only <strong>Internet access</strong>, which is used solely for the AI model downloads described above.</p>
+
+<h2>Children</h2>
+<p>The app does not collect personal data from anyone, including children.</p>
+
+<h2>Your rights</h2>
+<p>Because the developer does not receive or store any personal data from the app, there is nothing held
+about you that could be accessed, corrected or deleted. For data processed by GitHub or Hugging Face,
+please refer to their privacy policies linked above. Under the GDPR you also have the right to lodge a
+complaint with a data protection supervisory authority.</p>
+
+<h2>Changes</h2>
+<p>If the app's handling of data changes, this policy will be updated and the effective date above changed.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: please open an issue at
+<a href="https://github.com/Mtothexmax/paint.svelte/issues">github.com/Mtothexmax/paint.svelte/issues</a>.</p>
+</body>
+</html>
