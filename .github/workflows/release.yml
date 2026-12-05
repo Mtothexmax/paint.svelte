@@ -88,16 +88,16 @@ jobs:
           args: ${{ matrix.args }}
       # Microsoft Store: an MSIX of the same paint.exe (the Store signs MSIX
       # uploads itself). Identity values: Partner Center → Product management
-      # → Product identity. Skipped while they are empty.
+      # → Product identity (Store ID 9PHP2402MSN9).
       - name: MSIX package (Microsoft Store)
         if: startsWith(matrix.os, 'windows')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          MSIX_IDENTITY_NAME: ''
-          MSIX_PUBLISHER: ''
-          MSIX_PUBLISHER_DISPLAY_NAME: ''
+          MSIX_IDENTITY_NAME: mtothexmax.Paint.svelte
+          MSIX_PUBLISHER: CN=765BE0AB-534E-41A7-9BBE-C7CC06AB7CE8
+          MSIX_PUBLISHER_DISPLAY_NAME: mtothexmax
         run: |
           if (-not $env:MSIX_IDENTITY_NAME) { Write-Host '::notice::MSIX identity not set yet - skipping the Store package'; exit 0 }
           ./scripts/build-msix.ps1 -IdentityName $env:MSIX_IDENTITY_NAME -Publisher $env:MSIX_PUBLISHER -PublisherDisplayName $env:MSIX_PUBLISHER_DISPLAY_NAME
