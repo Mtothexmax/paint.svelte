@@ -134,3 +134,6 @@
 	right: 2px;
 	transform: translateY(-50%);
 }
+.fltab-close svg {
+	display: block;
+}

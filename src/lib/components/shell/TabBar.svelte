@@ -59,7 +59,12 @@
 					e.stopPropagation();
 					closeDocument(doc.id);
 				}}
-			>×</span>
+			>
+				<!-- drawn, not the × glyph: the font puts that below centre -->
+				<svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true">
+					<path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+				</svg>
+			</span>
 		</button>
 	{/each}
 </div>
