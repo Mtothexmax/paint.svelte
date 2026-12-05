@@ -18,6 +18,7 @@ import { get } from 'svelte/store';
 import { checkerTheme } from '../state/view';
 import { addLayer, deleteLayer, duplicateLayer, flattenImage } from './layersService';
 import { importLayersFromPicker } from './importService';
+import { layoutMode, setLayoutMode } from '../state/mobile';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
 import { cancelFloatingMove } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer } from './clipboardService';
@@ -141,6 +142,24 @@ export function registerBuiltinCommands(): void {
 					return fitView(doc.width, doc.height, vw, vh);
 				}),
 			isEnabled: hasDoc
+		},
+		{
+			id: 'view.layoutAuto',
+			label: 'Automatic Layout',
+			checked: () => get(layoutMode) === 'auto',
+			run: () => setLayoutMode('auto')
+		},
+		{
+			id: 'view.layoutDesktop',
+			label: 'Desktop Layout',
+			checked: () => get(layoutMode) === 'desktop',
+			run: () => setLayoutMode('desktop')
+		},
+		{
+			id: 'view.layoutMobile',
+			label: 'Mobile Layout',
+			checked: () => get(layoutMode) === 'mobile',
+			run: () => setLayoutMode('mobile')
 		},
 		{
 			id: 'view.checkerDark',

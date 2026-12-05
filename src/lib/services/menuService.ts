@@ -117,7 +117,11 @@ const VIEW_MENU: MenuDef = {
 		{ type: 'command', commandId: 'view.actualSize' },
 		{ type: 'command', commandId: 'view.fitWindow' },
 		{ type: 'separator' },
-		{ type: 'command', commandId: 'view.checkerDark' }
+		{ type: 'command', commandId: 'view.checkerDark' },
+		{ type: 'separator' },
+		{ type: 'command', commandId: 'view.layoutAuto' },
+		{ type: 'command', commandId: 'view.layoutDesktop' },
+		{ type: 'command', commandId: 'view.layoutMobile' }
 	]
 };
 
