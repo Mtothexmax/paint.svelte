@@ -17,7 +17,7 @@ description: |
   Everything runs on your device: no account, no ads, no tracking. AI
   models are downloaded once from Hugging Face when you first use an AI
   tool and are checked against a pinned SHA-256 checksum before use.
-license: Proprietary
+license: MIT
 website: https://mtothexmax.github.io/paint.svelte/
 source-code: https://github.com/Mtothexmax/paint.svelte
 issues: https://github.com/Mtothexmax/paint.svelte/issues

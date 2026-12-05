@@ -70,3 +70,7 @@ npx tauri build
 Pushing a `release/*` branch builds all installers on GitHub Actions and attaches them to a GitHub release — see [.github/workflows/release.yml](.github/workflows/release.yml) and [packaging/README.md](packaging/README.md).
 
 Built with [Svelte](https://svelte.dev) 5 / SvelteKit, [PixiJS](https://pixijs.com), WebGPU compute shaders, [ONNX Runtime Web](https://onnxruntime.ai) and Tauri 2.
+
+## License
+
+[MIT](LICENSE)

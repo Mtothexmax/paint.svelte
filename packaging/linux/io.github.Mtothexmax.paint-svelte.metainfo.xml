@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for Linux app stores (Flathub, GNOME Software, KDE Discover). -->
+<component type="desktop-application">
+  <id>io.github.Mtothexmax.paint-svelte</id>
+  <name>Paint</name>
+  <summary>Edit images with layers, effects and on-device AI</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.mtothexmax">
+    <name>Mtothexmax</name>
+  </developer>
+
+  <description>
+    <p>
+      Paint is a fast, free image editor with layers, selections, painting tools,
+      adjustments and live-preview effects.
+    </p>
+    <ul>
+      <li>Layers with blend modes and opacity, selections, brushes, text and shapes</li>
+      <li>Adjustments such as curves, levels, hue/saturation and CLAHE</li>
+      <li>Effects with live preview, many of them running on the graphics card (WebGPU)</li>
+      <li>Document tools: shadow removal and black-and-white conversion</li>
+      <li>Optional on-device AI: background removal and upscaling</li>
+    </ul>
+    <p>
+      Everything runs on your device: no account, no ads, no tracking. AI models are
+      downloaded once when you first use an AI tool and are checked against a pinned
+      SHA-256 checksum before use.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.Mtothexmax.paint-svelte.desktop</launchable>
+
+  <url type="homepage">https://mtothexmax.github.io/paint.svelte/</url>
+  <url type="bugtracker">https://github.com/Mtothexmax/paint.svelte/issues</url>
+  <url type="vcs-browser">https://github.com/Mtothexmax/paint.svelte</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Editing a photo with layers and effects</caption>
+      <image>https://raw.githubusercontent.com/Mtothexmax/paint.svelte/main/.github/assets/screenshot-editor.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Removing shadows from a photographed document</caption>
+      <image>https://raw.githubusercontent.com/Mtothexmax/paint.svelte/main/.github/assets/screenshot-document.png</image>
+    </screenshot>
+  </screenshots>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#00d2ff</color>
+    <color type="primary" scheme_preference="dark">#12192c</color>
+  </branding>
+
+  <categories>
+    <category>Graphics</category>
+    <category>2DGraphics</category>
+    <category>RasterGraphics</category>
+  </categories>
+
+  <keywords>
+    <keyword>image</keyword>
+    <keyword>photo</keyword>
+    <keyword>editor</keyword>
+    <keyword>paint</keyword>
+    <keyword>layers</keyword>
+  </keywords>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <provides>
+    <binary>paint</binary>
+  </provides>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.3.1" date="2026-12-05">
+      <description>
+        <p>Store packages (Microsoft Store, Snap Store), resize dialog improvements and desktop file drop.</p>
+      </description>
+    </release>
+    <release version="0.3.0" date="2026-12-05">
+      <description>
+        <p>Import images and SVG files as layers, Binarization and Region Segmentation filters, CLAHE, GPU-accelerated BM3D and document shadow removal, checksum-verified AI model downloads.</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-12-05" />
+    <release version="0.1.0" date="2026-12-05" />
+  </releases>
+</component>
