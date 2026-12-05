@@ -59,6 +59,46 @@
 		updatePercent();
 	}
 
+	/** While typing: as soon as the field holds a usable number, follow it
+	 * with the other dimension (lock on) and the scale — without rewriting the
+	 * field being typed in (that happens on change, see updateFrom*). */
+	function liveFromWidth() {
+		lastEdit = 'w';
+		const w = Number(width);
+		if (!Number.isFinite(w) || w < 1) return;
+		if (constrain && origW > 0) height = Math.max(1, Math.round((w * origH) / origW));
+		updatePercent();
+	}
+
+	function liveFromHeight() {
+		lastEdit = 'h';
+		const h = Number(height);
+		if (!Number.isFinite(h) || h < 1) return;
+		if (constrain && origH > 0) width = Math.max(1, Math.round((h * origW) / origH));
+		updatePercent();
+	}
+
+	function liveFromPercent() {
+		lastEdit = 'pct';
+		const p = Number(scalePct);
+		if (!Number.isFinite(p) || p < 1 || p > 1000) return;
+		width = Math.max(1, Math.round((origW * p) / 100));
+		height = Math.max(1, Math.round((origH * p) / 100));
+	}
+
+	/** Back to the document's current size, 100 %, ratio locked, centred anchor. */
+	function reset() {
+		width = origW;
+		height = origH;
+		scalePct = 100;
+		constrain = true;
+		lastEdit = 'w';
+		ax = 0;
+		ay = 0;
+		widthEl?.focus();
+		widthEl?.select();
+	}
+
 	function updateFromPercent() {
 		lastEdit = 'pct';
 		const p = Math.max(1, Math.min(1000, Number(scalePct) || 1));
@@ -148,6 +188,7 @@
 						max={MAX_DIMENSION}
 						bind:this={widthEl}
 						bind:value={width}
+						oninput={liveFromWidth}
 						onchange={updateFromWidth}
 					/>
 				</label>
@@ -173,6 +214,7 @@
 						min="1"
 						max={MAX_DIMENSION}
 						bind:value={height}
+						oninput={liveFromHeight}
 						onchange={updateFromHeight}
 					/>
 				</label>
@@ -183,7 +225,7 @@
 			<div class="dims">
 				<label class="field">
 					<span class="field-label">Scale (%)</span>
-					<input type="number" min="1" max="1000" bind:value={scalePct} onchange={updateFromPercent} />
+					<input type="number" min="1" max="1000" bind:value={scalePct} oninput={liveFromPercent} onchange={updateFromPercent} />
 				</label>
 			</div>
 
@@ -227,6 +269,12 @@
 	</div>
 
 	{#snippet actions()}
+		<button
+			class="btn-secondary reset-btn"
+			type="button"
+			title="Back to {origW} × {origH} px (100 %)"
+			onclick={reset}>Reset</button
+		>
 		<button class="btn-secondary" onclick={() => closeDialog()}>Cancel</button>
 		<button class="btn-primary" disabled={!validation.ok} onclick={apply}>OK</button>
 	{/snippet}
@@ -278,6 +326,11 @@
 		width: 16px;
 		height: 16px;
 		fill: currentColor;
+	}
+
+	/* Reset sits on the left, away from Cancel / OK. */
+	.reset-btn {
+		margin-right: auto;
 	}
 
 	.anchor-grid {
