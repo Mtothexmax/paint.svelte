@@ -86,7 +86,7 @@ jobs:
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: Paint ${{ needs.prepare.outputs.tag }}
           args: ${{ matrix.args }}
-      # Microsoft Store: an MSIX of the same paint.exe (the Store signs MSIX
+      # Microsoft Store: an MSIX of the same Paint.svelte.exe (the Store signs MSIX
       # uploads itself). Identity values: Partner Center → Product management
       # → Product identity (Store ID 9PHP2402MSN9).
       - name: MSIX package (Microsoft Store)

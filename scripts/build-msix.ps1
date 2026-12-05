@@ -1,4 +1,4 @@
-# Packs the built Tauri app (src-tauri/target/release/paint.exe) into an
+# Packs the built Tauri app (src-tauri/target/release/Paint.svelte.exe) into an
 # MSIX for the Microsoft Store. The Store signs MSIX uploads itself, so the
 # package stays unsigned here.
 #
@@ -10,7 +10,7 @@ param(
   [Parameter(Mandatory = $true)] [string] $IdentityName,
   [Parameter(Mandatory = $true)] [string] $Publisher,
   [Parameter(Mandatory = $true)] [string] $PublisherDisplayName,
-  [string] $Exe = 'src-tauri/target/release/paint.exe'
+  [string] $Exe = 'src-tauri/target/release/Paint.svelte.exe'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -27,7 +27,7 @@ if (-not $makeappx) { throw 'makeappx.exe not found (install the Windows 10/11 S
 $stage = Join-Path $root 'dist/msix/stage'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage/Assets" | Out-Null
-Copy-Item $Exe "$stage/paint.exe"
+Copy-Item $Exe "$stage/Paint.svelte.exe"
 Copy-Item packaging/msix/Assets/* "$stage/Assets/"
 
 $escape = { param($s) [System.Security.SecurityElement]::Escape($s) }

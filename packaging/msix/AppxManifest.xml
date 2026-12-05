@@ -33,7 +33,7 @@
   </Resources>
 
   <Applications>
-    <Application Id="Paint" Executable="paint.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="Paint" Executable="Paint.svelte.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Paint.svelte"
         Description="A fast, free image editor"
