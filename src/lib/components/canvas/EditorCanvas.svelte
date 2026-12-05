@@ -6,7 +6,7 @@
 	import { documentRegistry, RegistryEvents } from '../../core/document/registry';
 	import type { Point, Rect } from '../../core/geometry';
 	import { pointInPolygon, rectFromCorners, squareCornerFromDrag, framePointsFromLoops, framePointsFromRect, type FramePoints } from '../../core/geometry';
-	import { screenToImage, imageToScreen, zoomBy } from '../../render/Viewport';
+	import { screenToImage, imageToScreen, zoomBy, viewAfterResize } from '../../render/Viewport';
 	import { getEditorRenderer, initEditorRenderer, rendererReady } from '../../render/EditorRenderer';
 	// Engines are types only here: the code loads lazily (toolEngines.ts).
 	import type { BrushEngine } from '../../render/BrushEngine';
@@ -2196,8 +2196,19 @@ function onPointerDown(e: PointerEvent) {
 		if (!ready) return;
 		const w = Math.max(1, Math.round(host.clientWidth));
 		const h = Math.max(1, Math.round(host.clientHeight));
-		getEditorRenderer().resize(w, h);
+		if (lastSize && (w !== lastSize.width || h !== lastSize.height)) {
+			const to = { width: w, height: h };
+			for (const doc of documentRegistry.all) {
+				doc.view = viewAfterResize(doc.view, doc.width, doc.height, lastSize, to);
+			}
+		}
+		lastSize = { width: w, height: h };
+		const renderer = getEditorRenderer();
+		renderer.resize(w, h);
+		renderer.refreshActiveView();
 	}
+	/** Canvas size at the previous measure() — views follow size changes. */
+	let lastSize: { width: number; height: number } | null = null;
 
 	onMount(() => {
 		let alive = true;

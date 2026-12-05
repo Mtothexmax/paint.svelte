@@ -43,6 +43,12 @@ adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-u
 
 The generated Gradle project lives in `src-tauri/gen/android` (committed).
 
+App icons come from `static/favicon.svg` (`npx tauri icon static/favicon.svg`).
+The Android launcher icons in `gen/android/app/src/main/res/mipmap-*` are
+copies of `src-tauri/icons/android/`; the adaptive-icon foreground is the logo
+scaled to 54 % of the 108 dp layer (launchers crop to the inner 72 dp), on a
+`#1B1D22` background.
+
 ## Linux (container)
 
 `packaging/linux/Containerfile` is a Debian image with Rust, Node and the

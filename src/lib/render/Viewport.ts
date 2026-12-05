@@ -54,3 +54,33 @@ export function fitView(
 		panY: (viewportHeight - docHeight * zoom) / 2
 	};
 }
+
+/**
+ * The view to use after the viewport changed size from `from` to `to`.
+ * A document still shown at its fit-to-window view is fitted again (on a phone
+ * the tool-options bar appears right after a file opens and would otherwise
+ * leave the image off-center, touching the toolbar); any other view keeps the
+ * same content point in the middle of the viewport.
+ */
+export function viewAfterResize(
+	view: ViewState,
+	docWidth: number,
+	docHeight: number,
+	from: { width: number; height: number },
+	to: { width: number; height: number }
+): ViewState {
+	const fitted = fitView(docWidth, docHeight, from.width, from.height);
+	const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps;
+	if (
+		near(view.zoom, fitted.zoom, fitted.zoom * 1e-4) &&
+		near(view.panX, fitted.panX, 1) &&
+		near(view.panY, fitted.panY, 1)
+	) {
+		return fitView(docWidth, docHeight, to.width, to.height);
+	}
+	return {
+		...view,
+		panX: view.panX + (to.width - from.width) / 2,
+		panY: view.panY + (to.height - from.height) / 2
+	};
+}
