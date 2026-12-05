@@ -36,6 +36,7 @@ import { BackgroundRemovalError, type BackgroundRemovalQuality, type InferenceBa
 // export without ever being requested.
 import wasmJsepMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url';
 import wasmJsepWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url';
+import { sha256Hex } from '../sha256';
 
 let wasmConfigured = false;
 /** Points ORT at the bundled WASM runtime (idempotent; shared by all AI features). */
@@ -124,10 +125,8 @@ export interface DownloadProgress {
 	totalBytes: number | null;
 }
 
-export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-	const digest = await crypto.subtle.digest('SHA-256', bytes);
-	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+/** SHA-256 hex; works on insecure origins too (LAN http dev server). */
+export { sha256Hex };
 
 /** Fetches model bytes with byte progress. Throws on abort/HTTP errors.
  * Generic over any pinned Hugging Face file (also used by doc-shadow). */

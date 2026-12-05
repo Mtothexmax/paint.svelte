@@ -5,31 +5,39 @@
 // actually open a dialog. Instant-apply adjustments (Auto-Level, Black and
 // White, Sepia, Invert Alpha) have no window to replace and are excluded.
 import { getEditorRenderer } from '../../render/EditorRenderer';
-import { adjustmentEffects, effectById, segmentationEffects } from '../../effects';
+import { effectById, getEffectCatalog } from '../../effects';
 import type { ResolvedEffect } from '../../effects';
 import { openDialog } from '../../services/dialogService';
 import type { DialogKind } from '../../services/dialogService';
 import { anchorDialogRight } from '../common/dialogPosition';
 
+// Computed on demand: the effect catalog loads lazily, and these are only
+// needed inside adjustment dialogs (which can only be opened once it has).
+
 /** Adjustments that open a dialog, label-sorted like the Adjustments menu. */
-export const adjustmentDialogs: ResolvedEffect[] = adjustmentEffects.filter(
-	(e) => e.params.length > 0 || e.dialog
-);
+export function adjustmentDialogs(): ResolvedEffect[] {
+	return (getEffectCatalog()?.adjustmentEffects ?? []).filter((e) => e.params.length > 0 || e.dialog);
+}
 
 /** Groups for the ▾ switcher of an adjustment window. */
-export const adjustmentSwitcherGroups: { label: string; effects: ResolvedEffect[] }[] = [
-	{ label: 'Standard', effects: adjustmentDialogs },
-	{ label: 'Segmentation', effects: [...segmentationEffects] }
-];
+export function adjustmentSwitcherGroups(): { label: string; effects: ResolvedEffect[] }[] {
+	return [
+		{ label: 'Standard', effects: adjustmentDialogs() },
+		{ label: 'Segmentation', effects: [...(getEffectCatalog()?.segmentationEffects ?? [])] }
+	];
+}
 
 /** Switcher/stepper order (stable ids). Wraps around both ends. */
-export const adjustmentDialogOrder: string[] = adjustmentSwitcherGroups.flatMap((g) => g.effects.map((e) => e.id));
+export function adjustmentDialogOrder(): string[] {
+	return adjustmentSwitcherGroups().flatMap((g) => g.effects.map((e) => e.id));
+}
 
 function step(id: string, delta: 1 | -1): string {
-	const i = adjustmentDialogOrder.indexOf(id);
+	const order = adjustmentDialogOrder();
+	const i = order.indexOf(id);
 	if (i < 0) return id;
-	const n = adjustmentDialogOrder.length;
-	return adjustmentDialogOrder[(i + delta + n) % n];
+	const n = order.length;
+	return order[(i + delta + n) % n];
 }
 
 /** Id of the previous dialog-based adjustment (‹ stepper). */

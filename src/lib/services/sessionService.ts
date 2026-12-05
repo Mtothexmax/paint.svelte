@@ -27,7 +27,8 @@ import { createRasterLayer, createTextLayer, type LayerEffect, type SurfaceId, t
 import { hasEditorRenderer, getEditorRenderer, rendererReady } from '../render/EditorRenderer';
 import { surfaceToPngBlob } from '../render/export';
 import { fitView } from '../render/Viewport';
-import { effectById } from '../effects';
+import { effectById, loadEffects } from '../effects';
+import { writable } from 'svelte/store';
 import type { EditorRenderer } from '../render/EditorRenderer';
 
 const DB_NAME = 'paint.svelte';
@@ -185,6 +186,27 @@ let latestSerialized: SavedDoc[] | null = null;
 let prepareChain: Promise<void> = Promise.resolve();
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let restoring = false;
+
+/**
+ * Startup restore status for the UI. 'pending' until restoreSession() has
+ * checked IndexedDB (it waits for the renderer first), 'restoring' while saved
+ * documents are rebuilt, 'done' afterwards — the start screen shows a loading
+ * indicator instead of its New / Open buttons until then.
+ */
+export interface SessionRestoreState {
+	phase: 'pending' | 'restoring' | 'done';
+	total: number;
+	done: number;
+}
+export const sessionRestore = writable<SessionRestoreState>({
+	phase: typeof indexedDB === 'undefined' ? 'done' : 'pending',
+	total: 0,
+	done: 0
+});
+// Never leave the start screen stuck behind a spinner (e.g. renderer init failed).
+if (typeof window !== 'undefined') {
+	setTimeout(() => sessionRestore.update((s) => (s.phase === 'pending' ? { ...s, phase: 'done' } : s)), 20000);
+}
 let lastRunError: string | null = null;
 
 function schedulePrepare(): void {
@@ -333,6 +355,14 @@ function installDebugHook(): void {
 
 /** Re-opens the documents stored by the previous session (if any). */
 export async function restoreSession(): Promise<void> {
+	try {
+		await restoreSessionInner();
+	} finally {
+		sessionRestore.update((s) => ({ ...s, phase: 'done' }));
+	}
+}
+
+async function restoreSessionInner(): Promise<void> {
 	if (typeof indexedDB === 'undefined') return;
 	// Documents already in the registry means a prior restore (or an HMR
 	// remount of the canvas component) already populated them; re-running
@@ -351,17 +381,25 @@ export async function restoreSession(): Promise<void> {
 		db.close();
 		console.log(`[session] restore: ${saved.length} saved document(s) found`);
 		if (!saved.length) return;
+		sessionRestore.set({ phase: 'restoring', total: saved.length, done: 0 });
 
 		const renderer = await rendererReady;
+		// Saved layer effects are validated against the effect catalog —
+		// without it every effect would be dropped as "unknown".
+		await loadEffects();
 		let lastActive: string | null = null;
 		for (const record of saved) {
 			const doc = await buildDoc(renderer, record);
+			sessionRestore.update((s) => ({ ...s, done: s.done + 1 }));
 			if (!doc) continue;
 			documentRegistry.open(doc);
 			if (record.active) lastActive = doc.id;
 			console.log(`[session] restored "${doc.name}" (${doc.width}×${doc.height}, ${doc.layers.length} layer(s))`);
 		}
 		if (lastActive) documentRegistry.setActive(lastActive);
+		// The documents are back: startup is visually complete (the boot splash
+		// fades now). The re-save below runs on in the background.
+		sessionRestore.update((s) => ({ ...s, phase: 'done' }));
 		// The restore rebuilt fresh documents (new ids); re-save the live set so
 		// another reload in this session keeps working.
 		if (documentRegistry.count > 0) await persistSession();

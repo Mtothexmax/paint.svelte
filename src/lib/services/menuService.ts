@@ -1,8 +1,13 @@
 // Layer: services. Declarative menu tree. Command items reference command ids
 // (labels/shortcuts/enabled come from the CommandRegistry); disabled groups are
 // placeholders for future slices.
+//
+// The effect catalog loads lazily (effects/registry.ts), so the menus are a
+// derived store: Adjustments and Effects fill in once it has arrived (a
+// "Loading…" placeholder until then); everything else is static.
 
-import { adjustmentEffects, effectMenusWithEntries, segmentationEffects } from '../effects';
+import { derived, type Readable } from 'svelte/store';
+import { effectCatalog, type EffectCatalog } from '../effects';
 
 /** Adjustment IDs that should run instantly (no dialog) — mapped to their
  *  dedicated `adjustments.*` command instead of the dialog-opening `effects.*`. */
@@ -27,83 +32,96 @@ export interface MenuDef {
 	entries: MenuEntry[];
 }
 
-/** Adjustments as command ids, sorted by label. The four simple (no-param)
- * adjustments run instantly; everything else opens its effect dialog. */
-const STANDARD_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = [
-	...adjustmentEffects.map((e) => ({
-		label: e.label,
-		commandId: INSTANT_ADJUSTMENTS[e.id] ?? `effects.${e.id}`,
-		icon: e.icon
-	})),
-	{ label: 'Invert Colors', commandId: 'adjustments.invertColors', icon: '🔁' }
-].sort((a, b) => a.label.localeCompare(b.label));
-
-/** Threshold, Adaptive B&W and the clustering/graph segmenters. */
-const SEGMENTATION_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = segmentationEffects.map(
-	(e) => ({ label: e.label, commandId: `effects.${e.id}`, icon: e.icon })
-);
+interface AdjustmentItem {
+	label: string;
+	commandId: string;
+	icon?: string;
+}
 
 /** AI tools (run fully in the browser). Listed under Adjustments → AI. */
-const AI_ADJUSTMENTS: { label: string; commandId: string; icon?: string }[] = [
+const AI_ADJUSTMENTS: AdjustmentItem[] = [
 	{ label: 'Remove Background…', commandId: 'ai.removeBackground', icon: '🪄' },
-	{ label: 'Remove Document Shadows…', commandId: 'ai.removeDocShadows', icon: '📄' }
+	{ label: 'Remove Document Shadows…', commandId: 'ai.removeDocShadows', icon: '📄' },
+	{ label: 'AI Upscale…', commandId: 'ai.upscale', icon: '🔍' }
 ];
+
+/** Adjustments as command ids, sorted by label. The four simple (no-param)
+ * adjustments run instantly; everything else opens its effect dialog. */
+function standardAdjustments(c: EffectCatalog | null): AdjustmentItem[] {
+	return [
+		...(c?.adjustmentEffects ?? []).map((e) => ({
+			label: e.label,
+			commandId: INSTANT_ADJUSTMENTS[e.id] ?? `effects.${e.id}`,
+			icon: e.icon
+		})),
+		{ label: 'Invert Colors', commandId: 'adjustments.invertColors', icon: '🔁' }
+	].sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Threshold, Adaptive B&W and the clustering/graph segmenters. */
+function segmentationAdjustments(c: EffectCatalog | null): AdjustmentItem[] {
+	return (c?.segmentationEffects ?? []).map((e) => ({ label: e.label, commandId: `effects.${e.id}`, icon: e.icon }));
+}
+
+export interface MenuGroup {
+	label: string;
+	effects: { id: string; label: string; icon?: string }[];
+}
+
+const asGroupItems = (items: AdjustmentItem[]) => items.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }));
 
 /**
  * Groups for the Adjustments browser menu (same multi-column + search UI as
  * Effects). Item ids are COMMAND ids — the menu runs them directly.
  */
-export const ADJUSTMENT_GROUPS: { label: string; effects: { id: string; label: string; icon?: string }[] }[] = [
-	{
-		label: 'Standard',
-		effects: STANDARD_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
-	},
-	{
-		label: 'Segmentation',
-		effects: SEGMENTATION_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
-	},
-	{
-		label: 'AI',
-		effects: AI_ADJUSTMENTS.map((a) => ({ id: a.commandId, label: a.label, icon: a.icon }))
-	}
-];
+export const adjustmentGroups: Readable<MenuGroup[]> = derived(effectCatalog, (c) =>
+	[
+		{ label: 'Standard', effects: asGroupItems(standardAdjustments(c)) },
+		{ label: 'Segmentation', effects: asGroupItems(segmentationAdjustments(c)) },
+		{ label: 'AI', effects: asGroupItems(AI_ADJUSTMENTS) }
+	].filter((g) => g.effects.length > 0)
+);
 
-export const MENUS: MenuDef[] = [
-	{
-		label: 'File',
-		enabled: true,
-		entries: [
-			{ type: 'command', commandId: 'file.new' },
-			{ type: 'command', commandId: 'file.newFromClipboard' },
-			{ type: 'command', commandId: 'file.open' },
-			{ type: 'separator' },
-			{
-				type: 'split',
-				icon: '💾',
-				parts: [
-					{ commandId: 'file.save', label: 'Save as PNG' },
-					{ commandId: 'file.saveJpg', label: 'JPG' }
-				]
-			},
-			{ type: 'command', commandId: 'file.copyImage' },
-			{ type: 'separator' },
-			{ type: 'command', commandId: 'file.close' }
-		]
-	},
-	{
-		label: 'View',
-		enabled: true,
-		entries: [
-			{ type: 'command', commandId: 'view.zoomIn' },
-			{ type: 'command', commandId: 'view.zoomOut' },
-			{ type: 'separator' },
-			{ type: 'command', commandId: 'view.actualSize' },
-			{ type: 'command', commandId: 'view.fitWindow' },
-			{ type: 'separator' },
-			{ type: 'command', commandId: 'view.checkerDark' }
-		]
-	},
-	{
+const LOADING: MenuEntry = { type: 'disabled', label: 'Loading…' };
+
+const FILE_MENU: MenuDef = {
+	label: 'File',
+	enabled: true,
+	entries: [
+		{ type: 'command', commandId: 'file.new' },
+		{ type: 'command', commandId: 'file.newFromClipboard' },
+		{ type: 'command', commandId: 'file.open' },
+		{ type: 'separator' },
+		{
+			type: 'split',
+			icon: '💾',
+			parts: [
+				{ commandId: 'file.save', label: 'Save as PNG' },
+				{ commandId: 'file.saveJpg', label: 'JPG' }
+			]
+		},
+		{ type: 'command', commandId: 'file.copyImage' },
+		{ type: 'separator' },
+		{ type: 'command', commandId: 'file.close' }
+	]
+};
+
+const VIEW_MENU: MenuDef = {
+	label: 'View',
+	enabled: true,
+	entries: [
+		{ type: 'command', commandId: 'view.zoomIn' },
+		{ type: 'command', commandId: 'view.zoomOut' },
+		{ type: 'separator' },
+		{ type: 'command', commandId: 'view.actualSize' },
+		{ type: 'command', commandId: 'view.fitWindow' },
+		{ type: 'separator' },
+		{ type: 'command', commandId: 'view.checkerDark' }
+	]
+};
+
+function editMenu(c: EffectCatalog | null): MenuDef {
+	return {
 		label: 'Edit',
 		enabled: true,
 		entries: [
@@ -117,57 +135,77 @@ export const MENUS: MenuDef[] = [
 			{ type: 'command', commandId: 'edit.selectAll' },
 			{ type: 'command', commandId: 'edit.deselect' },
 			{ type: 'command', commandId: 'edit.invertSelection' },
-			{ type: 'command', commandId: 'edit.delete' }
+			{ type: 'command', commandId: 'edit.delete' },
+			// an effect command: only exists once the catalog has loaded
+			...(c?.byId.has('contentAwareFill') ? [{ type: 'command' as const, commandId: 'effects.contentAwareFill' }] : [])
 		]
-	},
-	{
-		label: 'Image',
-		enabled: true,
-		entries: [
-			{ type: 'command', commandId: 'image.resize' },
-			{ type: 'command', commandId: 'image.canvasSize' },
-			{ type: 'disabled', label: 'Rotate 90°' },
-			{ type: 'command', commandId: 'image.cropToSelection' },
-			{ type: 'command', commandId: 'image.flatten' }
-		]
-	},
-	{
-		label: 'Layers',
-		enabled: true,
-		entries: [
-			{ type: 'command', commandId: 'layers.add' },
-			{ type: 'command', commandId: 'layers.duplicate' },
-			{ type: 'command', commandId: 'layers.delete' },
-			{ type: 'command', commandId: 'layers.opacity' },
-			{ type: 'separator' },
-			{ type: 'disabled', label: 'Merge Down' }
-		]
-	},
-	{
+	};
+}
+
+const IMAGE_MENU: MenuDef = {
+	label: 'Image',
+	enabled: true,
+	entries: [
+		{ type: 'command', commandId: 'image.resize' },
+		{ type: 'command', commandId: 'image.canvasSize' },
+		{ type: 'command', commandId: 'ai.upscale' },
+		{ type: 'disabled', label: 'Rotate 90°' },
+		{ type: 'command', commandId: 'image.cropToSelection' },
+		{ type: 'command', commandId: 'image.flatten' }
+	]
+};
+
+const LAYERS_MENU: MenuDef = {
+	label: 'Layers',
+	enabled: true,
+	entries: [
+		{ type: 'command', commandId: 'layers.add' },
+		{ type: 'command', commandId: 'layers.duplicate' },
+		{ type: 'command', commandId: 'layers.delete' },
+		{ type: 'command', commandId: 'layers.opacity' },
+		{ type: 'separator' },
+		{ type: 'disabled', label: 'Merge Down' }
+	]
+};
+
+function adjustmentsMenu(c: EffectCatalog | null): MenuDef {
+	const cmd = (items: AdjustmentItem[]) => items.map((e) => ({ type: 'command' as const, commandId: e.commandId }));
+	return {
 		label: 'Adjustments',
 		enabled: true,
-		// Rendered by MenuBar as the browser menu (ADJUSTMENT_GROUPS); these
+		// Rendered by MenuBar as the browser menu (adjustmentGroups); these
 		// flat entries remain the plain-list fallback / command reference.
 		entries: [
-			...STANDARD_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId })),
-			{ type: 'separator' as const },
-			...SEGMENTATION_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId })),
-			{ type: 'separator' as const },
-			...AI_ADJUSTMENTS.map((e) => ({ type: 'command' as const, commandId: e.commandId }))
+			...cmd(standardAdjustments(c)),
+			{ type: 'separator' },
+			...(c ? cmd(segmentationAdjustments(c)) : [LOADING]),
+			{ type: 'separator' },
+			...cmd(AI_ADJUSTMENTS)
 		]
-	},
-	{
+	};
+}
+
+function effectsMenu(c: EffectCatalog | null): MenuDef {
+	return {
 		label: 'Effects',
 		enabled: true,
-		entries: [
-			...effectMenusWithEntries.map(({ label, effects }) => ({
-				type: 'submenu' as const,
-				label,
-				entries: effects.map(
-					(e) => ({ type: 'command' as const, commandId: `effects.${e.id}` })
-				)
-			}))
-		]
-	}
-	// (The former "AI Models" menu now lives under Adjustments → AI.)
-];
+		entries: c
+			? c.effectMenusWithEntries.map(({ label, effects }) => ({
+					type: 'submenu' as const,
+					label,
+					entries: effects.map((e) => ({ type: 'command' as const, commandId: `effects.${e.id}` }))
+				}))
+			: [LOADING]
+	};
+}
+
+/** The whole menubar. (The former "AI Models" menu lives under Adjustments → AI.) */
+export const menus: Readable<MenuDef[]> = derived(effectCatalog, (c) => [
+	FILE_MENU,
+	VIEW_MENU,
+	editMenu(c),
+	IMAGE_MENU,
+	LAYERS_MENU,
+	adjustmentsMenu(c),
+	effectsMenu(c)
+]);

@@ -274,6 +274,11 @@ export class EditorRenderer {
 		if (this.activeScene) this.activeScene.showSelectionOutline(loops, dashed);
 	}
 
+	/** Vertex dots of a polygon being built (see DocScene.showDraftVertices). */
+	previewPolygonVertices(pts: Point[] | null, radiusScreen = 4, markFirst = false): void {
+		this.activeScene?.showDraftVertices(pts, radiusScreen, markFirst);
+	}
+
 	/** Shows/hides the floating moved-selection content on the ACTIVE scene
 	 * (Move tool). `texture` is a bounds-sized surface placed at image `x/y`. */
 	setActiveFloating(texture: Texture | null, x = 0, y = 0): void {

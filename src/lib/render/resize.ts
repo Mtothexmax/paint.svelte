@@ -165,6 +165,44 @@ export function resizeImage(renderer: EditorRenderer, width: number, height: num
 	return true;
 }
 
+/**
+ * Like resizeImage, but each layer's new surface comes from `surfaceFor`
+ * (e.g. AI-upscaled pixels); layers it returns null for are scaled normally.
+ * Surfaces it returns are adopted by the history entry (disposed on undo
+ * pruning like any resize). One undoable step labelled `label`.
+ */
+export function resizeImageWithSurfaces(
+	renderer: EditorRenderer,
+	width: number,
+	height: number,
+	label: string,
+	surfaceFor: (layerId: string) => SurfaceId | null
+): boolean {
+	const doc = documentRegistry.active;
+	if (!doc) return false;
+	const w = snap(width, doc.width);
+	const h = snap(height, doc.height);
+	cancelFloatingMove();
+	const swaps: LayerSwap[] = [];
+	for (const layer of doc.layers) {
+		const after = surfaceFor(layer.id) ?? scaleSurface(renderer, layer.surfaceId, w, h);
+		swaps.push({ layerId: layer.id, before: layer.surfaceId, after });
+	}
+	const zoom = doc.view.zoom;
+	commitResize(renderer, doc, {
+		label,
+		width: w,
+		height: h,
+		swaps,
+		view: {
+			zoom,
+			panX: doc.view.panX + ((doc.width - w) * zoom) / 2,
+			panY: doc.view.panY + ((doc.height - h) * zoom) / 2
+		}
+	});
+	return true;
+}
+
 /** Grows/shrinks the canvas to `width`×`height`. Existing content is placed
  * with a 9-position anchor (`ax`/`ay` in {-1, 0, 1}); the area outside the old
  * canvas becomes transparent. Content stays at its screen position. */

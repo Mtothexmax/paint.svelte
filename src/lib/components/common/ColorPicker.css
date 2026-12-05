@@ -242,3 +242,45 @@
 	max-height: none;
 	overflow: visible;
 }
+
+/* ---- narrow fullscreen picker (phones, narrow windows) ----
+   Driven by the picker's OWN width (container `colormode`, set on
+   .color-mode), not by "is this a phone": stack the readout under the
+   colour field, size the field to the width, enlarge the touch targets.
+   The `compact` popup layout is left alone. */
+@container colormode (max-width: 640px) {
+	.cp-body:not(.compact) {
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: flex-start;
+		max-width: none;
+		overflow-y: auto;
+		gap: 14px;
+	}
+	.cp-body:not(.compact) .cp-stage {
+		/* square field + two 30px strips + gaps must fit the width */
+		height: min(calc(100cqw - 110px), 52vh);
+		align-self: center;
+	}
+	.cp-body:not(.compact) .cp-fields {
+		width: auto;
+		align-self: stretch;
+		max-height: none;
+		overflow: visible;
+	}
+	.cp-body:not(.compact) .cp-handle {
+		width: 22px;
+		height: 22px;
+	}
+	.cp-body:not(.compact) .cp-strip-handle {
+		height: 12px;
+	}
+	.cp-body:not(.compact) input {
+		min-height: 38px;
+		font-size: 15px;
+	}
+	.cp-body:not(.compact) .cp-chip {
+		width: 32px;
+		height: 32px;
+	}
+}

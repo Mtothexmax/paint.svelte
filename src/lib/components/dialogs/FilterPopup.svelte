@@ -26,7 +26,7 @@
 		SEGMENTATION_MENU,
 		applyEffect,
 		effectById,
-		effectMenusWithEntries,
+		getEffectCatalog,
 		readActiveLayerPixels,
 		pixelsToSurface
 	} from '../../effects';
@@ -65,10 +65,10 @@
 
 	// Whole filter list in browser-menu order for the ‹ › steppers.
 	// Wraps around both ends.
-	const filterOrder: string[] = effectMenusWithEntries.flatMap((g) =>
+	const filterOrder: string[] = (getEffectCatalog()?.effectMenusWithEntries ?? []).flatMap((g) =>
 		g.effects.map((e) => e.id)
 	);
-	const order = isAdjustment ? adjustmentDialogOrder : filterOrder;
+	const order = isAdjustment ? adjustmentDialogOrder() : filterOrder;
 	const orderIndex = order.indexOf(effectId);
 	const prevId =
 		orderIndex >= 0 ? order[(orderIndex - 1 + order.length) % order.length] : effectId;
@@ -234,7 +234,7 @@
 						placement="down"
 						ariaLabel="Replace {kindWord}"
 						isEnabled={() => true}
-						groups={isAdjustment ? adjustmentSwitcherGroups : undefined}
+						groups={isAdjustment ? adjustmentSwitcherGroups() : undefined}
 						onPick={switchFilter}
 					/>
 				{/if}

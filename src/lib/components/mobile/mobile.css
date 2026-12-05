@@ -1,14 +1,47 @@
 /* Phone layout (see state/mobile.ts for when it applies). Mirrors the
-   approved draft .workbuddy-ai/mobile-draft.html. */
+   approved draft .workbuddy-ai/mobile-draft.html.
+
+   Safe areas (notch, rounded corners, gesture bar): app.html sets
+   `viewport-fit=cover`, so the page draws edge to edge and the browser
+   reports the insets via the safe-area-inset env() values. Desktop browsers report 0,
+   so none of this changes the desktop layout. */
 
 .mobile-shell {
+	/* One surface for the whole bottom dock (options, tool row, app bar):
+	   the three bars read as ONE panel instead of three gradient bands. */
+	--m-dock: #212328;
+	--m-dock-divider: rgba(255, 255, 255, 0.055);
 	/* dvh: the visible height without the browser's own address bar */
 	height: 100dvh;
+	/* the canvas is on top (status bar / notch), the bars at the bottom
+	   (gesture bar) */
+	padding-top: env(safe-area-inset-top);
 	padding-bottom: env(safe-area-inset-bottom);
-	background: var(--chrome-lo);
+	/* landscape: keep controls out of the notch / camera cut-out */
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+	/* also fills the gesture-bar inset under the app bar → dock continues */
+	background: var(--m-dock);
 }
 
-/* ---- top bar ---- */
+/* ---- thumb-friendly order: everything you touch sits at the bottom ----
+   Top → bottom: canvas, tool options, tool row, app bar (menu, image picker,
+   undo/redo, save). Reordered with `order` instead of moving markup, so the
+   canvas stays mounted when the layout switches between phone and desktop. */
+.mobile-shell > .main-row {
+	order: 1;
+}
+.mobile-shell > .options-strip {
+	order: 2;
+}
+.mobile-shell > .m-tools {
+	order: 3;
+}
+.mobile-shell > .m-top {
+	order: 4;
+}
+
+/* ---- app bar (bottom) ---- */
 .m-top {
 	height: 52px;
 	flex: 0 0 auto;
@@ -16,9 +49,8 @@
 	align-items: center;
 	gap: 2px;
 	padding: 0 6px;
-	padding-top: env(safe-area-inset-top);
-	background: linear-gradient(var(--chrome-bar1), var(--chrome-bar2));
-	border-bottom: 1px solid rgba(0, 0, 0, 0.6);
+	background: var(--m-dock);
+	border-top: 1px solid var(--m-dock-divider);
 }
 .m-icon-btn {
 	width: 42px;
@@ -101,6 +133,92 @@
 	height: 100%;
 }
 
+/* ---- tool option tiles (phone) ----
+   The SAME ToolOptions markup as the desktop, restyled for fingers: every
+   control becomes a square-ish tile of one height, text labels ("Mode:",
+   "Transform:", …) and keyboard hints are dropped to save width. */
+.options-strip.m-opts {
+	height: 58px;
+	/* The desktop plate (grain texture + ramp, drop shadow DOWN onto the
+	   canvas) is tuned for a 34px strip ABOVE the canvas. Here the strip is
+	   the TOP of the bottom dock: same flat dock surface as the bars below,
+	   and the dock's edge towards the canvas (dark line + upward shadow). */
+	background: var(--m-dock);
+	background-blend-mode: normal;
+	border-bottom: none;
+}
+/* The dock's top edge sits on whichever bar is topmost: the options strip,
+   or the tool row when the options strip is hidden (no tool options). */
+.mobile-shell > .options-strip.m-opts,
+.mobile-shell:has(.options-strip .no-options) > .m-tools,
+.mobile-shell:not(:has(.options-strip)) > .m-tools {
+	border-top: 1px solid rgba(0, 0, 0, 0.7);
+	box-shadow:
+		0 1px 0 rgba(255, 255, 255, 0.05) inset,
+		0 -10px 20px -14px rgba(0, 0, 0, 0.7);
+	position: relative;
+	z-index: 1;
+}
+/* Tools without options (pan, zoom, …): no empty bar on the phone — the
+   canvas gets the room instead. */
+.options-strip.m-opts:has(.no-options) {
+	display: none;
+}
+.m-opts .aa-label,
+.m-opts .hint {
+	display: none;
+}
+.m-opts .tb-divider {
+	height: 30px;
+	opacity: 0.6;
+}
+.m-opts .seg {
+	padding: 3px;
+	gap: 3px;
+	border-radius: 11px;
+}
+.m-opts .seg-btn {
+	flex-direction: column;
+	gap: 2px;
+	min-width: 46px;
+	height: 44px;
+	padding: 3px 6px;
+	border-radius: 9px;
+	line-height: 1;
+}
+.m-opts .seg-ic {
+	font-size: 18px;
+	line-height: 1;
+}
+.m-opts .seg-ic-img {
+	width: 20px;
+	height: 20px;
+}
+.m-opts .seg-label {
+	font-size: 10px;
+	line-height: 1.1;
+	white-space: nowrap;
+}
+.m-opts .seg-btn.text-only .seg-label {
+	font-size: 13px;
+}
+.m-opts .tb-btn {
+	min-width: 44px;
+	height: 44px;
+	padding: 0 10px;
+	border-radius: 10px;
+}
+.m-opts .isp {
+	height: 44px;
+	min-width: 48px;
+	border-radius: 10px;
+}
+.m-opts input,
+.m-opts select {
+	height: 40px;
+	font-size: 15px;
+}
+
 /* ---- floating controls over the canvas ---- */
 .m-zoom-badge {
 	position: absolute;
@@ -117,7 +235,7 @@
 .m-fab-col {
 	position: absolute;
 	right: 10px;
-	top: 10px;
+	bottom: 10px; /* thumb reach */
 	z-index: 20;
 	display: flex;
 	flex-direction: column;
@@ -176,30 +294,8 @@
 	align-items: center;
 	gap: 6px;
 	padding: 0 8px;
-	background: linear-gradient(var(--chrome-bar2), var(--chrome-lo));
-	border-top: 1px solid rgba(0, 0, 0, 0.6);
-}
-.m-colors {
-	position: relative;
-	width: 50px;
-	height: 50px;
-	flex: none;
-}
-.m-color {
-	position: absolute;
-	width: 30px;
-	height: 30px;
-	border-radius: 8px;
-	border: 2px solid #fff;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-}
-.m-color-fg {
-	left: 0;
-	top: 0;
-}
-.m-color-bg {
-	right: 0;
-	bottom: 0;
+	background: var(--m-dock);
+	border-top: 1px solid var(--m-dock-divider);
 }
 .m-tool-scroll {
 	flex: 1;
@@ -253,16 +349,25 @@
 	max-height: 75dvh;
 	display: flex;
 	flex-direction: column;
+	/* gesture bar below, notch at the sides in landscape */
 	padding-bottom: env(safe-area-inset-bottom);
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
 	background: var(--chrome-hi);
 	border-radius: 18px 18px 0 0;
-	box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
-	transform: translateY(105%);
-	transition: transform 0.22s ease;
+	/* Closed: fully below the screen AND without its shadow — a closed sheet
+	   parked just under the edge used to cast its upward shadow over the
+	   bottom bars. The shadow only exists while the sheet is open. */
+	box-shadow: none;
+	transform: translateY(calc(100% + 60px));
+	transition:
+		transform 0.22s ease,
+		box-shadow 0.22s ease;
 	pointer-events: none;
 }
 .m-sheet.on {
 	transform: none;
+	box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
 	pointer-events: auto;
 }
 .m-sheet.tall {
@@ -271,7 +376,8 @@
 }
 .m-grab {
 	flex: none;
-	padding: 8px 0 4px;
+	/* taller hit area for the handle (the whole header zone also swipes) */
+	padding: 10px 0 8px;
 	display: flex;
 	justify-content: center;
 	touch-action: none;
@@ -295,6 +401,10 @@
 	font-size: 15px;
 	font-weight: 600;
 	color: var(--text);
+}
+.m-sheet-headslot {
+	flex: 1;
+	min-width: 0;
 }
 .m-sheet-actions {
 	display: flex;
@@ -324,6 +434,19 @@
 }
 .m-panel-host .panel-card {
 	height: auto;
+	/* The sheet is the frame: no card border/shadow, full width. */
+	padding: 0;
+	background: none;
+	border: 0;
+	box-shadow: none;
+}
+/* Headless sheets (Layers, History): the panel's own header row is the
+   sheet header, so the content gets the room the title row used. */
+.m-sheet.headless .m-sheet-body {
+	padding-top: 0;
+}
+.m-sheet.headless .m-panel-host {
+	min-height: 260px;
 }
 /* No hover on touch: the fx button is always reachable on phones. */
 .mobile-shell .layer-fx {
@@ -333,6 +456,81 @@
 .m-fx-host {
 	height: 100%;
 	overflow-x: auto;
+}
+
+/* menu: app-icon grid */
+.m-search.m-search-head {
+	margin-bottom: 0;
+}
+.m-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+	gap: 4px 2px;
+	padding: 2px 0 6px;
+}
+.m-tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	padding: 6px 2px 4px;
+	border-radius: 14px;
+	color: var(--text);
+}
+.m-tile:active:not(:disabled) {
+	background: var(--accent-soft);
+}
+.m-tile:disabled {
+	opacity: 0.35;
+}
+.m-tile-ic {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 52px;
+	height: 52px;
+	border-radius: 15px;
+	background: var(--well);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+	font-size: 26px;
+	line-height: 1;
+}
+.m-tile-label {
+	width: 100%;
+	font-size: 11px;
+	line-height: 1.25;
+	text-align: center;
+	overflow-wrap: anywhere;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+/* swipe between menu categories: the new section slides in */
+.m-swipe {
+	min-height: 50dvh; /* swipeable even when a category is short */
+	overflow-x: hidden; /* the slide-in never causes sideways scrolling */
+}
+.m-section.from-right {
+	animation: m-slide-in-right 0.18s ease-out;
+}
+.m-section.from-left {
+	animation: m-slide-in-left 0.18s ease-out;
+}
+@keyframes m-slide-in-right {
+	from {
+		transform: translateX(40px);
+		opacity: 0;
+	}
+}
+@keyframes m-slide-in-left {
+	from {
+		transform: translateX(-40px);
+		opacity: 0;
+	}
 }
 
 /* rows / menu */
@@ -442,5 +640,5 @@
 
 /* Dialogs on a phone: never wider than the screen, kept on screen. */
 .mobile-shell .m-dialog {
-	max-width: calc(100vw - 16px);
+	max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
 }

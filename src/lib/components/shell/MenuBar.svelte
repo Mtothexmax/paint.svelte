@@ -3,10 +3,11 @@
 	// metadata (label/shortcut/enabled) from the CommandRegistry. Every entry
 	// shows a small icon.
 	import { onMount } from 'svelte';
-	import { MENUS, ADJUSTMENT_GROUPS } from '../../services/menuService';
+	import { menus, adjustmentGroups } from '../../services/menuService';
 	import { commands } from '../../services/commandRegistry';
 	import { lastApplied } from '../../state/repeat';
-	import { effects, adjustmentEffects } from '../../effects';
+	import { effectCatalog } from '../../effects';
+	import { commandIcons } from '../../services/commandIcons';
 	import EffectBrowserMenu from '../common/EffectBrowserMenu.svelte';
 	import type { MenuEntry } from '../../services/menuService';
 	import BrightnessContrastSvg from '@material-symbols/svg-400/rounded/contrast.svg?raw';
@@ -16,42 +17,9 @@
 		Adjustments: 'adjustments'
 	};
 
-	const COMMAND_ICONS: Record<string, string> = {
-		'file.new': '🖼️',
-		'file.newFromClipboard': '📋',
-		'file.open': '📂',
-		'file.save': '💾',
-		'file.saveJpg': '💾',
-		'file.copyImage': '📋',
-		'file.close': '✖️',
-		'view.zoomIn': '🔍',
-		'view.zoomOut': '🔎',
-		'view.actualSize': '⛶',
-		'view.fitWindow': '⤢',
-		'view.checkerDark': '◑',
-		'edit.undo': '↩️',
-		'edit.redo': '↪️',
-		'edit.selectAll': '⌗',
-		'edit.deselect': '✕',
-		'edit.invertSelection': '⇄',
-		'edit.delete': '⌫',
-		'layers.add': '➕',
-		'layers.duplicate': '⧉',
-		'layers.delete': '🗑️',
-		'image.resize': '📐',
-		'image.canvasSize': '⬜',
-		'image.flatten': '▤',
-		'ai.removeBackground': '🪄',
-		'ai.removeDocShadows': '📄',
-		'adjustments.hueSat': '🌈',
-		'adjustments.invertColors': '🔁',
-		...Object.fromEntries(effects.map((e) => [`effects.${e.id}`, e.icon ?? '✨'])),
-		// The instant (no-param) adjustments run via `adjustments.*` commands
-		// rather than `effects.*`, so they need their own icon mapping.
-		...Object.fromEntries(
-			adjustmentEffects.map((e) => [`adjustments.${e.id}`, e.icon ?? '✨'])
-		)
-	};
+	/** Shared command icons + effect icons once the (lazy) catalog has loaded. */
+	const COMMAND_ICONS = $derived(commandIcons($effectCatalog));
+
 	/** Raw inline SVG markup per command (rendered via {@html}, exact color). */
 	const COMMAND_SVG_ICONS: Record<string, string> = {
 		'adjustments.brightCont': BrightnessContrastSvg,
@@ -210,7 +178,7 @@
 </script>
 
 	<div bind:this={bar} class="flex h-full items-stretch px-1 select-none">
-	{#each MENUS as menu (menu.label)}
+	{#each $menus as menu (menu.label)}
 		<div class="relative">
 			<button
 				class="menubar-btn"
@@ -241,7 +209,7 @@
 					<EffectBrowserMenu
 						placement="down"
 						ariaLabel="Adjustments"
-						groups={ADJUSTMENT_GROUPS}
+						groups={$adjustmentGroups}
 						repeatLabel={$lastApplied?.menu === 'adjustments'
 							? `Repeat ${$lastApplied.name}`
 							: null}

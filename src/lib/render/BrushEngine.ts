@@ -158,6 +158,10 @@ export class BrushEngine {
 	 * stack position — sibling layers and the checkerboard show through the
 	 * holes, exactly like the committed result. */
 	private previewTex: RenderTexture | null = null;
+	/** Scratch RT for the live eraser preview: the dab mask clipped to the
+	 * active selection (same clip finish() applies), so erasing never shows
+	 * outside the selection while the stroke is in progress. */
+	private clipTex: RenderTexture | null = null;
 
 	constructor(renderer: EditorRenderer) {
 		this.renderer = renderer;
@@ -470,10 +474,30 @@ export class BrushEngine {
 		// The layer with the stroke erased out of it. Both sprites are full-doc
 		// and unshifted: the dab mask lives in doc coordinates and the texture is
 		// doc-sized, so no sub-rect cropping/positioning is involved.
+		// Selection clip — identical construction to finish(): the dab mask
+		// rendered through a sprite of the selection mask into a scratch RT.
+		const surfaces = this.renderer.surfaces;
+		const maskId = doc.selection.active ? doc.selection.maskId : null;
+		let dabTex: import('pixi.js').Texture = stroke.target;
+		if (maskId && surfaces.has(maskId)) {
+			if (!this.clipTex || this.clipTex.width !== dw || this.clipTex.height !== dh) {
+				this.clipTex?.destroy(true);
+				this.clipTex = createSurfaceTexture(dw, dh);
+			}
+			const holder = new Container();
+			const maskSprite = new Sprite(surfaces.getTexture(maskId));
+			holder.addChild(new Sprite(stroke.target));
+			holder.addChild(maskSprite);
+			holder.mask = maskSprite;
+			this.renderer.app.renderer.render({ container: holder, target: this.clipTex, clear: true });
+			holder.destroy({ children: true });
+			dabTex = this.clipTex;
+		}
+
 		const reduced = new Container();
-		const layerSprite = new Sprite(this.renderer.surfaces.getTexture(this.layerId));
+		const layerSprite = new Sprite(surfaces.getTexture(this.layerId));
 		reduced.addChild(layerSprite);
-		const dabSprite = new Sprite(stroke.target);
+		const dabSprite = new Sprite(dabTex);
 		dabSprite.blendMode = 'erase';
 		dabSprite.alpha = eraseAlpha;
 		reduced.addChild(dabSprite);
@@ -589,6 +613,10 @@ export class BrushEngine {
 			this.previewTex.destroy(true);
 			this.previewTex = null;
 		}
+		if (this.clipTex) {
+			this.clipTex.destroy(true);
+			this.clipTex = null;
+		}
 
 		const label = s.kind === 'eraser' ? 'Eraser Stroke' : s.kind === 'pencil' ? 'Pencil Stroke' : 'Brush Stroke';
 		if (PENCIL_TRACE && s.kind === 'pencil') {
@@ -655,6 +683,10 @@ export class BrushEngine {
 		if (this.previewTex) {
 			this.previewTex.destroy(true);
 			this.previewTex = null;
+		}
+		if (this.clipTex) {
+			this.clipTex.destroy(true);
+			this.clipTex = null;
 		}
 		this.bufferActive = false;
 		this.doc = null;

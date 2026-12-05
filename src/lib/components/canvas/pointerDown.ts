@@ -11,13 +11,12 @@ import { getEditorRenderer } from '../../render/EditorRenderer';
 import { zoomBy } from '../../render/Viewport';
 import { logTransformDebug } from '../../render/transformDebug';
 import { sampleCompositeColorAt, sampleLayerColorAt } from '../../render/eyedropper';
-import { MoveEngine } from '../../render/MoveEngine';
-import type { TransformHandle } from '../../render/MoveEngine';
-import { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
+import type { MoveEngine, TransformHandle } from '../../render/MoveEngine';
+import type { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
+import type { BrushEngine } from '../../render/BrushEngine';
+import type { CloneEngine } from '../../render/CloneEngine';
+import type { RecolorEngine } from '../../render/RecolorEngine';
 import { cancelFloatingMove } from '../../state/moveTransform';
-import { CloneEngine } from '../../render/CloneEngine';
-import { RecolorEngine } from '../../render/RecolorEngine';
-import { BrushEngine } from '../../render/BrushEngine';
 import {
 	activeToolId,
 	antiAliasMode,
@@ -34,8 +33,7 @@ import {
 import { cloneHardness, cloneOpacity, cloneSize } from '../../state/clone';
 import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
 import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
-import { applyFill } from '../../services/fillService';
-import { applyWandSelection } from '../../services/wandService';
+import { toolCodeOrLoad } from './toolEngines';
 import { deselect } from '../../services/selectionService';
 import { convertTextToRaster } from '../../services/textService';
 import { openDialog } from '../../services/dialogService';
@@ -202,7 +200,9 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		const img = a.toImage(e);
 		let moveEngine = a.moveEngine();
 		if (!moveEngine) {
-			moveEngine = new MoveEngine(getEditorRenderer());
+			const code = toolCodeOrLoad();
+			if (!code) return;
+			moveEngine = new code.MoveEngine(getEditorRenderer());
 			moveEngine.setMode(get(moveToolMode));
 			a.setMoveEngine(moveEngine);
 		}
@@ -254,7 +254,11 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			showNotice('Draw a selection first.');
 			return;
 		}
-		if (!a.moveSelEngine()) a.setMoveSelEngine(new MoveSelectionEngine(getEditorRenderer()));
+		if (!a.moveSelEngine()) {
+			const code = toolCodeOrLoad();
+			if (!code) return;
+			a.setMoveSelEngine(new code.MoveSelectionEngine(getEditorRenderer()));
+		}
 		const moveSelEngine = a.moveSelEngine()!;
 		const img = a.toImage(e);
 		// A pixels float cannot survive a selection drag — reset it first.
@@ -330,8 +334,10 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// tolerance + contiguous/global come from the options strip.
 	if (tool === 'bucket' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
+		const code = toolCodeOrLoad();
+		if (!code) return;
 		const img = a.toImage(e);
-		const result = applyFill(img.x, img.y, e.button === 2 ? get(backgroundColor) : get(foregroundColor));
+		const result = code.applyFill(img.x, img.y, e.button === 2 ? get(backgroundColor) : get(foregroundColor));
 		if (result === 'out-of-bounds') showNotice('Outside canvas.');
 		else if (result === 'outside-selection') showNotice('Outside the selection.', 'error');
 		else if (result === 'transparent') showNotice('Fill colour is fully transparent.', 'error');
@@ -346,7 +352,9 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		e.preventDefault();
 		const img = a.toImage(e);
 		const selMode = e.button === 2 || e.altKey ? 'subtract' : e.ctrlKey || e.shiftKey ? 'add' : get(selectionMode);
-		const result = applyWandSelection(img.x, img.y, selMode);
+		const code = toolCodeOrLoad();
+		if (!code) return;
+		const result = code.applyWandSelection(img.x, img.y, selMode);
 		if (result === 'out-of-bounds') showNotice('Outside canvas.');
 		else if (result === 'empty') showNotice('No matching pixels.', 'error');
 		else if (result === 'no-selection') showNotice('Nothing to subtract from.', 'error');
@@ -404,7 +412,11 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// the source with an aligned offset.
 	if (tool === 'clone-stamp' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		if (!a.cloneEngine()) a.setCloneEngine(new CloneEngine(getEditorRenderer()));
+		if (!a.cloneEngine()) {
+			const code = toolCodeOrLoad();
+			if (!code) return;
+			a.setCloneEngine(new code.CloneEngine(getEditorRenderer()));
+		}
 		const cloneEngine = a.cloneEngine()!;
 		const img = a.toImage(e);
 		if (e.altKey) {
@@ -434,7 +446,11 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// Recolor brush: paints the foreground colour, destination alpha kept.
 	if (tool === 'recolor' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		if (!a.recolorEngine()) a.setRecolorEngine(new RecolorEngine(getEditorRenderer()));
+		if (!a.recolorEngine()) {
+			const code = toolCodeOrLoad();
+			if (!code) return;
+			a.setRecolorEngine(new code.RecolorEngine(getEditorRenderer()));
+		}
 		const recolorEngine = a.recolorEngine()!;
 		const img = a.toImage(e);
 		const started = recolorEngine.begin(
@@ -504,10 +520,14 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 }
 
 function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): void {
+	if (!a.brushEngine()) {
+		const code = toolCodeOrLoad();
+		if (!code) return;
+		a.setBrushEngine(new code.BrushEngine(getEditorRenderer()));
+	}
 	a.setPainting(true);
 	a.setPaintPointerId(e.pointerId);
 	a.capture(e);
-	if (!a.brushEngine()) a.setBrushEngine(new BrushEngine(getEditorRenderer()));
 	const engine = a.brushEngine()!;
 	const img = a.toImage(e);
 	const isPencilStroke = tool === 'pencil';

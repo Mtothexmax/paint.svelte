@@ -1,14 +1,15 @@
 // Layer: effects. Public facade for the auto-registered effect system.
 
 export {
-	effects,
 	effectById,
-	effectMenus,
-	effectMenusWithEntries,
-	adjustmentEffects,
+	effectCatalog,
+	getEffectCatalog,
+	loadEffects,
+	onEffectsLoaded,
 	ADJUSTMENTS_MENU,
-	segmentationEffects,
-	SEGMENTATION_MENU
+	SEGMENTATION_MENU,
+	type EffectCatalog,
+	type EffectGroup
 } from './registry';
 export { applyCpuEffect, readActiveLayerPixels, pixelsToSurface } from './cpu/layerIo';
 export { applyEffect, applyFilterSwap, renderFilterChain } from './apply';

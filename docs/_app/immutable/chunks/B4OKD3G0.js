@@ -1,0 +1,1 @@
+var e=`paint.svelte.settings.v1`;function t(){try{let t=localStorage.getItem(e);return t?JSON.parse(t):{}}catch{return{}}}function n(t){try{localStorage.setItem(e,JSON.stringify(t))}catch{}}function r(e,n){let r=t()[e];return r&&typeof r==`object`?{...n,...r}:n}function i(e,r){let i=t();i[e]={...r},n(i)}export{i as n,r as t};

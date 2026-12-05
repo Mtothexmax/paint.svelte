@@ -21,7 +21,13 @@ export function readActiveLayerPixels(renderer: EditorRenderer): CpuImage | null
 		doc.width,
 		doc.height
 	);
-	return { pixels, width, height };
+	const sel = doc.selection;
+	if (!sel.active || !sel.maskId || !renderer.surfaces.has(sel.maskId)) return { pixels, width, height };
+	// Selection coverage = the mask surface's alpha.
+	const m = extractStraightBytes(renderer, renderer.surfaces.getTexture(sel.maskId), doc.width, doc.height).pixels;
+	const mask = new Uint8Array(width * height);
+	for (let i = 0; i < mask.length; i++) mask[i] = m[i * 4 + 3];
+	return { pixels, width, height, mask };
 }
 
 /** Uploads straight RGBA8 pixels into a new surface (caller disposes it). */

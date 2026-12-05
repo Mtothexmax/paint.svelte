@@ -372,6 +372,11 @@ body {
 	   the tabs themselves are interactive (see .fltab). */
 	pointer-events: none;
 }
+/* Not enough room next to the tool options: one row, menubar line only
+   (App.svelte measures and toggles this). */
+.tab-tray-overlay.compact {
+	height: 30px;
+}
 
 /* ---- toolbar ---- */
 .tool-btn {
@@ -1033,6 +1038,9 @@ background-size: 6px 6px;
 	height: 100%;
 	background: var(--bg);
 	overflow: hidden;
+	/* The picker lays itself out by ITS width (phones, narrow windows):
+	   see the `colormode` container query in ColorPicker.css. */
+	container: colormode / inline-size;
 }
 /* The bar is the same chrome plate as a dialog title (.m-title in
    components/common/MovableDialog.css): a vertical gradient, a black hairline
@@ -1049,6 +1057,16 @@ background-size: 6px 6px;
 	border-bottom: 1px solid rgba(0, 0, 0, 0.55);
 	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.075) inset;
 	flex: 0 0 auto;
+}
+@container colormode (max-width: 640px) {
+	.color-mode-head {
+		gap: 10px;
+		padding: 8px 12px;
+	}
+	.color-mode-head .mini-btn,
+	.color-mode-done {
+		min-height: 40px;
+	}
 }
 .color-mode-title {
 	/* Matches the dialog-title metric (12.5px/600 + tracking) so the two
@@ -1179,6 +1197,18 @@ background-size: 6px 6px;
 	outline-offset: 1px;
 }
 .seg-icon {
+	width: 16px;
+	height: 16px;
+	object-fit: contain;
+	pointer-events: none;
+}
+/* SegButton (common/SegButton.svelte): icon and label are separate elements
+   so the phone layout can stack them into a square tile (mobile.css); on the
+   desktop they sit side by side exactly like the old "⛶ Replace" text. */
+.seg-btn {
+	gap: 4px;
+}
+.seg-ic-img {
 	width: 16px;
 	height: 16px;
 	object-fit: contain;

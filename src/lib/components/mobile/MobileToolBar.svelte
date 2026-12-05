@@ -1,25 +1,22 @@
 <script lang="ts">
 	// Layer: components/mobile. Bottom bar on phones: foreground/background
-	// swatches (tap = colour picker, which takes over the screen like on the
-	// desktop) and every tool in one thumb-reachable, scrollable row.
+	// swatches (tap a square = colour picker for that slot, which takes over
+	// the screen like on the desktop) and every tool in one thumb-reachable,
+	// scrollable row.
 	import Toolbar from '../shell/Toolbar.svelte';
-	import { foregroundColor, backgroundColor, toggleColorPicker } from '../../state/ui';
-	import { rgbaToCss } from '../../core/color';
+	import { toggleColorPicker } from '../../state/ui';
 	import { closeMobileSheet } from '../../state/mobile';
+	import ColorSwatchPair from '../common/ColorSwatchPair.svelte';
 </script>
 
 <nav class="m-tools select-none">
-	<button
-		class="m-colors"
-		aria-label="Colours"
-		title="Colours"
-		onclick={() => {
+	<!-- Tap a square to edit that colour (the picker shows the same pair). -->
+	<ColorSwatchPair
+		size={50}
+		onpick={(slot) => {
 			closeMobileSheet();
-			toggleColorPicker('fg');
+			toggleColorPicker(slot);
 		}}
-	>
-		<span class="m-color m-color-bg" style="background:{rgbaToCss($backgroundColor)}"></span>
-		<span class="m-color m-color-fg" style="background:{rgbaToCss($foregroundColor)}"></span>
-	</button>
+	/>
 	<div class="m-tool-scroll"><Toolbar row /></div>
 </nav>

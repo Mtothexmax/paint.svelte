@@ -15,6 +15,7 @@ export type DialogKind =
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
 	| 'aiDocShadow'
+	| 'aiUpscale'
 	| null;
 
 export interface DialogState {

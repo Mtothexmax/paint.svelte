@@ -39,7 +39,7 @@
 		hasCopiedEffects
 	} from '../../services/layerEffectsService';
 	import { openDialog } from '../../services/dialogService';
-	import { effectMenusWithEntries } from '../../effects';
+	import { getEffectCatalog } from '../../effects';
 
 	let rows = $state<LayerRow[]>([]);
 	let opacityVal = $state(100);
@@ -331,7 +331,7 @@
 		const items: import('../../state/contextMenu').ContextItem[] = [];
 
 		// --- Add Effect list ---
-		const objectMenu = effectMenusWithEntries.find((m) => m.label.toLowerCase() === 'object');
+		const objectMenu = getEffectCatalog()?.effectMenusWithEntries.find((m) => m.label.toLowerCase() === 'object');
 		if (objectMenu && objectMenu.effects.length) {
 			items.push({ type: 'separator' });
 			items.push({ type: 'action', label: '─ Add Layer Effect ─', disabled: true, action: () => {} });

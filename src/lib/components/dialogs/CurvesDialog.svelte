@@ -10,13 +10,14 @@
 	import { getEditorRenderer } from '../../render/EditorRenderer';
 	import { ADJUSTMENTS_MENU, applyFilterSwap, effectById } from '../../effects';
 	import {
-		adjustmentDialogs,
 		adjustmentSwitcherGroups,
 		attachSwitcherDismiss,
 		nextAdjustmentId,
 		prevAdjustmentId,
 		switchAdjustment
 	} from './adjustmentSwitcher';
+	/** ▾ switcher groups (computed once the dialog opens; catalog is loaded by then). */
+	const switcherGroups = adjustmentSwitcherGroups();
 	import {
 		curvesFilter,
 		defaultCurveSet,
@@ -230,7 +231,7 @@
 					placement="down"
 					ariaLabel="Replace adjustment"
 					isEnabled={() => true}
-					groups={adjustmentSwitcherGroups}
+					groups={switcherGroups}
 					onPick={switchAdj}
 				/>
 			{/if}

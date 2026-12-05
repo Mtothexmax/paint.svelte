@@ -1,9 +1,13 @@
-// Layer: effects/cpu (Web Worker). Runs the CPU segmentation algorithms off
+// Layer: effects/cpu (Web Worker). Runs the CPU algorithms (segmentation, BM3D) off
 // the main thread. Pure computation — no Pixi, no DOM.
 
 import { felzenszwalb } from './felzenszwalb';
 import { fuzzyCMeans } from './fuzzyCMeans';
 import { removeDocShadows } from './docShadow';
+import { hhts, type HhtsOptions } from './hhts';
+import { edgeMerge, type EdgeMergeOptions } from './edgeMerge';
+import { bm3d, type Bm3dOptions } from './bm3d';
+import { contentAwareFill, type ContentAwareOptions } from './contentAwareFill';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
@@ -20,6 +24,16 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
 				boundaryColor: settings.boundaryColor,
 				mergeThin: settings.mergeThin ?? 1
 			});
+		} else if (algorithm === 'hhts') {
+			// Settings keys match the option names (see segmentation/hhts.ts).
+			out = hhts(src, width, height, settings as unknown as HhtsOptions);
+		} else if (algorithm === 'edgeMerge') {
+			out = edgeMerge(src, width, height, settings as unknown as EdgeMergeOptions);
+		} else if (algorithm === 'contentAwareFill') {
+			const mask = e.data.mask ? new Uint8Array(e.data.mask) : undefined;
+			out = contentAwareFill(src, mask, width, height, settings as unknown as ContentAwareOptions);
+		} else if (algorithm === 'bm3d') {
+			out = bm3d(src, width, height, settings as unknown as Bm3dOptions);
 		} else if (algorithm === 'docShadow') {
 			out = removeDocShadows(src, width, height, {
 				dilateRadius: settings.dilateRadius,

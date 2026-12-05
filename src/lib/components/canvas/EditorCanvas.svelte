@@ -8,13 +8,14 @@
 	import { pointInPolygon, rectFromCorners, squareCornerFromDrag, framePointsFromLoops, framePointsFromRect, type FramePoints } from '../../core/geometry';
 	import { screenToImage, imageToScreen, zoomBy } from '../../render/Viewport';
 	import { getEditorRenderer, initEditorRenderer, rendererReady } from '../../render/EditorRenderer';
-	import { BrushEngine } from '../../render/BrushEngine';
-	import { CloneEngine } from '../../render/CloneEngine';
-	import { RecolorEngine } from '../../render/RecolorEngine';
+	// Engines are types only here: the code loads lazily (toolEngines.ts).
+	import type { BrushEngine } from '../../render/BrushEngine';
+	import type { CloneEngine } from '../../render/CloneEngine';
+	import type { RecolorEngine } from '../../render/RecolorEngine';
+	import { loadToolCode, toolCodeOrLoad } from './toolEngines';
 	import { affinePoint } from '../../render/affine';
-	import { MoveEngine } from '../../render/MoveEngine';
-	import { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
-	import type { TransformHandle } from '../../render/MoveEngine';
+	import type { MoveEngine, TransformHandle } from '../../render/MoveEngine';
+	import type { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
 	import { AXIS_COLORS, gizmoRadiusFor, pickRing, rotateRingsFor, type Axis3 } from '../../render/move/gizmo3d';
 	import { logTransformDebug } from '../../render/transformDebug';
 	import rotateClockwiseCursor from '../../assets/rotate-clockwise.svg';
@@ -117,7 +118,11 @@ let pasteCatcherEl: HTMLTextAreaElement;
 let ready = false;
 
 // UI interaction state
-let spaceHeld = false;
+/** Space is held: temporary pan (and the grab cursor shows right away). */
+let spaceHeld = $state(false);
+const onWindowBlur = () => {
+	spaceHeld = false;
+};
 let panning = $state(false);
 let panPointerId = -1;
 let panStart = { x: 0, y: 0 };
@@ -427,6 +432,9 @@ let zoomRightHeld = $state(false);
 	let polyPts: Point[] = [];
 	let polyBuilding = false;
 	let polyLastClick: { pt: Point; time: number } | null = null;
+	/** The polygon is being placed with a finger: bigger vertex dots and a
+	 * bigger hit area for the "tap the first point to close" target. */
+	let polyTouch = false;
 	/** Selection mode captured from the FIRST click of the polygon being built
 	 * (ctrl/shift = add, alt / right button = subtract, else options strip). */
 	let polyMode: 'replace' | 'add' | 'subtract' = 'replace';
@@ -937,7 +945,7 @@ let zoomRightHeld = $state(false);
 	// Paint.NET). The brush preview ring itself only ever shows for paint tools.
 	const cursorCss = $derived.by(() => {
 		if (panning) return 'cursor: grabbing;';
-		if (panArmed) return pointerInside ? 'cursor: grab;' : '';
+		if (panArmed || (spaceHeld && !!documentRegistry.active)) return pointerInside ? 'cursor: grab;' : '';
 		if (zoomArmed) {
 			if (!pointerInside) return '';
 			return zoomRightHeld ? 'cursor: zoom-out;' : 'cursor: zoom-in;';
@@ -1391,7 +1399,9 @@ let zoomRightHeld = $state(false);
 			const tool = get(activeToolId);
 			if (tool === 'move-pixels') {
 				if (!moveEngine) {
-					moveEngine = new MoveEngine(getEditorRenderer());
+					const code = toolCodeOrLoad();
+					if (!code) return;
+					moveEngine = new code.MoveEngine(getEditorRenderer());
 					moveEngine.setMode(get(moveToolMode));
 				}
 				moveEngine.nudge(dx, dy);
@@ -1399,7 +1409,11 @@ let zoomRightHeld = $state(false);
 				return;
 			}
 			if (tool === 'move-selection') {
-				if (!moveSelEngine) moveSelEngine = new MoveSelectionEngine(getEditorRenderer());
+				if (!moveSelEngine) {
+					const code = toolCodeOrLoad();
+					if (!code) return;
+					moveSelEngine = new code.MoveSelectionEngine(getEditorRenderer());
+				}
 				moveSelEngine.nudge(dx, dy);
 				syncTransformUi();
 			}
@@ -1694,7 +1708,19 @@ let zoomRightHeld = $state(false);
 	function showPolyOutline(cur?: Point): void {
 		if (!ready || !polyBuilding || polyPts.length === 0) return;
 		const pts = cur ? [...polyPts, cur] : polyPts;
-		getEditorRenderer().previewSelectionOutline(pts.length >= 2 ? [pts] : null, false);
+		const renderer = getEditorRenderer();
+		renderer.previewSelectionOutline(pts.length >= 2 ? [pts] : null, false);
+		// Placed vertices as dots; the first one becomes the "close" target
+		// once the polygon has an area.
+		renderer.previewPolygonVertices(polyPts, polyTouch ? 7 : 4, polyPts.length >= 3);
+	}
+
+	/** True when `img` hits the first vertex (screen-px radius, touch-sized). */
+	function hitsFirstVertex(img: Point): boolean {
+		if (polyPts.length < 3) return false;
+		const zoom = Math.max(documentRegistry.active?.view.zoom ?? 1, 1e-4);
+		const first = polyPts[0];
+		return Math.hypot(img.x - first.x, img.y - first.y) * zoom <= (polyTouch ? 24 : 10);
 	}
 
 	// --- polygon edge auto-pan (select-poly ONLY, never freehand) ---------
@@ -1773,10 +1799,18 @@ let zoomRightHeld = $state(false);
 			finishPolygon();
 			return;
 		}
+		if (polyBuilding) polyTouch = e.pointerType === 'touch';
+		// Tapping the first vertex closes the polygon (touch-friendly; no
+		// double-tap needed).
+		if (polyBuilding && hitsFirstVertex(img)) {
+			finishPolygon();
+			return;
+		}
 		polyLastClick = { pt: img, time: now };
 		if (!polyBuilding) {
 			polyPts = [];
 			polyBuilding = true;
+			polyTouch = e.pointerType === 'touch';
 			startPolyEdgePan();
 			// the mode of the FIRST click applies to the whole polygon gesture
 			polyMode = e.button === 2 || e.altKey ? 'subtract' : e.ctrlKey || e.shiftKey ? 'add' : get(selectionMode);
@@ -1802,6 +1836,7 @@ let zoomRightHeld = $state(false);
 		polyPts = [];
 		polyBuilding = false;
 		stopPolyEdgePan();
+		if (ready) getEditorRenderer().previewPolygonVertices(null);
 		if (pts.length >= 2) applySelectionMode(mode, 'lasso', pts[0], pts[0], pts);
 		if (ready) getEditorRenderer().refreshActiveSelection();
 	}
@@ -1811,7 +1846,10 @@ let zoomRightHeld = $state(false);
 		polyPts = [];
 		polyBuilding = false;
 		stopPolyEdgePan();
-		if (ready) getEditorRenderer().refreshActiveSelection();
+		if (ready) {
+			getEditorRenderer().previewPolygonVertices(null);
+			getEditorRenderer().refreshActiveSelection();
+		}
 	}
 
 	/** Starts (or continues) a floating-selection drag gesture. */
@@ -2385,6 +2423,8 @@ function onPointerDown(e: PointerEvent) {
 			host.addEventListener('drop', onDrop);
 			window.addEventListener('keydown', onKeyDown, true);
 			window.addEventListener('keyup', onKeyUp);
+			// Space released while the window was unfocused never sends keyup.
+			window.addEventListener('blur', onWindowBlur);
 			window.addEventListener('paste', onPaste);
 			disposers.push(() => {
 				clearProbe();
@@ -2399,6 +2439,7 @@ function onPointerDown(e: PointerEvent) {
 				host.removeEventListener('drop', onDrop);
 				window.removeEventListener('keydown', onKeyDown, true);
 				window.removeEventListener('keyup', onKeyUp);
+				window.removeEventListener('blur', onWindowBlur);
 				window.removeEventListener('paste', onPaste);
 			});
 
@@ -2409,6 +2450,9 @@ function onPointerDown(e: PointerEvent) {
 
 		void initEditorRenderer(canvasEl).then(() => {
 			if (!alive) return;
+			// Prefetch the tool code (its own chunk) now that the canvas is up,
+			// so it is ready long before the first stroke.
+			void loadToolCode().catch((err) => console.error('[tools] failed to load tool code:', err));
 			attach();
 			sessionHandle = startSessionPersistence();
 			void restoreSession();
@@ -2435,7 +2479,7 @@ function onPointerDown(e: PointerEvent) {
 	<textarea
 		bind:this={pasteCatcherEl}
 		tabindex="-1"
-		aria-hidden="true"
+		aria-label="Paste target (Ctrl+V pastes an image)"
 		rows="1"
 		spellcheck="false"
 		autocomplete="off"

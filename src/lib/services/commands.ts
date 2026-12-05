@@ -22,7 +22,7 @@ import { cancelFloatingMove } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
-import { effects } from '../effects';
+import { onEffectsLoaded, type EffectCatalog } from '../effects';
 
 function setStatusZoom(view: ViewState): void {
 	statusBar.update((s) => ({ ...s, zoomPct: Math.round(view.zoom * 100) }));
@@ -54,6 +54,8 @@ export function registerBuiltinCommands(): void {
 	registered = true;
 
 	const hasDoc = () => !!documentRegistry.active;
+	// `effects.<id>` commands appear once the lazy effect catalog has loaded.
+	onEffectsLoaded(registerEffectCommands);
 
 	commands.registerMany([
 		{
@@ -261,6 +263,12 @@ export function registerBuiltinCommands(): void {
 				openDialog('aiDocShadow', { layerId: layer.id });
 			},
 			isEnabled: () => !!documentRegistry.active?.activeLayer
+		},
+		{
+			id: 'ai.upscale',
+			label: 'AI Upscale…',
+			run: () => openDialog('aiUpscale'),
+			isEnabled: () => !!documentRegistry.active
 		}
 	]);
 
@@ -296,24 +304,6 @@ export function registerBuiltinCommands(): void {
 			isEnabled: () => hasDoc() && hasClipboardImage()
 		}
 	]);
-
-	// The Effects menu is generated from the effect registry: every file under
-	// src/lib/effects/<menu>/ becomes an `effects.<id>` command automatically.
-	// Adjustments also live in the registry but surface in their own top-level
-	// menu (see menuService.ts). Effects with a `dialog` override open a custom
-	// dialog instead of the generic slider sheet.
-	commands.registerMany(
-		effects.map((effect) => ({
-			id: `effects.${effect.id}`,
-			label: effect.params.length ? `${effect.label}…` : effect.label,
-			run: () =>
-				openDialog(
-					(effect.dialog ?? 'effect') as NonNullable<import('./dialogService').DialogKind>,
-					effect.dialog ? undefined : { effectId: effect.id }
-				),
-			isEnabled: hasDoc
-		}))
-	);
 
 	// Instant-apply adjustment that Paint.NET exposes without a dialog.
 	commands.registerMany([
@@ -385,3 +375,25 @@ export function registerBuiltinCommands(): void {
 export { closeDialog };
 export type { NewCanvasRequest } from './fileService';
 export { createNewDocument };
+
+/**
+ * Registers one `effects.<id>` command per effect of the (lazily loaded)
+ * catalog — every file under src/lib/effects/<menu>/ becomes a command
+ * automatically. Adjustments live in the catalog too but surface in their own
+ * top-level menu (menuService.ts). Effects with a `dialog` override open their
+ * custom dialog instead of the generic slider sheet.
+ */
+function registerEffectCommands(catalog: EffectCatalog): void {
+	commands.registerMany(
+		catalog.effects.map((effect) => ({
+			id: `effects.${effect.id}`,
+			label: effect.params.length ? `${effect.label}…` : effect.label,
+			run: () =>
+				openDialog(
+					(effect.dialog ?? 'effect') as NonNullable<import('./dialogService').DialogKind>,
+					effect.dialog ? undefined : { effectId: effect.id }
+				),
+			isEnabled: () => !!documentRegistry.active
+		}))
+	);
+}

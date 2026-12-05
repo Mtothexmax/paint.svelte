@@ -13,6 +13,9 @@
 	import { startThumbnails } from '../state/thumbnails';
 	import { startLayerThumbnails } from '../state/layerThumbnails';
 	import { isMobile, closeMobileSheet } from '../state/mobile';
+	import { loadEffects } from '../effects';
+	import { sessionRestore } from '../services/sessionService';
+	import { showNotice } from '../state/ui';
 
 	import MenuBar from './shell/MenuBar.svelte';
 	import TabBar from './shell/TabBar.svelte';
@@ -38,6 +41,71 @@
 	let colorOpen = $derived($colorPicker !== null);
 	let mobile = $derived($isMobile);
 
+	// --- Desktop tab tray: two rows when there is room, one when not --------
+	// The tray floats over the right quarter of the menubar + options strip
+	// (2 rows, 64px). When the tool options grow into it (narrow window, or a
+	// tool with many options) the tray collapses to ONE row inside the
+	// menubar line only, where it cannot cover anything. The options' width
+	// does not depend on the tray mode, so this cannot oscillate.
+	const TRAY_FRACTION = 0.75; // tray starts at 75% of the width (layout.css)
+	const TRAY_GAP = 8;
+	let menubarEl: HTMLDivElement | undefined = $state();
+	let optionsEl: HTMLDivElement | undefined = $state();
+	let trayCompact = $state(false);
+	/** Compact tray start: after the menubar labels when they reach past 75%. */
+	let trayLeft = $state<number | null>(null);
+
+	/** Right edge of the last visible control inside a strip (its root is
+	 * full-width, so measure the root's children). */
+	function contentRight(strip: HTMLElement | undefined): number {
+		const root = strip?.firstElementChild;
+		if (!root) return 0;
+		let right = 0;
+		for (const child of root.children) {
+			const r = child.getBoundingClientRect();
+			if (r.width > 0) right = Math.max(right, r.right);
+		}
+		return right;
+	}
+
+	function updateTrayMode(): void {
+		const twoRowLeft = window.innerWidth * TRAY_FRACTION;
+		trayCompact = contentRight(optionsEl) > twoRowLeft - TRAY_GAP;
+		const menuRight = contentRight(menubarEl);
+		trayLeft = trayCompact && menuRight + TRAY_GAP > twoRowLeft ? Math.round(menuRight + TRAY_GAP) : null;
+	}
+
+	$effect(() => {
+		if (mobile || !hasDocs || colorOpen || !optionsEl) return;
+		updateTrayMode();
+		// Re-measure on window resize, tool switches and any change in the
+		// options content (sliders appearing, text changing width, …).
+		const ro = new ResizeObserver(updateTrayMode);
+		const watch = () => {
+			ro.disconnect();
+			for (const strip of [optionsEl, menubarEl]) {
+				if (!strip) continue;
+				ro.observe(strip); // the strips resize with the window
+				const root = strip.firstElementChild;
+				if (!root) continue;
+				ro.observe(root);
+				for (const child of root.children) ro.observe(child);
+			}
+		};
+		watch();
+		const mo = new MutationObserver(() => {
+			watch();
+			updateTrayMode();
+		});
+		mo.observe(optionsEl, { childList: true, subtree: true });
+		window.addEventListener('resize', updateTrayMode);
+		return () => {
+			ro.disconnect();
+			mo.disconnect();
+			window.removeEventListener('resize', updateTrayMode);
+		};
+	});
+
 	// Leaving the phone layout closes any open sheet.
 	$effect(() => {
 		if (!mobile) closeMobileSheet();
@@ -45,10 +113,39 @@
 
 	onMount(() => {
 		registerBuiltinCommands();
+		// The effect catalog is its own chunk: fetched now, in parallel with
+		// the canvas setup, instead of blocking the first paint.
+		loadEffects().catch((err) => {
+			console.error('[effects] catalog failed to load:', err);
+			showNotice('Effects could not be loaded — please reload the page.', 'error');
+		});
 		const stopShortcuts = startShortcutService();
 		const stopThumbs = startThumbnails();
 		const stopLayerThumbs = startLayerThumbnails();
+		// The boot splash from app.html is THE loading indicator: it stays,
+		// unchanged, until startup is complete — the shell is mounted AND the
+		// session restore has finished (images back, or none to restore) — and
+		// then fades out once. No second, different-looking spinner in between.
+		const splash = document.getElementById('boot-splash');
+		let stopSplashWatch = () => {};
+		if (splash) {
+			let gone = false;
+			const hide = () => {
+				if (gone) return;
+				gone = true;
+				stopSplashWatch();
+				splash.classList.add('gone');
+				setTimeout(() => splash.remove(), 300);
+			};
+			stopSplashWatch = sessionRestore.subscribe((s) => {
+				if (s.phase !== 'done') return;
+				// one frame for the restored document / start screen to paint
+				requestAnimationFrame(hide);
+				setTimeout(hide, 150); // background tabs pause rAF
+			});
+		}
 		return () => {
+			stopSplashWatch();
 			stopShortcuts();
 			stopThumbs();
 			stopLayerThumbs();
@@ -64,15 +161,23 @@
 	{#if mobile}
 		<MobileTopBar />
 	{:else}
-		<div class="menubar-strip"><MenuBar /></div>
+		<div class="menubar-strip" bind:this={menubarEl}><MenuBar /></div>
 	{/if}
 
 	{#if hasDocs && !colorOpen}
-		<div class="options-strip" class:m-opts={mobile}><ToolOptions /></div>
-		{#if !mobile}<div class="tab-tray-overlay"><TabBar /></div>{/if}
+		<div class="options-strip" class:m-opts={mobile} bind:this={optionsEl}><ToolOptions /></div>
+		{#if !mobile}
+			<div
+				class="tab-tray-overlay"
+				class:compact={trayCompact}
+				style={trayLeft !== null ? `left:${trayLeft}px` : undefined}
+			>
+				<TabBar />
+			</div>
+		{/if}
 	{/if}
 
-	<div class="relative flex min-h-0 flex-1">
+	<div class="main-row relative flex min-h-0 flex-1">
 		{#if hasDocs && !colorOpen && !mobile}
 			<div class="toolbar-col"><Toolbar /></div>
 		{/if}

@@ -20,13 +20,14 @@
 	import { getSettings, saveSettings } from '../../services/settingsService';
 	import { rememberLastApplied } from '../../state/repeat';
 	import {
-		adjustmentDialogs,
 		adjustmentSwitcherGroups,
 		attachSwitcherDismiss,
 		nextAdjustmentId,
 		prevAdjustmentId,
 		switchAdjustment
 	} from './adjustmentSwitcher';
+	/** ▾ switcher groups (computed once the dialog opens; catalog is loaded by then). */
+	const switcherGroups = adjustmentSwitcherGroups();
 
 	const def = effectById('levels');
 
@@ -373,7 +374,7 @@
 						placement="down"
 						ariaLabel="Replace adjustment"
 						isEnabled={() => true}
-						groups={adjustmentSwitcherGroups}
+						groups={switcherGroups}
 						onPick={switchAdj}
 					/>
 				{/if}

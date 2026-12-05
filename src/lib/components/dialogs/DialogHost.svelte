@@ -1,50 +1,56 @@
 <script lang="ts">
 	// Layer: components. Mounts the currently-open dialog from the dialog store.
+	// Every dialog is its own lazily loaded chunk: none is needed to paint the
+	// app, and each one is fetched the first time it opens (then cached).
 	import { dialog } from '../../services/dialogService';
-	import type { EffectDialogPayload, LayerEffectDialogPayload } from '../../services/dialogService';
-	import type { AiBackgroundRemovalPayload, AiDocShadowPayload } from '../../services/dialogService';
-	import NewImageDialog from './NewImageDialog.svelte';
-	import FilterPopup from './FilterPopup.svelte';
-	import LayerEffectDialog from './LayerEffectDialog.svelte';
-	import RasterizeConfirmDialog from './RasterizeConfirmDialog.svelte';
-	import ImageSizeDialog from './ImageSizeDialog.svelte';
-	import LayerOpacityDialog from './LayerOpacityDialog.svelte';
-	import SelectionSizeDialog from './SelectionSizeDialog.svelte';
-	import PasteDialog from './PasteDialog.svelte';
+	import type {
+		AiBackgroundRemovalPayload,
+		AiDocShadowPayload,
+		EffectDialogPayload,
+		LayerEffectDialogPayload
+	} from '../../services/dialogService';
 
-	// Lazy-loaded heavy dialogs (loaded only when opened)
+	const NewImageDialog = () => import('./NewImageDialog.svelte');
+	const FilterPopup = () => import('./FilterPopup.svelte');
+	const LayerEffectDialog = () => import('./LayerEffectDialog.svelte');
+	const RasterizeConfirmDialog = () => import('./RasterizeConfirmDialog.svelte');
+	const ImageSizeDialog = () => import('./ImageSizeDialog.svelte');
+	const LayerOpacityDialog = () => import('./LayerOpacityDialog.svelte');
+	const SelectionSizeDialog = () => import('./SelectionSizeDialog.svelte');
+	const PasteDialog = () => import('./PasteDialog.svelte');
 	const CurvesDialog = () => import('./CurvesDialog.svelte');
 	const LevelsDialog = () => import('./LevelsDialog.svelte');
 	const AiBackgroundRemovalDialog = () => import('./AiBackgroundRemovalDialog.svelte');
 	const AiDocShadowDialog = () => import('./AiDocShadowDialog.svelte');
+	const AiUpscaleDialog = () => import('./AiUpscaleDialog.svelte');
 </script>
 
 {#if $dialog.kind === 'newImage'}
-	<NewImageDialog />
+	{#await NewImageDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'effect'}
 	{#key ($dialog.payload as EffectDialogPayload).effectId}
-		<FilterPopup effectId={($dialog.payload as EffectDialogPayload).effectId} />
+		{#await FilterPopup() then m}
+			<m.default effectId={($dialog.payload as EffectDialogPayload).effectId} />
+		{/await}
 	{/key}
 {:else if $dialog.kind === 'layerEffect'}
-	<LayerEffectDialog payload={$dialog.payload as LayerEffectDialogPayload} />
+	{#await LayerEffectDialog() then m}
+		<m.default payload={$dialog.payload as LayerEffectDialogPayload} />
+	{/await}
 {:else if $dialog.kind === 'rasterizeConfirm'}
-	<RasterizeConfirmDialog />
+	{#await RasterizeConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'imageSize'}
-	<ImageSizeDialog />
+	{#await ImageSizeDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'layerOpacity'}
-	<LayerOpacityDialog />
+	{#await LayerOpacityDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'selectionSize'}
-	<SelectionSizeDialog />
+	{#await SelectionSizeDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'curves'}
-	{#await CurvesDialog() then m}
-		<m.default />
-	{/await}
+	{#await CurvesDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'levels'}
-	{#await LevelsDialog() then m}
-		<m.default />
-	{/await}
+	{#await LevelsDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'paste'}
-	<PasteDialog />
+	{#await PasteDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'aiBackgroundRemoval'}
 	{#await AiBackgroundRemovalDialog() then m}
 		<m.default payload={$dialog.payload as AiBackgroundRemovalPayload} />
@@ -53,4 +59,6 @@
 	{#await AiDocShadowDialog() then m}
 		<m.default payload={$dialog.payload as AiDocShadowPayload} />
 	{/await}
+{:else if $dialog.kind === 'aiUpscale'}
+	{#await AiUpscaleDialog() then m}<m.default />{/await}
 {/if}

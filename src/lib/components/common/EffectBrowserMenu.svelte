@@ -5,7 +5,7 @@
 	// - Layer Effects panel passes an onPick that adds a LIVE layer effect.
 	// - MenuBar passes an onPick that runs the APPLIED (destructive) command.
 	import { onMount } from 'svelte';
-	import { effectMenusWithEntries } from '../../effects';
+	import { effectCatalog } from '../../effects';
 
 	/** One pickable row. Effects satisfy this, but so does any command
 	 * (Adjustments → Standard / AI use command ids here). */
@@ -49,7 +49,7 @@
 		getLabel,
 		isEnabled,
 		getShortcut,
-		groups = effectMenusWithEntries,
+		groups: groupsProp,
 		anchorEl = null,
 		placement = 'up',
 		ariaLabel = 'Choose effect',
@@ -103,6 +103,9 @@
 	 * matches (then with all its effects) or when at least one of its
 	 * effects matches. Labels go through getLabel so command labels
 	 * (e.g. with "…") match what the user sees. */
+	/** Explicit groups, or the Effects submenus of the (lazily loaded) catalog. */
+	const groups = $derived(groupsProp ?? $effectCatalog?.effectMenusWithEntries ?? []);
+
 	const visibleGroups = $derived.by(() => {
 		const q = filter.trim().toLowerCase();
 		if (!q) return groups;

@@ -1,10 +1,13 @@
 <script lang="ts">
-	// Layer: components/mobile. The whole menubar as one touch list with a
+	// Layer: components/mobile. The whole menubar as an app-icon grid with a
 	// search over every command (File … Effects, including the AI tools).
-	// Item ids are command ids; picking one runs it and closes the sheet.
-	import { MENUS, ADJUSTMENT_GROUPS, type MenuEntry } from '../../services/menuService';
+	// The search field lives in the sheet head (MobileSheets) and is bound in
+	// via `query`. Item ids are command ids; picking one runs it and closes
+	// the sheet.
+	import { menus, adjustmentGroups, type MenuEntry } from '../../services/menuService';
 	import { commands } from '../../services/commandRegistry';
-	import { effects, effectMenusWithEntries } from '../../effects';
+	import { commandIcons } from '../../services/commandIcons';
+	import { effectCatalog } from '../../effects';
 	import { closeMobileSheet } from '../../state/mobile';
 
 	interface Item {
@@ -21,41 +24,10 @@
 		groups: Group[];
 	}
 
-	const ICONS: Record<string, string> = {
-		'file.new': '🖼️',
-		'file.newFromClipboard': '📋',
-		'file.open': '📂',
-		'file.save': '💾',
-		'file.saveJpg': '💾',
-		'file.copyImage': '📋',
-		'file.close': '✖️',
-		'view.zoomIn': '🔍',
-		'view.zoomOut': '🔎',
-		'view.actualSize': '⛶',
-		'view.fitWindow': '⤢',
-		'view.checkerDark': '◑',
-		'edit.undo': '↩️',
-		'edit.redo': '↪️',
-		'edit.cut': '✂️',
-		'edit.copy': '📄',
-		'edit.paste': '📋',
-		'edit.selectAll': '⌗',
-		'edit.deselect': '✕',
-		'edit.invertSelection': '⇄',
-		'edit.delete': '⌫',
-		'layers.add': '➕',
-		'layers.duplicate': '⧉',
-		'layers.delete': '🗑️',
-		'layers.opacity': '◐',
-		'image.resize': '📐',
-		'image.canvasSize': '⬜',
-		'image.cropToSelection': '✂️',
-		'image.flatten': '▤',
-		...Object.fromEntries(effects.map((e) => [`effects.${e.id}`, e.icon ?? '✨']))
-	};
+	const icons = $derived(commandIcons($effectCatalog));
 
 	function item(id: string, icon?: string, label?: string): Item {
-		return { id, label: label ?? commands.label(id) ?? id, icon: icon ?? ICONS[id] ?? '•' };
+		return { id, label: label ?? commands.label(id) ?? id, icon: icon ?? icons[id] ?? '•' };
 	}
 
 	function entriesToGroups(entries: MenuEntry[]): Group[] {
@@ -74,12 +46,13 @@
 		return [{ label: null, items: plain }, ...groups].filter((g) => g.items.length);
 	}
 
-	/** Built once per open (labels come from the command registry). */
-	const sections: Section[] = MENUS.map((m) => {
+	/** Rebuilt when the (lazy) effect catalog arrives; labels come from the
+	 * command registry. */
+	const sections: Section[] = $derived($menus.map((m) => {
 		if (m.label === 'Adjustments') {
 			return {
 				label: m.label,
-				groups: ADJUSTMENT_GROUPS.map((g) => ({
+				groups: $adjustmentGroups.map((g) => ({
 					label: g.label,
 					items: g.effects.map((e) => item(e.id, e.icon, commands.label(e.id) || e.label))
 				}))
@@ -88,33 +61,77 @@
 		if (m.label === 'Effects') {
 			return {
 				label: m.label,
-				groups: effectMenusWithEntries.map((g) => ({
+				groups: ($effectCatalog?.effectMenusWithEntries ?? []).map((g) => ({
 					label: g.label,
 					items: g.effects.map((e) => item(`effects.${e.id}`, e.icon))
 				}))
 			};
 		}
 		return { label: m.label, groups: entriesToGroups(m.entries) };
-	});
+	}));
 
-	let query = $state('');
+	let { query = $bindable('') }: { query?: string } = $props();
 	let section = $state<string>('All');
-	/** Effect sub-groups are collapsed in the full list (there are many). */
-	let expanded = $state<Record<string, boolean>>({});
+	/** Effect sub-groups start expanded; each can be folded away by tapping its heading. */
+	let collapsed = $state<Record<string, boolean>>({});
 
 	const results = $derived.by(() => {
 		const q = query.trim().toLowerCase();
 		if (!q) return null;
 		const out: { where: string; item: Item }[] = [];
+		const seen = new Set<string>(); // a command listed in two menus shows once
 		for (const s of sections)
 			for (const g of s.groups)
 				for (const it of g.items)
-					if (it.label.toLowerCase().includes(q))
+					if (it.label.toLowerCase().includes(q) && !seen.has(it.id)) {
+						seen.add(it.id);
 						out.push({ where: g.label ? `${s.label} · ${g.label}` : s.label, item: it });
+					}
 		return out;
 	});
 
 	const shown = $derived(section === 'All' ? sections : sections.filter((s) => s.label === section));
+
+	// --- swipe between categories -----------------------------------------
+	// Horizontal swipe on the menu content: left → next category, right →
+	// previous (All, File, View, …). Vertical scrolling is untouched; the chip
+	// row keeps its own horizontal scroll.
+	const order = $derived(['All', ...sections.map((x) => x.label)]);
+	let slideDir = $state<0 | 1 | -1>(0);
+	let chipsEl: HTMLDivElement | undefined = $state();
+	let swipeStart: { x: number; y: number } | null = null;
+
+	function goSection(label: string, dir: 1 | -1 | 0 = 0) {
+		section = label;
+		slideDir = dir;
+		// keep the active chip visible
+		queueMicrotask(() => {
+			const chip = chipsEl?.querySelector('.m-chip.on') as HTMLElement | null;
+			chip?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+		});
+	}
+	function onSwipeStart(e: TouchEvent) {
+		if (e.touches.length !== 1 || (e.target as Element).closest('.m-chips, input, [role="slider"]')) {
+			swipeStart = null;
+			return;
+		}
+		swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+	}
+	function onSwipeEnd(e: TouchEvent) {
+		if (!swipeStart) return;
+		const t = e.changedTouches[0];
+		const dx = t.clientX - swipeStart.x;
+		const dy = t.clientY - swipeStart.y;
+		swipeStart = null;
+		if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+		const i = order.indexOf(section);
+		const next = dx < 0 ? i + 1 : i - 1;
+		if (next < 0 || next >= order.length) return;
+		goSection(order[next], dx < 0 ? 1 : -1);
+	}
+
+	/** Tile caption: menu labels without the trailing "…". */
+	const caption = (label: string) => label.replace(/\s*…$/, '');
 
 	function pick(id: string) {
 		closeMobileSheet();
@@ -122,37 +139,46 @@
 	}
 </script>
 
-<input
-	class="m-search"
-	type="search"
-	placeholder="Search commands … (e.g. “shadow”)"
-	autocomplete="off"
-	spellcheck={false}
-	bind:value={query}
-/>
+{#snippet tile(it: Item, where?: string)}
+	<button
+		class="m-tile"
+		disabled={!commands.isEnabled(it.id)}
+		title={where ? `${it.label} — ${where}` : it.label}
+		onclick={() => pick(it.id)}
+	>
+		<span class="m-tile-ic">{it.icon}</span>
+		<span class="m-tile-label">{caption(it.label)}</span>
+	</button>
+{/snippet}
 
 {#if results}
-	{#each results as r (r.item.id + r.where)}
-		<button class="m-row" disabled={!commands.isEnabled(r.item.id)} onclick={() => pick(r.item.id)}>
-			<span class="m-row-ic">{r.item.icon}</span>
-			<span class="m-row-text">{r.item.label}<small>{r.where}</small></span>
-		</button>
-	{/each}
-	{#if !results.length}<p class="m-empty">Nothing matches “{query.trim()}”.</p>{/if}
-{:else}
-	<div class="m-chips">
-		{#each ['All', ...sections.map((s) => s.label)] as label (label)}
-			<button class="m-chip" class:on={section === label} onclick={() => (section = label)}>{label}</button>
+	<div class="m-grid">
+		{#each results as r (r.item.id + r.where)}
+			{@render tile(r.item, r.where)}
 		{/each}
 	</div>
+	{#if !results.length}<p class="m-empty">Nothing matches “{query.trim()}”.</p>{/if}
+{:else}
+	<div class="m-chips" bind:this={chipsEl}>
+		{#each order as label (label)}
+			<button
+				class="m-chip"
+				class:on={section === label}
+				onclick={() => goSection(label, order.indexOf(label) > order.indexOf(section) ? 1 : -1)}>{label}</button
+			>
+		{/each}
+	</div>
+	<div class="m-swipe" ontouchstart={onSwipeStart} ontouchend={onSwipeEnd} role="presentation">
+	{#key section}
+	<div class="m-section" class:from-right={slideDir === 1} class:from-left={slideDir === -1}>
 	{#each shown as s (s.label)}
 		{#each s.groups as g (g.label ?? '')}
 			{@const key = `${s.label}/${g.label}`}
 			{@const collapsible = s.label === 'Effects' && section === 'All'}
 			{#if g.label}
 				{#if collapsible}
-					<button class="m-group m-group-btn" onclick={() => (expanded = { ...expanded, [key]: !expanded[key] })}>
-						{s.label} · {g.label}<span>{expanded[key] ? '▾' : '▸'}</span>
+					<button class="m-group m-group-btn" onclick={() => (collapsed = { ...collapsed, [key]: !collapsed[key] })}>
+						{s.label} · {g.label}<span>{collapsed[key] ? '▸' : '▾'}</span>
 					</button>
 				{:else}
 					<div class="m-group">{s.label} · {g.label}</div>
@@ -160,15 +186,16 @@
 			{:else}
 				<div class="m-group">{s.label}</div>
 			{/if}
-			{#if !collapsible || expanded[key]}
-				{#each g.items as it (it.id)}
-					<button class="m-row" disabled={!commands.isEnabled(it.id)} onclick={() => pick(it.id)}>
-						<span class="m-row-ic">{it.icon}</span>
-						<span class="m-row-text">{it.label}</span>
-						{#if commands.shortcut(it.id)}<span class="m-row-hint">{commands.shortcut(it.id)}</span>{/if}
-					</button>
-				{/each}
+			{#if !collapsible || !collapsed[key]}
+				<div class="m-grid">
+					{#each g.items as it (it.id)}
+						{@render tile(it)}
+					{/each}
+				</div>
 			{/if}
 		{/each}
 	{/each}
+	</div>
+	{/key}
+	</div>
 {/if}

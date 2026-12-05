@@ -45,17 +45,30 @@
 			showNotice('Sharing failed.', 'error');
 		}
 	}
+	/** Menu search text — the field sits in the sheet head, the results in the menu body. */
+	let menuQuery = $state('');
 </script>
 
 <MobileSheet open={$mobileSheet === 'menu'} title="Menu" onClose={closeMobileSheet}>
-	<MobileMenu />
+	{#snippet head()}
+		<input
+			class="m-search m-search-head"
+			type="search"
+			placeholder="Search commands …"
+			aria-label="Search commands"
+			autocomplete="off"
+			spellcheck={false}
+			bind:value={menuQuery}
+		/>
+	{/snippet}
+	<MobileMenu bind:query={menuQuery} />
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'layers'} title="Layers" onClose={closeMobileSheet}>
+<MobileSheet open={$mobileSheet === 'layers'} title="Layers" onClose={closeMobileSheet} headless>
 	<div class="m-panel-host"><LayersPanel /></div>
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'history'} title="History" onClose={closeMobileSheet}>
+<MobileSheet open={$mobileSheet === 'history'} title="History" onClose={closeMobileSheet} headless>
 	<div class="m-panel-host"><HistoryPanel /></div>
 </MobileSheet>
 

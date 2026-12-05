@@ -23,6 +23,8 @@
 //    down-right, up-right), so no endpoint arrays are needed;
 //  - union–find uses union by size and path halving.
 
+import { renderLabels } from './renderLabels';
+
 export interface FelzenszwalbOptions {
 	/** Gaussian pre-smoothing (0 = none). The paper uses 0.8. */
 	sigma: number;
@@ -309,22 +311,12 @@ export function felzenszwalbLabels(
 	return labels;
 }
 
-function hashColor(root: number): [number, number, number] {
-	let x = (root + 0x9e3779b9) | 0;
-	x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
-	x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
-	x ^= x >>> 16;
-	// Keep colours reasonably bright and distinct.
-	return [64 + (x & 0xbf), 64 + ((x >>> 8) & 0xbf), 64 + ((x >>> 16) & 0xbf)];
-}
-
 export function felzenszwalb(
 	src: Uint8ClampedArray,
 	w: number,
 	h: number,
 	o: FelzenszwalbOptions
 ): Uint8ClampedArray {
-	const n = w * h;
 	const labels = felzenszwalbLabels(
 		src,
 		w,
@@ -334,70 +326,5 @@ export function felzenszwalb(
 		Math.max(0, Math.round(o.minSize)),
 		o.mergeThin !== 0
 	);
-	const out = new Uint8ClampedArray(src.length);
-	const mode = Math.round(o.output);
-
-	if (mode === 1) {
-		const cache = new Map<number, [number, number, number]>();
-		for (let i = 0; i < n; i++) {
-			const root = labels[i];
-			let c = cache.get(root);
-			if (!c) {
-				c = hashColor(root);
-				cache.set(root, c);
-			}
-			out[i * 4] = c[0];
-			out[i * 4 + 1] = c[1];
-			out[i * 4 + 2] = c[2];
-			out[i * 4 + 3] = src[i * 4 + 3];
-		}
-		return out;
-	}
-
-	if (mode === 3) {
-		out.set(src);
-	} else {
-		// Alpha-weighted mean colour per component (straight colours).
-		const sr = new Float64Array(n);
-		const sg = new Float64Array(n);
-		const sb = new Float64Array(n);
-		const sa = new Float64Array(n);
-		for (let i = 0; i < n; i++) {
-			const root = labels[i];
-			const a = src[i * 4 + 3];
-			sr[root] += src[i * 4] * a;
-			sg[root] += src[i * 4 + 1] * a;
-			sb[root] += src[i * 4 + 2] * a;
-			sa[root] += a;
-		}
-		for (let i = 0; i < n; i++) {
-			const root = labels[i];
-			const a = sa[root];
-			if (a > 0) {
-				out[i * 4] = sr[root] / a;
-				out[i * 4 + 1] = sg[root] / a;
-				out[i * 4 + 2] = sb[root] / a;
-			}
-			out[i * 4 + 3] = src[i * 4 + 3];
-		}
-	}
-
-	if (mode === 2 || mode === 3) {
-		const br = (o.boundaryColor >> 16) & 255;
-		const bg = (o.boundaryColor >> 8) & 255;
-		const bb = o.boundaryColor & 255;
-		for (let y = 0; y < h; y++) {
-			for (let x = 0; x < w; x++) {
-				const p = y * w + x;
-				const l = labels[p];
-				const edge = (x + 1 < w && labels[p + 1] !== l) || (y + 1 < h && labels[p + w] !== l);
-				if (!edge) continue;
-				out[p * 4] = br;
-				out[p * 4 + 1] = bg;
-				out[p * 4 + 2] = bb;
-				out[p * 4 + 3] = 255;
-			}
-		}
-	}
-	return out;
+	return renderLabels(src, w, h, labels, o.output, o.boundaryColor);
 }

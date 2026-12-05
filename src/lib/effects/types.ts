@@ -128,6 +128,10 @@ export interface CpuImage {
 	pixels: Uint8ClampedArray;
 	width: number;
 	height: number;
+	/** Selection coverage 0..255 per pixel (doc size) when a selection is
+	 * active; absent otherwise. Effects that need to know WHERE to work
+	 * (Content-Aware Fill) read it — the app still blends through the mask. */
+	mask?: Uint8Array;
 }
 
 /** An EffectDefinition resolved by the registry with derived fields filled in. */

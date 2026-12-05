@@ -87,6 +87,10 @@ export class DocScene {
 	private top = new Container();
 	/** Dashed ants / transient tool-draft outline (image space). */
 	private ants = new Graphics();
+	/** Vertices of a polygon being built (polygon lasso), drawn at a constant
+	 * screen size above the draft outline. */
+	private vertexDots = new Graphics();
+	private draftVertices: { pts: Point[]; radius: number; markFirst: boolean } | null = null;
 	private transformHandles = new Graphics();
 	/** Group holding the translucent blue veil (either the mask sprite or the
 	 * shape graphics). Kept directly UNDER the ants and ABOVE the floating
@@ -157,6 +161,7 @@ this.root.addChild(this.checker);
 		this.top.addChild(this.veil);
 		this.top.addChild(this.textBox);
 		this.top.addChild(this.ants);
+		this.top.addChild(this.vertexDots);
 		this.top.addChild(this.transformHandles);
 		this.root.addChild(this.top);
 		this.raiseTop();
@@ -589,6 +594,7 @@ this.root.addChild(this.checker);
 		// Ants line width/dash lengths are expressed in screen px, so the
 		// outline must be re-stroked whenever the zoom changes.
 		if (this.outlineLoops) this.strokeOutline();
+		if (this.draftVertices) this.drawDraftVertices();
 	}
 
 	/** nearest vs linear sampling for the layer + live-stroke sprites. */
@@ -634,6 +640,35 @@ this.root.addChild(this.checker);
 		this.outlineLoops = loops && loops.length ? loops : null;
 		this.outlineDashed = dashed;
 		this.strokeOutline();
+	}
+
+	/**
+	 * Shows the vertices of a polygon under construction as dots of
+	 * `radiusScreen` px (bigger for touch). With `markFirst` the first vertex
+	 * is drawn as a ring — tapping it closes the polygon. `null` hides them.
+	 */
+	showDraftVertices(pts: Point[] | null, radiusScreen = 4, markFirst = false): void {
+		this.draftVertices = pts && pts.length ? { pts, radius: radiusScreen, markFirst } : null;
+		this.drawDraftVertices();
+	}
+
+	private drawDraftVertices(): void {
+		const g = this.vertexDots;
+		g.clear();
+		const d = this.draftVertices;
+		if (!d) return;
+		const z = Math.max(this.zoom, 1e-4);
+		const r = d.radius / z;
+		const line = 1.5 / z;
+		d.pts.forEach((p, i) => {
+			if (i === 0 && d.markFirst) {
+				// close target: a larger accent ring with a white core
+				g.circle(p.x, p.y, r * 1.6).fill({ color: 0x2c6fe0, alpha: 0.35 }).stroke({ color: 0x2c6fe0, width: 2 / z });
+				g.circle(p.x, p.y, r * 0.7).fill(0xffffff);
+				return;
+			}
+			g.circle(p.x, p.y, r).fill(0xffffff).stroke({ color: 0x2c6fe0, width: line });
+		});
 	}
 
 	/** Clears the selection overlay (ants + drafts). */

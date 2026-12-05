@@ -2,6 +2,7 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import { openFromPicker, openFiles, openFromClipboard, createNewDocument } from '../../services/fileService';
 	import { openDialog } from '../../services/dialogService';
+	import { sessionRestore } from '../../services/sessionService';
 
 	let dragging = $state(false);
 
@@ -28,6 +29,12 @@
 	}
 </script>
 
+{#if $sessionRestore.phase !== 'done'}
+	<!-- Startup is still restoring saved images: the boot splash (app.html)
+	     covers this — show only the plain backdrop, never the New/Open
+	     buttons that would compete with the documents about to appear. -->
+	<div class="h-full w-full" style="background:var(--stage);"></div>
+{:else}
 <div class="flex h-full w-full flex-col items-center justify-center gap-6 p-8" style="background:var(--stage);">
 	<div class="flex flex-col items-center gap-3">
 		<img src={favicon} alt="" draggable="false" class="h-16 w-16" style="image-rendering:auto;" />
@@ -58,3 +65,5 @@
 		<button class="btn-secondary" onclick={() => openFromPicker()}>Open…</button>
 	</div>
 </div>
+{/if}
+

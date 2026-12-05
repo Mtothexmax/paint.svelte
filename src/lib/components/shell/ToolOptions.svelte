@@ -39,7 +39,9 @@
 		requestMoveTransformApply,
 		requestMoveTransformCancel
 	} from '../../state/moveTransform';
-	import FilterSlider from '../common/FilterSlider.svelte';
+	// Tool sliders: regular FilterSlider on desktop, compact chip + popover on phones.
+	import FilterSlider from '../common/ToolSlider.svelte';
+	import SegButton from '../common/SegButton.svelte';
 	import IconSplitButton from '../common/IconSplitButton.svelte';
 	import FontDropdown from '../common/FontDropdown.svelte';
 	import AlignLeftIcon from '../../assets/FormatAlignLeft.svg';
@@ -330,9 +332,11 @@
 	}
 
 	// Brush-circle preview popup while dragging a brush slider (Size / Opacity / Hardness).
-	// Single fixed-position popup, docked under the dragged slider but never over the
+	// Single fixed-position popup, docked next to the dragged slider but never over the
 	// left toolbar: if the slider sits above the toolbar, the popup starts at its right edge.
+	// Shared by the brush preview (dab circle) and the text-size preview ("Ag").
 	let showBrushPreview = $state(false);
+	let anchorTextSize: HTMLElement | undefined = $state();
 	let brushPreviewPos = $state({ left: 0, top: 0 });
 	let anchorSize: HTMLElement | undefined = $state();
 	let anchorOpacity: HTMLElement | undefined = $state();
@@ -340,7 +344,10 @@
 	function openBrushPreview(anchor: HTMLElement | undefined): void {
 		showBrushPreview = true;
 		if (!anchor) return;
-		const r = anchor.getBoundingClientRect();
+		// Phone layout: the slider sits in a popover bar next to the chip (see
+		// ToolSlider) — position the preview relative to that bar, on its far
+		// side, so the finger-operated slider stays uncovered.
+		const r = (document.querySelector('.ts-pop') ?? anchor).getBoundingClientRect();
 		const tb = document.querySelector('.toolbar-flex')?.getBoundingClientRect();
 		const POP_W = 152;
 		const POP_H = 170;
@@ -348,14 +355,34 @@
 		const minLeft = (tb ? tb.right : 0) + 8;
 		if (left < minLeft) left = minLeft;
 		left = Math.max(8, Math.min(left, window.innerWidth - POP_W - 8));
-		let top = r.bottom + 8;
-		if (top + POP_H > window.innerHeight - 8) top = Math.max(8, r.top - POP_H - 8);
+		// Open towards the free side: below a reference in the upper half of the
+		// screen, above one in the lower half (phone bars sit at the bottom).
+		const lowerHalf = r.top + r.height / 2 > window.innerHeight / 2;
+		let top = lowerHalf ? r.top - POP_H - 8 : r.bottom + 8;
+		if (top + POP_H > window.innerHeight - 8) top = r.top - POP_H - 8;
+		top = Math.max(8, top);
 		brushPreviewPos = { left: Math.round(left), top: Math.round(top) };
 	}
 	function previewDrag(anchor: HTMLElement | undefined, dragging: boolean): void {
 		if (dragging) openBrushPreview(anchor);
 		else showBrushPreview = false;
 	}
+	/** Text-size preview: sample glyphs at the font size (capped to the popup). */
+	const textPreviewPx = $derived(Math.max(8, Math.min(110, Math.round($textFontSize))));
+	const textPreviewStyle = $derived(
+		[
+			`font-family:${$textFontFamily}`,
+			`font-size:${textPreviewPx}px`,
+			`color:${rgbaToCss({ ...$foregroundColor, a: 255 })}`,
+			$textBold ? 'font-weight:bold' : '',
+			$textItalic ? 'font-style:italic' : '',
+			[$textUnderline && 'underline', $textStrike && 'line-through'].filter(Boolean).length
+				? `text-decoration:${[$textUnderline && 'underline', $textStrike && 'line-through'].filter(Boolean).join(' ')}`
+				: ''
+		]
+			.filter(Boolean)
+			.join(';')
+	);
 	/** Preview circle diameter, capped to the popup. */
 	const brushPreviewSize = $derived(Math.max(2, Math.min(120, Math.round($brushSize))));
 	/** Dab falloff mirrored from getDabAlpha (BrushEngine, read-only): solid core
@@ -400,6 +427,10 @@
 	}
 	.brush-preview-circle {
 		border-radius: 50%;
+	}
+	.text-preview-sample {
+		line-height: 1;
+		white-space: nowrap;
 	}
 </style>
 
@@ -468,30 +499,27 @@
 	{:else if isSelection}
 		<span class="aa-label">Mode:</span>
 		<div class="seg">
-			<button
-				class="seg-btn"
-				class:on={$selectionMode === 'replace'}
+			<SegButton
+				on={$selectionMode === 'replace'}
 				title="Replace the selection"
 				onclick={() => selectionMode.set('replace')}
-			>
-				⛶ Replace
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$selectionMode === 'add'}
+				icon="⛶"
+				label="Replace"
+			/>
+			<SegButton
+				on={$selectionMode === 'add'}
 				title="Add to the selection"
 				onclick={() => selectionMode.set('add')}
-			>
-				+ Add
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$selectionMode === 'subtract'}
+				icon="+"
+				label="Add"
+			/>
+			<SegButton
+				on={$selectionMode === 'subtract'}
 				title="Subtract from the selection"
 				onclick={() => selectionMode.set('subtract')}
-			>
-				− Subtract
-			</button>
+				icon="−"
+				label="Subtract"
+			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		{#if $activeToolId === 'select-rect'}
@@ -549,20 +577,16 @@
 			<span class="tb-divider" aria-hidden="true"></span>
 			<span class="aa-label">Tool:</span>
 			<div class="seg">
-				<button
-					class="seg-btn"
-					class:on={$activeToolId === 'lasso'}
+				<SegButton
+					on={$activeToolId === 'lasso'}
 					onclick={() => activeToolId.set('lasso')}
-				>
-					Freehand
-				</button>
-				<button
-					class="seg-btn"
-					class:on={$activeToolId === 'select-poly'}
+					label="Freehand"
+				/>
+				<SegButton
+					on={$activeToolId === 'select-poly'}
 					onclick={() => activeToolId.set('select-poly')}
-				>
-					Polygon
-				</button>
+					label="Polygon"
+				/>
 			</div>
 			{#if $activeToolId === 'select-poly'}
 				<button class="tb-btn" onclick={requestPolygonFinish} title="Finish the polygon selection">
@@ -582,85 +606,84 @@
 	{:else if isText}
 		<span class="aa-label">Font:</span>
 		<FontDropdown bind:value={$textFontFamily} />
-		<span class="aa-label">Size:</span>
-		<input
-			class="fsl-num"
-			type="number"
-			min="8"
-			max="200"
-			step="1"
-			value={$textFontSize}
-			onchange={(e) => setTextFontSize(parseFloat((e.currentTarget as HTMLInputElement).value))}
-			title="Font size in pixels"
-		/>
+		<!-- Same slider (desktop) / tap tile + slider bar (phone) as the brush
+		     size, with a live "Ag" preview while dragging. -->
+		<span class="brush-preview-anchor" bind:this={anchorTextSize}>
+			<FilterSlider
+				label="Size"
+				min={8}
+				max={200}
+				step={1}
+				unit="px"
+				bind:value={$textFontSize}
+				onCommit={() => setTextFontSize($textFontSize)}
+				ondragchange={(d) => previewDrag(anchorTextSize, d)}
+			/>
+		</span>
+		{#if showBrushPreview}
+			<span
+				class="brush-preview-pop"
+				role="presentation"
+				title="Text size preview"
+				style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px;"
+			>
+				<span class="text-preview-sample" style={textPreviewStyle}>Ag</span>
+			</span>
+		{/if}
 		<span class="tb-divider" aria-hidden="true"></span>
 		<div class="seg" role="group" aria-label="Weight and decorations">
-			<button
-				class="seg-btn"
-				class:on={$textBold}
-				style="font-weight:bold;"
+			<SegButton
+				on={$textBold}
+				labelStyle="font-weight:bold;"
 				title="Bold"
 				onclick={() => textBold.update((v) => !v)}
-			>
-				B
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$textItalic}
-				style="font-style:italic;"
+				label="B"
+			/>
+			<SegButton
+				on={$textItalic}
+				labelStyle="font-style:italic;"
 				title="Italic"
 				onclick={() => textItalic.update((v) => !v)}
-			>
-				I
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$textUnderline}
-				style="text-decoration:underline;"
+				label="I"
+			/>
+			<SegButton
+				on={$textUnderline}
+				labelStyle="text-decoration:underline;"
 				title="Underline"
 				onclick={() => textUnderline.update((v) => !v)}
-			>
-				U
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$textStrike}
-				style="text-decoration:line-through;"
+				label="U"
+			/>
+			<SegButton
+				on={$textStrike}
+				labelStyle="text-decoration:line-through;"
 				title="Strikethrough"
 				onclick={() => textStrike.update((v) => !v)}
-			>
-				S
-			</button>
+				label="S"
+			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		<div class="seg" role="group" aria-label="Text alignment">
-			<button
-				class="seg-btn"
-				class:on={$textAlign === 'left'}
+			<SegButton
+				on={$textAlign === 'left'}
 				title="Align left"
-				aria-label="Align left"
+				ariaLabel="Align left"
 				onclick={() => setAlign('left')}
-			>
-				<img src={AlignLeftIcon} alt="" class="h-4 w-4" draggable="false" />
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$textAlign === 'center'}
+				img={AlignLeftIcon}
+			/>
+			<SegButton
+				on={$textAlign === 'center'}
 				title="Align center"
-				aria-label="Align center"
+				ariaLabel="Align center"
 				onclick={() => setAlign('center')}
-			>
-				<img src={AlignCenterIcon} alt="" class="h-4 w-4" draggable="false" />
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$textAlign === 'right'}
+				img={AlignCenterIcon}
+			/>
+			<SegButton
+				on={$textAlign === 'right'}
 				title="Align right"
-				aria-label="Align right"
+				ariaLabel="Align right"
 				onclick={() => setAlign('right')}
-			>
-				<img src={AlignRightIcon} alt="" class="h-4 w-4" draggable="false" />
-			</button>
+				img={AlignRightIcon}
+			/>
 		</div>
 		<button class="tb-btn primary" onclick={requestTextCommit} title="Render the text into the layer"> ✓ Finish </button>
 		<button class="tb-btn" onclick={requestTextCancel} title="Discard the text draft"> ✕ </button>
@@ -669,22 +692,20 @@
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="aa-label">Flood Mode:</span>
 		<div class="seg" role="group" aria-label="Flood mode">
-			<button
-				class="seg-btn"
-				class:on={$fillFloodMode === 'contiguous'}
+			<SegButton
+				on={$fillFloodMode === 'contiguous'}
 				title="Fill the connected region around the click"
 				onclick={() => fillFloodMode.set('contiguous')}
-			>
-				⛶ Contiguous
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$fillFloodMode === 'global'}
+				icon="⛶"
+				label="Contiguous"
+			/>
+			<SegButton
+				on={$fillFloodMode === 'global'}
 				title="Fill every matching pixel on the layer"
 				onclick={() => fillFloodMode.set('global')}
-			>
-				🌐 Global
-			</button>
+				icon="🌐"
+				label="Global"
+			/>
 		</div>
 		<span class="hint" title="Changing tolerance or flood mode re-applies the last fill">
 			Tolerance edits re-apply the last fill.
@@ -701,22 +722,20 @@
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="aa-label">Flood Mode:</span>
 		<div class="seg" role="group" aria-label="Flood mode">
-			<button
-				class="seg-btn"
-				class:on={$fillFloodMode === 'contiguous'}
+			<SegButton
+				on={$fillFloodMode === 'contiguous'}
 				title="Select the connected region around the click"
 				onclick={() => fillFloodMode.set('contiguous')}
-			>
-				⛶ Contiguous
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$fillFloodMode === 'global'}
+				icon="⛶"
+				label="Contiguous"
+			/>
+			<SegButton
+				on={$fillFloodMode === 'global'}
 				title="Select every matching pixel on the layer"
 				onclick={() => fillFloodMode.set('global')}
-			>
-				🌐 Global
-			</button>
+				icon="🌐"
+				label="Global"
+			/>
 		</div>
 		<span class="hint" title="Tolerance and flood mode are shared with the paint bucket">
 			Shared with the paint bucket.
@@ -734,15 +753,14 @@
 		<span class="aa-label">Shape:</span>
 		<div class="seg" role="group" aria-label="Shape type">
 			{#each SHAPE_KINDS as k (k.id)}
-				<button
-					class="seg-btn"
-					class:on={$shapeKind === k.id}
+				<SegButton
+					on={$shapeKind === k.id}
 					title={k.label}
-					aria-label={k.label}
+					ariaLabel={k.label}
 					onclick={() => shapeKind.set(k.id)}
-				>
-					<img src={SHAPE_ICONS[k.id]} alt="" class="shape-kind-ic" draggable="false" />
-				</button>
+					img={SHAPE_ICONS[k.id]}
+					imgClass="shape-kind-ic"
+				/>
 			{/each}
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
@@ -750,30 +768,27 @@
 		<span class="aa-label">Line Style:</span>
 		<IconSplitButton options={LINE_STYLE_OPTIONS} bind:value={lineStyle} title="Line style" />
 		<div class="seg" role="group" aria-label="Draw style">
-			<button
-				class="seg-btn"
-				class:on={$shapeDrawStyle === 'outline'}
+			<SegButton
+				on={$shapeDrawStyle === 'outline'}
 				title="Draw shape outline (foreground)"
 				onclick={() => shapeDrawStyle.set('outline')}
-			>
-				☐ Outline
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$shapeDrawStyle === 'fill'}
+				icon="☐"
+				label="Outline"
+			/>
+			<SegButton
+				on={$shapeDrawStyle === 'fill'}
 				title="Draw filled shape (background)"
 				onclick={() => shapeDrawStyle.set('fill')}
-			>
-				■ Filled
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$shapeDrawStyle === 'fill-outline'}
+				icon="■"
+				label="Filled"
+			/>
+			<SegButton
+				on={$shapeDrawStyle === 'fill-outline'}
 				title="Draw filled shape with outline"
 				onclick={() => shapeDrawStyle.set('fill-outline')}
-			>
-				❚ Both
-			</button>
+				icon="❚"
+				label="Both"
+			/>
 		</div>
 		<span class="hint" title="Hold Shift while dragging to constrain to square proportions">Shift: square</span>
 	{:else if isLine}
@@ -787,66 +802,52 @@
 	{:else if isGradient}
 		<span class="aa-label">Mode:</span>
 		<div class="seg" role="group" aria-label="Gradient mode">
-			<button
-				class="seg-btn"
-				class:on={$gradientMode === 'linear'}
+			<SegButton
+				on={$gradientMode === 'linear'}
 				title="Linear gradient"
 				onclick={() => gradientMode.set('linear')}
-			>
-				<img class="seg-icon" src={GradientLinearIcon} alt="Linear" />
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$gradientMode === 'radial'}
+				img={GradientLinearIcon}
+			/>
+			<SegButton
+				on={$gradientMode === 'radial'}
 				title="Radial gradient"
 				onclick={() => gradientMode.set('radial')}
-			>
-				<img class="seg-icon" src={GradientRadialIcon} alt="Radial" />
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$gradientMode === 'diamond'}
+				img={GradientRadialIcon}
+			/>
+			<SegButton
+				on={$gradientMode === 'diamond'}
 				title="Diamond gradient"
 				onclick={() => gradientMode.set('diamond')}
-			>
-				<img class="seg-icon" src={GradientDiamondIcon} alt="Diamond" />
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$gradientMode === 'conical'}
+				img={GradientDiamondIcon}
+			/>
+			<SegButton
+				on={$gradientMode === 'conical'}
 				title="Conical gradient"
 				onclick={() => gradientMode.set('conical')}
-			>
-				<img class="seg-icon" src={GradientConicalIcon} alt="Conical" />
-			</button>
+				img={GradientConicalIcon}
+			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="aa-label">Repeat:</span>
 		<div class="seg" role="group" aria-label="Gradient repeat">
-			<button
-				class="seg-btn"
-				class:on={$gradientRepeat === 'none'}
+			<SegButton
+				on={$gradientRepeat === 'none'}
 				title="No repeat (clamped)"
 				onclick={() => gradientRepeat.set('none')}
-			>
-				None
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$gradientRepeat === 'wrapped'}
+				label="None"
+			/>
+			<SegButton
+				on={$gradientRepeat === 'wrapped'}
 				title="Repeat wrapped (tiled)"
 				onclick={() => gradientRepeat.set('wrapped')}
-			>
-				Wrapped
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$gradientRepeat === 'mirrored'}
+				label="Wrapped"
+			/>
+			<SegButton
+				on={$gradientRepeat === 'mirrored'}
 				title="Repeat mirrored"
 				onclick={() => gradientRepeat.set('mirrored')}
-			>
-				Mirrored
-			</button>
+				label="Mirrored"
+			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		<button class="tb-btn primary" onclick={requestGradientCommit} title="Render the gradient into the layer"> ✓ Finish </button>
@@ -878,22 +879,20 @@
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="aa-label">Sample:</span>
 		<div class="seg" role="group" aria-label="Eyedropper sample source">
-			<button
-				class="seg-btn"
-				class:on={$eyedropperSampleMode === 'merged'}
+			<SegButton
+				on={$eyedropperSampleMode === 'merged'}
 				title="Sample the merged composite — the colour you see under the pointer (WYSIWYG)"
 				onclick={() => eyedropperSampleMode.set('merged')}
-			>
-				▦ Merged
-			</button>
-			<button
-				class="seg-btn"
-				class:on={$eyedropperSampleMode === 'layer'}
+				icon="▦"
+				label="Merged"
+			/>
+			<SegButton
+				on={$eyedropperSampleMode === 'layer'}
 				title="Sample the active layer alone at that position (live effects included)"
 				onclick={() => eyedropperSampleMode.set('layer')}
-			>
-				▤ Layer
-			</button>
+				icon="▤"
+				label="Layer"
+			/>
 		</div>
 		<span class="aa-label">Alpha:</span>
 		<IconSplitButton
@@ -910,14 +909,13 @@
 		<span class="aa-label">Transform:</span>
 		<div class="seg" role="group" aria-label="Transform mode">
 			{#each MOVE_TOOL_MODES as mode (mode)}
-				<button
-					class="seg-btn"
-					class:on={$moveToolMode === mode}
+				<SegButton
+					on={$moveToolMode === mode}
 					title={MOVE_MODE_TITLES[mode]}
 					onclick={() => moveToolMode.set(mode)}
-				>
-					{MOVE_MODE_ICONS[mode]} {MOVE_TOOL_MODE_LABELS[mode]}
-				</button>
+					icon={MOVE_MODE_ICONS[mode]}
+					label={MOVE_TOOL_MODE_LABELS[mode]}
+				/>
 			{/each}
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
@@ -966,6 +964,6 @@
 			</button>
 		{/if}
 	{:else}
-		<span class="tooloptions-placeholder">No tool options for the selected tool yet.</span>
+		<span class="tooloptions-placeholder no-options">No tool options for the selected tool yet.</span>
 	{/if}
 </div>

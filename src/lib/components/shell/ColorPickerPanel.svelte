@@ -5,6 +5,7 @@
 	import { get } from 'svelte/store';
 	import { rgbaToHex, type RGBA } from '../../core/color';
 	import ColorPicker from '../common/ColorPicker.svelte';
+	import ColorSwatchPair from '../common/ColorSwatchPair.svelte';
 	import {
 		colorPicker,
 		foregroundColor,
@@ -56,15 +57,9 @@
 
 <div class="color-mode" oncontextmenu={(e) => e.preventDefault()}>
 	<div class="color-mode-head">
-		<span class="color-mode-title">Colour</span>
-		<div class="seg">
-			<button class="seg-btn" class:on={$colorPicker?.target === 'fg'} onclick={() => openColorPicker('fg')}>
-				{labelOf('fg')}
-			</button>
-			<button class="seg-btn" class:on={$colorPicker?.target === 'bg'} onclick={() => openColorPicker('bg')}>
-				{labelOf('bg')}
-			</button>
-		</div>
+		<!-- The same fg/bg pair as the tool bar: tap a square to edit it. -->
+		<ColorSwatchPair size={40} active={$colorPicker?.target ?? null} onpick={openColorPicker} />
+		<span class="color-mode-title">{labelOf($colorPicker?.target ?? 'fg')}</span>
 		<button class="mini-btn" title="Copy colour" onclick={copyCurrent}>⧉ Copy</button>
 		<button class="btn-primary color-mode-done" onclick={() => closeColorPicker()}>Done</button>
 	</div>
