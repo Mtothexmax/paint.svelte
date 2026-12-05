@@ -72,3 +72,14 @@ export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 	const digest = subtle ? new Uint8Array(await subtle.digest('SHA-256', bytes)) : sha256Js(new Uint8Array(bytes));
 	return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/**
+ * True when `bytes` hash to the pinned SHA-256. Every AI model goes through
+ * this BEFORE it is used — straight after the download and again whenever it
+ * is read back from the local cache — so a swapped file on the server, on the
+ * way, or in storage is never executed (supply-chain protection).
+ */
+export async function matchesPinnedSha256(bytes: ArrayBuffer, expected: string): Promise<boolean> {
+	if (!/^[0-9a-f]{64}$/.test(expected)) return false; // no valid pin, no execution
+	return (await sha256Hex(bytes)) === expected;
+}

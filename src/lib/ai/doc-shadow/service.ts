@@ -12,7 +12,7 @@ import { getEditorRenderer } from '../../render/EditorRenderer';
 import { extractStraightCanvas } from '../../render/readback';
 import { cancelFloatingMove } from '../../state/moveTransform';
 import { showNotice } from '../../state/ui';
-import { configureWasm, detectBackend, downloadModelBytes, sha256Hex } from '../background-removal/model-loader';
+import { configureWasm, detectBackend, downloadModelBytes } from '../background-removal/model-loader';
 import { BackgroundRemovalError, type InferenceBackend } from '../background-removal/types';
 import { DOC_SHADOW_MODEL, QUALITY_LONG_SIDE, type DocShadowQuality } from './models';
 import { getCachedDocShadowModel, putCachedDocShadowModel, pruneStaleDocShadowRevisions } from './cache';
@@ -55,13 +55,8 @@ async function ensureBytes(
 		onCacheHit();
 		return { bytes: cached, fromCache: true };
 	}
+	// Size + SHA-256 are checked inside downloadModelBytes.
 	const bytes = await downloadModelBytes(model, (p) => onProgress(p.loadedBytes, p.totalBytes), signal);
-	if ((await sha256Hex(bytes)) !== model.sha256) {
-		throw new BackgroundRemovalError(
-			'integrity-mismatch',
-			'Downloaded model failed its checksum — not stored, not used. Retry the download.'
-		);
-	}
 	try {
 		await putCachedDocShadowModel(model, bytes);
 	} catch {

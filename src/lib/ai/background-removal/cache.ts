@@ -4,6 +4,7 @@
 // registry moves to a new revision. User images are never stored here.
 
 import type { PinnedModel } from './models';
+import { matchesPinnedSha256 } from '../sha256';
 
 const DB_NAME = 'paint-ai-cache';
 const DB_VERSION = 1;
@@ -21,9 +22,11 @@ interface CacheRecord {
 	sourceByteSize?: number;
 }
 
-/** Bumped whenever the load-time graph rewrite changes: old entries (which
- * hold unpatched, WebGPU-hostile bytes) miss and are pruned, never read. */
-export const TRANSFORM_VARIANT = 'ortweb-gathernd-v1';
+/** Cache entry format. 'verified-original-v2' stores the ORIGINAL pinned
+ * file (checked against its SHA-256 on every read; the graph rewrite runs
+ * after loading). Older formats held rewritten bytes that cannot be checked
+ * against the pin, so they miss and get pruned. */
+export const TRANSFORM_VARIANT = 'verified-original-v2';
 
 /** Cache key binds repo + revision + file + rewrite variant, so a revision
  * bump OR a rewrite change automatically misses (and orphans) older entries. */
@@ -78,9 +81,11 @@ export async function hasCachedModel(model: PinnedModel): Promise<boolean> {
 	}
 }
 
-/** Returns cached TRANSFORMED bytes for the exact pinned revision, or null.
- * Pre-rewrite entries (no variant) are treated as misses. */
-export async function getCachedModel(model: PinnedModel): Promise<ArrayBuffer | null> {	const key = cacheKeyFor(model);
+/** Returns the cached ORIGINAL bytes for the exact pinned revision, or null.
+ * The bytes must match the pinned SHA-256; a mismatching entry is deleted
+ * and treated as a miss (it is downloaded again and verified). */
+export async function getCachedModel(model: PinnedModel): Promise<ArrayBuffer | null> {
+	const key = cacheKeyFor(model);
 	let db: IDBDatabase;
 	try {
 		db = await openDb();
@@ -89,11 +94,16 @@ export async function getCachedModel(model: PinnedModel): Promise<ArrayBuffer | 
 	}
 	try {
 		const rec = await tx<CacheRecord | undefined>(db, 'readonly', (s) => s.get(key));
-		if (!rec || !(rec.bytes instanceof ArrayBuffer) || rec.bytes.byteLength === 0) return null;
-		// Only rewritten entries are valid; the transformed size is whatever
-		// the rewrite produced (self-consistency, not the registry size —
-		// integrity was verified at download time, before the rewrite).
-		if (rec.variant !== TRANSFORM_VARIANT || rec.byteSize !== rec.bytes.byteLength) return null;
+		if (!rec || !(rec.bytes instanceof ArrayBuffer) || rec.bytes.byteLength !== model.byteSize) return null;
+		if (rec.variant !== TRANSFORM_VARIANT) return null;
+		if (!(await matchesPinnedSha256(rec.bytes, model.sha256))) {
+			try {
+				await tx(db, 'readwrite', (s) => s.delete(key));
+			} catch {
+				/* best-effort */
+			}
+			return null;
+		}
 		return rec.bytes;
 	} catch {
 		return null;
@@ -102,22 +112,17 @@ export async function getCachedModel(model: PinnedModel): Promise<ArrayBuffer | 
 	}
 }
 
-/** Persists TRANSFORMED bytes under the pinned-revision + variant key. */
-export async function putCachedModel(
-	model: PinnedModel,
-	bytes: ArrayBuffer,
-	sourceByteSize: number
-): Promise<void> {
+/** Persists the ORIGINAL (already verified) bytes under the pinned key. */
+export async function putCachedModel(model: PinnedModel, bytes: ArrayBuffer): Promise<void> {
 	const db = await openDb();
 	try {
 		const rec: CacheRecord = {
 			key: cacheKeyFor(model),
 			bytes,
 			byteSize: bytes.byteLength,
-			sha256: null,
+			sha256: model.sha256,
 			savedAt: Date.now(),
-			variant: TRANSFORM_VARIANT,
-			sourceByteSize
+			variant: TRANSFORM_VARIANT
 		};
 		await tx(db, 'readwrite', (s) => s.put(rec));
 	} finally {

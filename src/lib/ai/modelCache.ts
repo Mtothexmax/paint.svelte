@@ -3,6 +3,8 @@
 // `ai-models`); every feature uses its own key namespace, and keys are bound
 // to the exact pinned revision so a new pin never reads stale bytes.
 
+import { matchesPinnedSha256 } from './sha256';
+
 export interface CachedModelPin {
 	repo: string;
 	revision: string;
@@ -73,8 +75,19 @@ export async function getCachedModel(ns: string, m: CachedModelPin): Promise<Arr
 		return null;
 	}
 	try {
-		const rec = await tx<CacheRecord | undefined>(db, 'readonly', (s) => s.get(keyFor(ns, m)));
+		const key = keyFor(ns, m);
+		const rec = await tx<CacheRecord | undefined>(db, 'readonly', (s) => s.get(key));
 		if (!rec || !(rec.bytes instanceof ArrayBuffer) || rec.bytes.byteLength !== m.byteSize) return null;
+		// Verified on every read: a tampered or corrupted entry is dropped
+		// (and downloaded + verified again), never executed.
+		if (!(await matchesPinnedSha256(rec.bytes, m.sha256))) {
+			try {
+				await tx(db, 'readwrite', (s) => s.delete(key));
+			} catch {
+				/* best-effort */
+			}
+			return null;
+		}
 		return rec.bytes;
 	} catch {
 		return null;

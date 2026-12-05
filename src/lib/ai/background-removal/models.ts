@@ -28,7 +28,9 @@ export interface PinnedModel {
 	/** Exact byte size from HTTP HEAD on the pinned resolve URL. */
 	byteSize: number;
 	/** Published checksum when the model card provides one (hex). */
-	sha256: string | null;
+	/** SHA-256 of the pinned file. Mandatory: the bytes are checked against it
+	 * before every use (download and cache). */
+	sha256: string;
 	/** Model input resolution (square). */
 	inputSize: number;
 	license: string;
@@ -49,7 +51,7 @@ const BALANCED: PinnedModel = {
 	revision: '4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7',
 	file: 'onnx/model_fp16.onnx',
 	byteSize: 98484532,
-	sha256: null,
+	sha256: 'eff9216bb2f9d3f023d9c2b7196845a7485739ab1f231593633e4d2344ffc516',
 	inputSize: 512,
 	license: 'MIT',
 	requiresWebGpu: false

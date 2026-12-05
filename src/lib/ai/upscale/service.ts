@@ -13,7 +13,7 @@ import { extractStraightCanvas } from '../../render/readback';
 import { resizeImageWithSurfaces } from '../../render/resize';
 import { cancelFloatingMove } from '../../state/moveTransform';
 import { showNotice } from '../../state/ui';
-import { configureWasm, detectBackend, downloadModelBytes, sha256Hex } from '../background-removal/model-loader';
+import { configureWasm, detectBackend, downloadModelBytes } from '../background-removal/model-loader';
 import { BackgroundRemovalError, type InferenceBackend } from '../background-removal/types';
 import { getCachedModel, hasCachedModel, putCachedModel, pruneOtherRevisions } from '../modelCache';
 import { MAX_OUTPUT_SIDE, UPSCALE_MODELS, type UpscaleModel, type UpscaleModelId } from './models';
@@ -74,13 +74,8 @@ async function ensureBytes(
 ): Promise<{ bytes: ArrayBuffer; fromCache: boolean }> {
 	const cached = await getCachedModel(CACHE_NS, model);
 	if (cached) return { bytes: cached, fromCache: true };
+	// Size + SHA-256 are checked inside downloadModelBytes.
 	const bytes = await downloadModelBytes(model, (p) => onProgress(p.loadedBytes, p.totalBytes), signal);
-	if ((await sha256Hex(bytes)) !== model.sha256) {
-		throw new BackgroundRemovalError(
-			'integrity-mismatch',
-			'Downloaded model failed its checksum — not stored, not used. Retry the download.'
-		);
-	}
 	try {
 		await putCachedModel(CACHE_NS, model, bytes);
 	} catch {

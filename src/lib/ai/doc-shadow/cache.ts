@@ -3,6 +3,7 @@
 // keys are namespaced `doc-shadow/…` and bound to the exact pinned revision.
 
 import type { DocShadowModel } from './models';
+import { matchesPinnedSha256 } from '../sha256';
 
 const DB_NAME = 'paint-ai-cache';
 const DB_VERSION = 1;
@@ -72,8 +73,19 @@ export async function getCachedDocShadowModel(model: DocShadowModel): Promise<Ar
 		return null;
 	}
 	try {
-		const rec = await tx<CacheRecord | undefined>(db, 'readonly', (s) => s.get(cacheKeyFor(model)));
+		const key = cacheKeyFor(model);
+		const rec = await tx<CacheRecord | undefined>(db, 'readonly', (s) => s.get(key));
 		if (!rec || !(rec.bytes instanceof ArrayBuffer) || rec.bytes.byteLength !== model.byteSize) return null;
+		// Verified on every read: a tampered or corrupted entry is dropped
+		// (and downloaded + verified again), never executed.
+		if (!(await matchesPinnedSha256(rec.bytes, model.sha256))) {
+			try {
+				await tx(db, 'readwrite', (s) => s.delete(key));
+			} catch {
+				/* best-effort */
+			}
+			return null;
+		}
 		return rec.bytes;
 	} catch {
 		return null;

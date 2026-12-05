@@ -36,7 +36,7 @@ import { BackgroundRemovalError, type BackgroundRemovalQuality, type InferenceBa
 // export without ever being requested.
 import wasmJsepMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url';
 import wasmJsepWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url';
-import { sha256Hex } from '../sha256';
+import { matchesPinnedSha256, sha256Hex } from '../sha256';
 
 let wasmConfigured = false;
 /** Points ORT at the bundled WASM runtime (idempotent; shared by all AI features). */
@@ -131,7 +131,7 @@ export { sha256Hex };
 /** Fetches model bytes with byte progress. Throws on abort/HTTP errors.
  * Generic over any pinned Hugging Face file (also used by doc-shadow). */
 export async function downloadModelBytes(
-	model: Pick<PinnedModel, 'repo' | 'revision' | 'file' | 'byteSize'>,
+	model: Pick<PinnedModel, 'repo' | 'revision' | 'file' | 'byteSize' | 'sha256'>,
 	onProgress: (p: DownloadProgress) => void,
 	signal: AbortSignal
 ): Promise<ArrayBuffer> {
@@ -185,13 +185,22 @@ export async function downloadModelBytes(
 			`Downloaded ${bytes.byteLength} bytes but expected ${model.byteSize} — the file changed upstream. Aborted safely; retry to fetch the pinned revision.`
 		);
 	}
+	// Integrity: the file must be byte-identical to the pinned one before
+	// anything parses or runs it. Checked here, so no caller can skip it.
+	if (!(await matchesPinnedSha256(bytes.buffer as ArrayBuffer, model.sha256))) {
+		throw new BackgroundRemovalError(
+			'integrity-mismatch',
+			'The downloaded model does not match its pinned SHA-256 checksum. It was discarded and not used.'
+		);
+	}
 	return bytes.buffer as ArrayBuffer;
 }
 
 /** Returns model bytes, preferring the exact-revision IndexedDB entry. The
  * `fromCache` flag lets the UI say "loading cached model" vs "downloading".
- * Cached entries already carry the WebGPU graph rewrite; fresh downloads get
- * it applied here, before caching (see graph-rewrite.ts). */
+ * The cache holds the ORIGINAL pinned file (hash-checked on every read); the
+ * WebGPU graph rewrite (graph-rewrite.ts) is applied afterwards, each load,
+ * so whatever runs is always derived from verified bytes. */
 export async function ensureModelBytes(
 	quality: BackgroundRemovalQuality,
 	onProgress: (p: DownloadProgress) => void,
@@ -200,20 +209,8 @@ export async function ensureModelBytes(
 ): Promise<{ bytes: ArrayBuffer; fromCache: boolean }> {
 	const model = MODELS[quality];
 	const cached = await getCachedModel(model);
-	if (cached) {
-		onCacheHit?.();
-		return { bytes: cached, fromCache: true };
-	}
-	const bytes = await downloadModelBytes(model, onProgress, signal);
-	if (model.sha256) {
-		const actual = await sha256Hex(bytes);
-		if (actual !== model.sha256) {
-			throw new BackgroundRemovalError(
-				'integrity-mismatch',
-				'Downloaded model failed its checksum — not stored, not used. Retry the download.'
-			);
-		}
-	}
+	if (cached) onCacheHit?.();
+	const bytes = cached ?? (await downloadModelBytes(model, onProgress, signal));
 	let rewritten: ArrayBuffer;
 	try {
 		const t0 = performance.now();
@@ -229,13 +226,15 @@ export async function ensureModelBytes(
 			`Downloaded model failed the WebGPU compatibility rewrite (${err instanceof Error ? err.message : 'unknown error'}). Not stored, not used.`
 		);
 	}
-	try {
-		await putCachedModel(model, rewritten, bytes.byteLength);
-	} catch {
-		/* caching is best-effort; the bytes still work for this session */
+	if (!cached) {
+		try {
+			await putCachedModel(model, bytes);
+		} catch {
+			/* caching is best-effort; the bytes still work for this session */
+		}
+		void pruneStaleRevisions(model);
 	}
-	void pruneStaleRevisions(model);
-	return { bytes: rewritten, fromCache: false };
+	return { bytes: rewritten, fromCache: !!cached };
 }
 
 export interface LoadedSession {
