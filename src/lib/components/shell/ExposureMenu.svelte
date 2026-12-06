@@ -5,7 +5,10 @@
 	// Closes on Escape or a click outside.
 	import { onDestroy } from 'svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
+	import EffectSelect from '../common/EffectSelect.svelte';
 	import {
+		EXPOSURE_BLENDS,
+		brushExposureBlend,
 		brushExposure,
 		brushExposureShadows,
 		brushExposureMidtones,
@@ -50,6 +53,19 @@
 	}
 	onDestroy(close);
 
+	const BLEND_OPTIONS = [
+		{ value: 0, label: 'Exposure (stops)' },
+		{ value: 1, label: 'Add / Subtract' },
+		{ value: 2, label: 'Screen / Multiply' },
+		{ value: 3, label: 'Soft Light' },
+		{ value: 4, label: 'Overlay' },
+		{ value: 5, label: 'Color Dodge / Burn' }
+	];
+	let blendIndex = $state(Math.max(0, EXPOSURE_BLENDS.indexOf($brushExposureBlend)));
+	$effect(() => {
+		brushExposureBlend.set(EXPOSURE_BLENDS[blendIndex] ?? 'exposure');
+	});
+
 	const label = $derived(`${$brushExposure > 0 ? '+' : ''}${$brushExposure}`);
 </script>
 
@@ -76,6 +92,8 @@
 	>
 		<FilterSlider label="Exposure" min={-100} max={100} step={1} default={30} centerTick bind:value={$brushExposure} />
 		<p class="exp-hint">Positive brightens, negative darkens (right button: the opposite).</p>
+		<EffectSelect label="Blend Mode" options={BLEND_OPTIONS} default={0} bind:value={blendIndex} />
+		<p class="exp-hint">Paired modes: the first one brightens, the second darkens (negative exposure).</p>
 		<div class="exp-head">Affects</div>
 		<FilterSlider label="Shadows" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureShadows} />
 		<FilterSlider label="Midtones" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureMidtones} />
@@ -89,6 +107,11 @@
 		white-space: nowrap;
 	}
 	.exp-val {
+		/* Fixed width (room for "+100" / "-100") so the button never changes
+		   size while the value changes. */
+		display: inline-block;
+		min-width: 5ch;
+		text-align: right;
 		font-variant-numeric: tabular-nums;
 		color: #9fd4ff;
 	}

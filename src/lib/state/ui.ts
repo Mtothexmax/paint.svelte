@@ -112,6 +112,10 @@ export const brushWarpStrength = writable(50);
 export const brushExposureShadows = writable(100);
 export const brushExposureMidtones = writable(100);
 export const brushExposureHighlights = writable(100);
+/** Exposure brush blend mode (see ToneWarpEngine's ExposureBlend). */
+export const EXPOSURE_BLENDS = ['exposure', 'add', 'screen', 'softLight', 'overlay', 'colorDodge'] as const;
+export type ExposureBlendName = (typeof EXPOSURE_BLENDS)[number];
+export const brushExposureBlend = writable<ExposureBlendName>('exposure');
 
 if (typeof window !== 'undefined') {
 	const KEY = 'paint.svelte.brushModes.v1';
@@ -131,6 +135,8 @@ if (typeof window !== 'undefined') {
 		if (sh !== null) brushExposureShadows.set(sh);
 		if (mid !== null) brushExposureMidtones.set(mid);
 		if (hi !== null) brushExposureHighlights.set(hi);
+		const blend = (p as { blend?: unknown } | null)?.blend;
+		if (EXPOSURE_BLENDS.includes(blend as ExposureBlendName)) brushExposureBlend.set(blend as ExposureBlendName);
 		if (p?.mode === 'paint' || p?.mode === 'exposure' || p?.mode === 'warp') brushMode.set(p.mode);
 		if (typeof p?.exposure === 'number') brushExposure.set(Math.max(-100, Math.min(100, Math.round(p.exposure))));
 		if (typeof p?.strength === 'number') brushWarpStrength.set(Math.max(0, Math.min(100, Math.round(p.strength))));
@@ -147,7 +153,8 @@ if (typeof window !== 'undefined') {
 					strength: get(brushWarpStrength),
 					shadows: get(brushExposureShadows),
 					midtones: get(brushExposureMidtones),
-					highlights: get(brushExposureHighlights)
+					highlights: get(brushExposureHighlights),
+					blend: get(brushExposureBlend)
 				})
 			);
 		} catch {
@@ -160,6 +167,7 @@ if (typeof window !== 'undefined') {
 	brushExposureShadows.subscribe(save);
 	brushExposureMidtones.subscribe(save);
 	brushExposureHighlights.subscribe(save);
+	brushExposureBlend.subscribe(save);
 }
 
 /** Brush edge anti-aliasing: 'smooth' (soft, anti-aliased edges — hardness

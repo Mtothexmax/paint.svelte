@@ -26,6 +26,42 @@ import { extractStraightBytes } from './readback';
 
 export type ToneWarpMode = 'exposure' | 'warp';
 
+/**
+ * How the exposure brush changes a pixel. The amount's sign picks the
+ * direction; paired modes use their lighten op for > 0, darken op for < 0.
+ * - exposure: photographic stops (×2^n)
+ * - add: linear dodge / linear burn (adds or subtracts brightness)
+ * - screen: screen (lighten) / multiply (darken)
+ * - softLight / overlay: contrast-aware blend with a grey 0.5 ± amount/2
+ * - colorDodge: colour dodge / colour burn
+ */
+export type ExposureBlend = 'exposure' | 'add' | 'screen' | 'softLight' | 'overlay' | 'colorDodge';
+
+/** One channel (0..1) blended toward lighter (e > 0) or darker (e < 0). */
+function blendChannel(mode: ExposureBlend, v: number, e: number): number {
+	const g = Math.abs(e);
+	switch (mode) {
+		case 'add':
+			return v + e;
+		case 'screen':
+			return e >= 0 ? 1 - (1 - v) * (1 - g) : v * (1 - g);
+		case 'softLight': {
+			const b = 0.5 + e / 2;
+			return b <= 0.5
+				? v - (1 - 2 * b) * v * (1 - v)
+				: v + (2 * b - 1) * ((v <= 0.25 ? ((16 * v - 12) * v + 4) * v : Math.sqrt(v)) - v);
+		}
+		case 'overlay': {
+			const b = 0.5 + e / 2;
+			return v <= 0.5 ? 2 * v * b : 1 - 2 * (1 - v) * (1 - b);
+		}
+		case 'colorDodge':
+			return e >= 0 ? Math.min(1, v / Math.max(1e-3, 1 - g)) : 1 - Math.min(1, (1 - v) / Math.max(1e-3, 1 - g));
+		default:
+			return v * Math.pow(2, e * 2);
+	}
+}
+
 export interface ToneWarpSettings {
 	mode: ToneWarpMode;
 	size: number; // dab diameter, image px
@@ -33,6 +69,8 @@ export interface ToneWarpSettings {
 	hardness: number; // 0..1
 	/** exposure: -100..100 (−2..+2 stops at full coverage) */
 	exposure: number;
+	/** exposure: blend mode (default 'exposure') */
+	blend?: ExposureBlend;
 	/** exposure: how strongly shadows / midtones / highlights react, 0..1 */
 	shadows?: number;
 	midtones?: number;
@@ -167,7 +205,8 @@ export class ToneWarpEngine {
 		const orig = this.orig!;
 		const buf = this.buf!;
 		const cov = this.cov!;
-		const stops = (Math.max(-100, Math.min(100, s.exposure)) / 100) * 2;
+		const e = Math.max(-100, Math.min(100, s.exposure)) / 100;
+		const blend = s.blend ?? 'exposure';
 		const sh = s.shadows ?? 1;
 		const mid = s.midtones ?? 1;
 		const hi = s.highlights ?? 1;
@@ -182,10 +221,12 @@ export class ToneWarpEngine {
 				// Tonal range of the original pixel: (1−L)², 2L(1−L), L².
 				const L = (0.2126 * orig[o] + 0.7152 * orig[o + 1] + 0.0722 * orig[o + 2]) / 255;
 				const range = sh * (1 - L) * (1 - L) + mid * 2 * L * (1 - L) + hi * L * L;
-				const k = Math.pow(2, stops * c * range);
-				buf[o] = orig[o] * k;
-				buf[o + 1] = orig[o + 1] * k;
-				buf[o + 2] = orig[o + 2] * k;
+				const t = c * range;
+				for (let ch = 0; ch < 3; ch++) {
+					const v = orig[o + ch] / 255;
+					const b = blendChannel(blend, v, e);
+					buf[o + ch] = (v + (b - v) * t) * 255;
+				}
 			}
 		}
 	}
