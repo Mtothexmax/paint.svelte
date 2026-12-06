@@ -353,6 +353,12 @@
 	let anchorSize: HTMLElement | undefined = $state();
 	let anchorOpacity: HTMLElement | undefined = $state();
 	let anchorHardness: HTMLElement | undefined = $state();
+	let anchorCloneSize: HTMLElement | undefined = $state();
+	let anchorCloneOpacity: HTMLElement | undefined = $state();
+	let anchorCloneHardness: HTMLElement | undefined = $state();
+	let anchorRecolorSize: HTMLElement | undefined = $state();
+	let anchorRecolorOpacity: HTMLElement | undefined = $state();
+	let anchorRecolorHardness: HTMLElement | undefined = $state();
 	function openBrushPreview(anchor: HTMLElement | undefined): void {
 		showBrushPreview = true;
 		viewZoom = documentRegistry.active?.view.zoom ?? 1;
@@ -367,6 +373,15 @@
 	/** Active document zoom, read when the preview opens (the document view
 	 * itself is not reactive). */
 	let viewZoom = $state(1);
+	/** Size / hardness / opacity of the dab the active tool paints with
+	 * (brush, clone stamp or recolor) — what the preview shows. */
+	const dab = $derived(
+		isClone
+			? { size: $cloneSize, hardness: $cloneHardness, opacity: $cloneOpacity }
+			: isRecolor
+				? { size: $recolorSize, hardness: $recolorHardness, opacity: $recolorOpacity }
+				: { size: $brushSize, hardness: $brushHardness, opacity: $brushOpacity }
+	);
 	/** Preview circle diameter: the brush as it appears on the canvas at the
 	 * current zoom, capped so the popup still fits the window. */
 	const brushPreviewSize = $derived(
@@ -374,7 +389,7 @@
 			2,
 			Math.min(
 				Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.8) - 48,
-				Math.round($brushSize * viewZoom)
+				Math.round(dab.size * viewZoom)
 			)
 		)
 	);
@@ -421,7 +436,7 @@
 	const brushPreviewBg = $derived.by(() => {
 		const fg = $foregroundColor;
 		const css = (a: number) => rgbaToCss({ r: fg.r, g: fg.g, b: fg.b, a });
-		const h = Math.max(0, Math.min(100, $brushHardness));
+		const h = Math.max(0, Math.min(100, dab.hardness));
 		const stops = [`${css(255)} 0%`, `${css(255)} ${h}%`];
 		const falloff: Array<readonly [number, number]> = [
 			[0.25, 215],
@@ -433,6 +448,22 @@
 		return `radial-gradient(circle closest-side, ${stops.join(', ')})`;
 	});
 </script>
+
+{#snippet dabPreview()}
+	{#if showBrushPreview}
+		<span
+			class="brush-preview-pop"
+			role="presentation"
+			title="Brush preview"
+			style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px; width:{previewPopSize}px; height:{previewPopSize}px;"
+		>
+			<span
+				class="brush-preview-circle"
+				style="width:{brushPreviewSize}px; height:{brushPreviewSize}px; background:{brushPreviewBg}; opacity:{dab.opacity / 100};"
+			></span>
+		</span>
+	{/if}
+{/snippet}
 
 <style>
 	.brush-preview-anchor {
@@ -507,19 +538,7 @@
 				ondragchange={(d) => previewDrag(anchorHardness, d)}
 			/>
 		</span>
-		{#if showBrushPreview}
-			<span
-				class="brush-preview-pop"
-				role="presentation"
-				title="Brush preview"
-				style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px; width:{previewPopSize}px; height:{previewPopSize}px;"
-			>
-				<span
-					class="brush-preview-circle"
-					style="width:{brushPreviewSize}px; height:{brushPreviewSize}px; background:{brushPreviewBg}; opacity:{$brushOpacity / 100};"
-				></span>
-			</span>
-		{/if}
+		{@render dabPreview()}
 		<FilterSlider label="Spacing" min={1} max={300} step={1} unit="%" default={15} bind:value={$brushSpacing} />
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="aa-label">Anti-alias:</span>
@@ -921,9 +940,16 @@
 			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$cloneSize} />
-		<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$cloneOpacity} />
-		<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$cloneHardness} />
+		<span class="brush-preview-anchor" bind:this={anchorCloneSize}>
+			<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$cloneSize} ondragchange={(d) => previewDrag(anchorCloneSize, d)} />
+		</span>
+		<span class="brush-preview-anchor" bind:this={anchorCloneOpacity}>
+			<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$cloneOpacity} ondragchange={(d) => previewDrag(anchorCloneOpacity, d)} />
+		</span>
+		<span class="brush-preview-anchor" bind:this={anchorCloneHardness}>
+			<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$cloneHardness} ondragchange={(d) => previewDrag(anchorCloneHardness, d)} />
+		</span>
+		{@render dabPreview()}
 		<span class="tb-divider" aria-hidden="true"></span>
 		{#if $cloneMode === 'spot'}
 			<span class="hint" title="Paint over the spot; it is filled from its surroundings when you release">
@@ -935,9 +961,16 @@
 			</span>
 		{/if}
 	{:else if isRecolor}
-		<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$recolorSize} />
-		<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$recolorOpacity} />
-		<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$recolorHardness} />
+		<span class="brush-preview-anchor" bind:this={anchorRecolorSize}>
+			<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$recolorSize} ondragchange={(d) => previewDrag(anchorRecolorSize, d)} />
+		</span>
+		<span class="brush-preview-anchor" bind:this={anchorRecolorOpacity}>
+			<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$recolorOpacity} ondragchange={(d) => previewDrag(anchorRecolorOpacity, d)} />
+		</span>
+		<span class="brush-preview-anchor" bind:this={anchorRecolorHardness}>
+			<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$recolorHardness} ondragchange={(d) => previewDrag(anchorRecolorHardness, d)} />
+		</span>
+		{@render dabPreview()}
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="hint" title="Paints the foreground colour, destination alpha is preserved">
 			Alpha is preserved.
