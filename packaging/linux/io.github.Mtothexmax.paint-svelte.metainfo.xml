@@ -81,6 +81,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.3.2" date="2026-12-06">
+      <description>
+        <p>Healing and spot healing brushes, exposure and warp brush modes, mesh warp for moved pixels, Structure filter, undoable selections, native open/save with recent images, and many fixes.</p>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-05">
       <description>
         <p>Store packages (Microsoft Store, Snap Store), resize dialog improvements and desktop file drop.</p>
