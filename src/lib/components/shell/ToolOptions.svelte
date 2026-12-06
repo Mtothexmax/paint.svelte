@@ -10,7 +10,6 @@
 		brushHardness,
 		brushSpacing,
 		brushMode,
-		brushExposure,
 		brushWarpStrength,
 		foregroundColor,
 		antiAliasMode,
@@ -44,6 +43,7 @@
 	} from '../../state/moveTransform';
 	// Tool sliders: regular FilterSlider on desktop, compact chip + popover on phones.
 	import FilterSlider from '../common/ToolSlider.svelte';
+	import ExposureMenu from './ExposureMenu.svelte';
 	import BrushModeIcon from '@material-symbols/svg-400/rounded/brush.svg';
 	import ExposureModeIcon from '@material-symbols/svg-400/rounded/exposure.svg';
 	import WarpModeIcon from '@material-symbols/svg-400/rounded/gesture.svg';
@@ -540,7 +540,7 @@
 				/>
 			</div>
 			{#if $brushMode === 'exposure'}
-				<FilterSlider label="Exposure" min={-100} max={100} step={1} default={30} centerTick bind:value={$brushExposure} />
+				<ExposureMenu />
 			{:else if $brushMode === 'warp'}
 				<FilterSlider label="Strength" min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
 			{/if}

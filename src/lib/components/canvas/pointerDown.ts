@@ -33,7 +33,10 @@ import {
 	showToast,
 	brushMode,
 	brushExposure,
-	brushWarpStrength
+	brushWarpStrength,
+	brushExposureShadows,
+	brushExposureMidtones,
+	brushExposureHighlights
 } from '../../state/ui';
 import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
@@ -592,7 +595,10 @@ function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): voi
 				hardness: get(brushHardness) / 100,
 				// Right button: the opposite direction (darken ↔ brighten).
 				exposure: e.button === 2 ? -exposure : exposure,
-				strength: get(brushWarpStrength)
+				strength: get(brushWarpStrength),
+				shadows: get(brushExposureShadows) / 100,
+				midtones: get(brushExposureMidtones) / 100,
+				highlights: get(brushExposureHighlights) / 100
 			},
 			a.toImage(e)
 		);

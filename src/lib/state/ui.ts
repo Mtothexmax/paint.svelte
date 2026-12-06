@@ -107,6 +107,11 @@ export const brushMode = writable<BrushMode>('paint');
 export const brushExposure = writable(30);
 /** Warp brush: how far pixels follow the stroke, 0…100. */
 export const brushWarpStrength = writable(50);
+/** Exposure brush: how strongly shadows / midtones / highlights are
+ * affected, 0…100 each. */
+export const brushExposureShadows = writable(100);
+export const brushExposureMidtones = writable(100);
+export const brushExposureHighlights = writable(100);
 
 if (typeof window !== 'undefined') {
 	const KEY = 'paint.svelte.brushModes.v1';
@@ -115,7 +120,17 @@ if (typeof window !== 'undefined') {
 			mode?: BrushMode;
 			exposure?: number;
 			strength?: number;
+			shadows?: number;
+			midtones?: number;
+			highlights?: number;
 		} | null;
+		const pct = (v: unknown) => (typeof v === 'number' ? Math.max(0, Math.min(100, Math.round(v))) : null);
+		const sh = pct(p?.shadows);
+		const mid = pct(p?.midtones);
+		const hi = pct(p?.highlights);
+		if (sh !== null) brushExposureShadows.set(sh);
+		if (mid !== null) brushExposureMidtones.set(mid);
+		if (hi !== null) brushExposureHighlights.set(hi);
 		if (p?.mode === 'paint' || p?.mode === 'exposure' || p?.mode === 'warp') brushMode.set(p.mode);
 		if (typeof p?.exposure === 'number') brushExposure.set(Math.max(-100, Math.min(100, Math.round(p.exposure))));
 		if (typeof p?.strength === 'number') brushWarpStrength.set(Math.max(0, Math.min(100, Math.round(p.strength))));
@@ -126,7 +141,14 @@ if (typeof window !== 'undefined') {
 		try {
 			localStorage.setItem(
 				KEY,
-				JSON.stringify({ mode: get(brushMode), exposure: get(brushExposure), strength: get(brushWarpStrength) })
+				JSON.stringify({
+					mode: get(brushMode),
+					exposure: get(brushExposure),
+					strength: get(brushWarpStrength),
+					shadows: get(brushExposureShadows),
+					midtones: get(brushExposureMidtones),
+					highlights: get(brushExposureHighlights)
+				})
 			);
 		} catch {
 			/* ignore */
@@ -135,6 +157,9 @@ if (typeof window !== 'undefined') {
 	brushMode.subscribe(save);
 	brushExposure.subscribe(save);
 	brushWarpStrength.subscribe(save);
+	brushExposureShadows.subscribe(save);
+	brushExposureMidtones.subscribe(save);
+	brushExposureHighlights.subscribe(save);
 }
 
 /** Brush edge anti-aliasing: 'smooth' (soft, anti-aliased edges — hardness

@@ -4,7 +4,9 @@
 //   up to ±2 stops at full coverage. Coverage accumulates like brush paint
 //   (soft dab × opacity, "over"), and every pixel is recomputed from the
 //   ORIGINAL, so going over a spot again never blows it out beyond the set
-//   exposure.
+//   exposure. Shadows / midtones / highlights (0..1 each) set how much each
+//   tonal range of the ORIGINAL pixel is affected (smooth luminance weights
+//   that add up to 1), like Photoshop's Dodge/Burn range.
 // - warp: pushes the pixels under the brush along the stroke direction
 //   (liquify "forward warp"); strength scales how far they follow.
 //
@@ -31,6 +33,10 @@ export interface ToneWarpSettings {
 	hardness: number; // 0..1
 	/** exposure: -100..100 (−2..+2 stops at full coverage) */
 	exposure: number;
+	/** exposure: how strongly shadows / midtones / highlights react, 0..1 */
+	shadows?: number;
+	midtones?: number;
+	highlights?: number;
 	/** warp: 0..100 */
 	strength: number;
 }
@@ -162,6 +168,9 @@ export class ToneWarpEngine {
 		const buf = this.buf!;
 		const cov = this.cov!;
 		const stops = (Math.max(-100, Math.min(100, s.exposure)) / 100) * 2;
+		const sh = s.shadows ?? 1;
+		const mid = s.midtones ?? 1;
+		const hi = s.highlights ?? 1;
 		for (let y = y0; y <= y1; y++) {
 			for (let x = x0; x <= x1; x++) {
 				const a = this.weight(x, y, p, r) * s.opacity;
@@ -169,8 +178,11 @@ export class ToneWarpEngine {
 				const i = y * this.w + x;
 				const c = cov[i] + a * (1 - cov[i]);
 				cov[i] = c;
-				const k = Math.pow(2, stops * c);
 				const o = i * 4;
+				// Tonal range of the original pixel: (1−L)², 2L(1−L), L².
+				const L = (0.2126 * orig[o] + 0.7152 * orig[o + 1] + 0.0722 * orig[o + 2]) / 255;
+				const range = sh * (1 - L) * (1 - L) + mid * 2 * L * (1 - L) + hi * L * L;
+				const k = Math.pow(2, stops * c * range);
 				buf[o] = orig[o] * k;
 				buf[o + 1] = orig[o + 1] * k;
 				buf[o + 2] = orig[o + 2] * k;

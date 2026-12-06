@@ -1,0 +1,125 @@
+<script lang="ts">
+	// Layer: components/shell. Exposure brush settings in one compact button:
+	// shows the current exposure; a click opens a small panel with the
+	// Exposure slider and how strongly shadows / midtones / highlights react.
+	// Closes on Escape or a click outside.
+	import { onDestroy } from 'svelte';
+	import FilterSlider from '../common/FilterSlider.svelte';
+	import {
+		brushExposure,
+		brushExposureShadows,
+		brushExposureMidtones,
+		brushExposureHighlights
+	} from '../../state/ui';
+
+	let open = $state(false);
+	let btn: HTMLButtonElement | undefined = $state();
+	let panel: HTMLDivElement | undefined = $state();
+	let pos = $state({ left: 0, top: 0 });
+
+	const PANEL_W = 300;
+
+	function toggle(): void {
+		if (open) {
+			close();
+			return;
+		}
+		const r = btn?.getBoundingClientRect();
+		if (r) {
+			pos = {
+				left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - PANEL_W - 8))),
+				top: Math.round(r.bottom + 6)
+			};
+		}
+		open = true;
+		window.addEventListener('pointerdown', onOutside, true);
+		window.addEventListener('keydown', onKey, true);
+	}
+	function close(): void {
+		open = false;
+		window.removeEventListener('pointerdown', onOutside, true);
+		window.removeEventListener('keydown', onKey, true);
+	}
+	function onOutside(e: PointerEvent): void {
+		const t = e.target as Node | null;
+		if (t && (panel?.contains(t) || btn?.contains(t))) return;
+		close();
+	}
+	function onKey(e: KeyboardEvent): void {
+		if (e.key === 'Escape') close();
+	}
+	onDestroy(close);
+
+	const label = $derived(`${$brushExposure > 0 ? '+' : ''}${$brushExposure}`);
+</script>
+
+<button
+	bind:this={btn}
+	type="button"
+	class="tb-btn exp-btn"
+	class:on={open}
+	aria-expanded={open}
+	aria-haspopup="dialog"
+	title="Exposure settings: amount and which tones it affects"
+	onclick={toggle}
+>
+	Exposure <span class="exp-val">{label}</span> ▾
+</button>
+
+{#if open}
+	<div
+		bind:this={panel}
+		class="exp-panel"
+		role="dialog"
+		aria-label="Exposure settings"
+		style="left:{pos.left}px; top:{pos.top}px; width:{PANEL_W}px;"
+	>
+		<FilterSlider label="Exposure" min={-100} max={100} step={1} default={30} centerTick bind:value={$brushExposure} />
+		<p class="exp-hint">Positive brightens, negative darkens (right button: the opposite).</p>
+		<div class="exp-head">Affects</div>
+		<FilterSlider label="Shadows" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureShadows} />
+		<FilterSlider label="Midtones" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureMidtones} />
+		<FilterSlider label="Highlights" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureHighlights} />
+	</div>
+{/if}
+
+<style>
+	.exp-btn {
+		flex: 0 0 auto;
+		white-space: nowrap;
+	}
+	.exp-val {
+		font-variant-numeric: tabular-nums;
+		color: #9fd4ff;
+	}
+	.exp-panel {
+		position: fixed;
+		z-index: 1300;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px;
+		border-radius: 9px;
+		border: 1px solid rgba(0, 0, 0, 0.6);
+		background: linear-gradient(180deg, #2b2e34, #1a1c20 70%, #16181b);
+		box-shadow:
+			0 1px 0 rgba(255, 255, 255, 0.13) inset,
+			0 18px 40px -12px rgba(0, 0, 0, 0.7),
+			0 4px 12px rgba(0, 0, 0, 0.4);
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.exp-hint {
+		margin: -2px 0 2px;
+		font-size: 11px;
+		color: #7d828c;
+	}
+	.exp-head {
+		margin-top: 4px;
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: #9aa0aa;
+	}
+</style>
