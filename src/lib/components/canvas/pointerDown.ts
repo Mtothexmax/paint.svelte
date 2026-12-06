@@ -37,7 +37,8 @@ import {
 	brushExposureShadows,
 	brushExposureMidtones,
 	brushExposureHighlights,
-	brushExposureBlend
+	brushExposureBlend,
+	brushWarpMode
 } from '../../state/ui';
 import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
@@ -600,7 +601,8 @@ function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): voi
 				shadows: get(brushExposureShadows) / 100,
 				midtones: get(brushExposureMidtones) / 100,
 				highlights: get(brushExposureHighlights) / 100,
-				blend: get(brushExposureBlend)
+				blend: get(brushExposureBlend),
+				warpMode: get(brushWarpMode)
 			},
 			a.toImage(e)
 		);

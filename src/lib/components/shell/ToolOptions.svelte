@@ -11,6 +11,8 @@
 		brushSpacing,
 		brushMode,
 		brushWarpStrength,
+		brushWarpMode,
+		WARP_MODES,
 		foregroundColor,
 		antiAliasMode,
 		moveToolMode,
@@ -44,6 +46,14 @@
 	// Tool sliders: regular FilterSlider on desktop, compact chip + popover on phones.
 	import FilterSlider from '../common/ToolSlider.svelte';
 	import ExposureMenu from './ExposureMenu.svelte';
+	import ToolMenuButton from './ToolMenuButton.svelte';
+	const WARP_LABELS = { push: 'Distort', blur: 'Blur', bulge: 'Bulge', pinch: 'Shrink' } as const;
+	const WARP_HINTS = {
+		push: 'Pushes the pixels along the stroke.',
+		blur: 'Softens what the brush passes over (keeps working while held).',
+		bulge: 'Magnifies from the brush centre outwards (keeps working while held).',
+		pinch: 'Pulls the pixels towards the brush centre (keeps working while held).'
+	} as const;
 	import BrushModeIcon from '@material-symbols/svg-400/rounded/brush.svg';
 	import ExposureModeIcon from '@material-symbols/svg-400/rounded/exposure.svg';
 	import WarpModeIcon from '@material-symbols/svg-400/rounded/gesture.svg';
@@ -542,7 +552,20 @@
 			{#if $brushMode === 'exposure'}
 				<ExposureMenu />
 			{:else if $brushMode === 'warp'}
-				<FilterSlider label="Strength" min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
+				<ToolMenuButton
+					label="Warp"
+					value="{WARP_LABELS[$brushWarpMode]} {$brushWarpStrength}%"
+					valueChars={11}
+					title="Warp settings: what the brush does and how strongly"
+				>
+					<div class="seg" role="group" aria-label="Warp mode">
+						{#each WARP_MODES as m (m)}
+							<SegButton on={$brushWarpMode === m} onclick={() => brushWarpMode.set(m)} label={WARP_LABELS[m]} title={WARP_HINTS[m]} />
+						{/each}
+					</div>
+					<p class="tmb-hint">{WARP_HINTS[$brushWarpMode]}</p>
+					<FilterSlider label="Strength" min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
+				</ToolMenuButton>
 			{/if}
 			<span class="tb-divider" aria-hidden="true"></span>
 		{/if}

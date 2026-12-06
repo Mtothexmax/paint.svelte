@@ -107,6 +107,10 @@ export const brushMode = writable<BrushMode>('paint');
 export const brushExposure = writable(30);
 /** Warp brush: how far pixels follow the stroke, 0…100. */
 export const brushWarpStrength = writable(50);
+/** Warp brush: push (distort), blur, bulge or pinch. */
+export const WARP_MODES = ['push', 'blur', 'bulge', 'pinch'] as const;
+export type WarpModeName = (typeof WARP_MODES)[number];
+export const brushWarpMode = writable<WarpModeName>('push');
 /** Exposure brush: how strongly shadows / midtones / highlights are
  * affected, 0…100 each. */
 export const brushExposureShadows = writable(100);
@@ -135,6 +139,8 @@ if (typeof window !== 'undefined') {
 		if (sh !== null) brushExposureShadows.set(sh);
 		if (mid !== null) brushExposureMidtones.set(mid);
 		if (hi !== null) brushExposureHighlights.set(hi);
+		const wm = (p as { warpMode?: unknown } | null)?.warpMode;
+		if (WARP_MODES.includes(wm as WarpModeName)) brushWarpMode.set(wm as WarpModeName);
 		const blend = (p as { blend?: unknown } | null)?.blend;
 		if (EXPOSURE_BLENDS.includes(blend as ExposureBlendName)) brushExposureBlend.set(blend as ExposureBlendName);
 		if (p?.mode === 'paint' || p?.mode === 'exposure' || p?.mode === 'warp') brushMode.set(p.mode);
@@ -154,7 +160,8 @@ if (typeof window !== 'undefined') {
 					shadows: get(brushExposureShadows),
 					midtones: get(brushExposureMidtones),
 					highlights: get(brushExposureHighlights),
-					blend: get(brushExposureBlend)
+					blend: get(brushExposureBlend),
+					warpMode: get(brushWarpMode)
 				})
 			);
 		} catch {
@@ -168,6 +175,7 @@ if (typeof window !== 'undefined') {
 	brushExposureMidtones.subscribe(save);
 	brushExposureHighlights.subscribe(save);
 	brushExposureBlend.subscribe(save);
+	brushWarpMode.subscribe(save);
 }
 
 /** Brush edge anti-aliasing: 'smooth' (soft, anti-aliased edges — hardness

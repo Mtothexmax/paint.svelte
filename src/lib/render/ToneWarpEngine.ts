@@ -8,7 +8,10 @@
 //   tonal range of the ORIGINAL pixel is affected (smooth luminance weights
 //   that add up to 1), like Photoshop's Dodge/Burn range.
 // - warp: pushes the pixels under the brush along the stroke direction
-//   (liquify "forward warp"); strength scales how far they follow.
+//   (liquify "forward warp"); strength scales how far they follow. Other
+//   warp modes: blur (softens what the brush passes over), bulge (magnifies
+//   from the brush centre outwards) and pinch (pulls towards the centre).
+//   Blur / bulge / pinch keep working while the brush is held still.
 //
 // The layer is read back once per stroke; dabs work on the CPU copy and only
 // the changed rectangle is uploaded into a live working surface (one small
@@ -25,6 +28,7 @@ import { stampDabFalloff } from './CloneEngine';
 import { extractStraightBytes } from './readback';
 
 export type ToneWarpMode = 'exposure' | 'warp';
+export type WarpMode = 'push' | 'blur' | 'bulge' | 'pinch';
 
 /**
  * How the exposure brush changes a pixel. The amount's sign picks the
@@ -77,6 +81,8 @@ export interface ToneWarpSettings {
 	highlights?: number;
 	/** warp: 0..100 */
 	strength: number;
+	/** warp: what the warp brush does (default 'push') */
+	warpMode?: WarpMode;
 }
 
 interface Rect4 {
@@ -104,6 +110,8 @@ export class ToneWarpEngine {
 	private dirty: Rect4 | null = null;
 	private frame = 0;
 	private active = false;
+	/** blur / bulge / pinch: re-applies the dab while the brush is held still. */
+	private holdTimer: ReturnType<typeof setInterval> | null = null;
 	private lastDab: Point | null = null;
 	private acc = 0;
 
@@ -151,6 +159,11 @@ export class ToneWarpEngine {
 		this.acc = 0;
 		this.dirty = null;
 		this.dab(start);
+		if (settings.mode === 'warp' && (settings.warpMode ?? 'push') !== 'push') {
+			this.holdTimer = setInterval(() => {
+				if (this.active && this.lastDab) this.dab(this.lastDab);
+			}, 60);
+		}
 		return true;
 	}
 
@@ -189,7 +202,13 @@ export class ToneWarpEngine {
 			return;
 		}
 		if (s.mode === 'exposure') this.exposeDab(p, r, x0, y0, x1, y1);
-		else if (this.lastDab) this.warpDab(p, r, this.lastDab, x0, y0, x1, y1);
+		else {
+			const wm = s.warpMode ?? 'push';
+			if (wm === 'push') {
+				if (this.lastDab) this.warpDab(p, r, this.lastDab, x0, y0, x1, y1);
+			} else if (wm === 'blur') this.blurDab(p, r, x0, y0, x1, y1);
+			else this.radialDab(p, r, wm === 'bulge', x0, y0, x1, y1);
+		}
 		this.lastDab = { ...p };
 		this.markDirty(x0, y0, x1, y1);
 	}
@@ -297,6 +316,126 @@ export class ToneWarpEngine {
 		}
 	}
 
+	/** Bulge (magnify) or pinch around the dab centre: each pixel takes the
+	 * colour from slightly closer to (bulge) / further from (pinch) the centre. */
+	private radialDab(p: Point, r: number, bulge: boolean, x0: number, y0: number, x1: number, y1: number): void {
+		const s = this.s!;
+		const k = (Math.max(0, Math.min(100, s.strength)) / 100) * 0.12 * s.opacity;
+		if (k <= 0) return;
+		const buf = this.buf!;
+		const W = this.w;
+		const H = this.h;
+		const pad = Math.ceil(r * k) + 2;
+		const sx0 = Math.max(0, x0 - pad);
+		const sy0 = Math.max(0, y0 - pad);
+		const sx1 = Math.min(W - 1, x1 + pad);
+		const sy1 = Math.min(H - 1, y1 + pad);
+		const sw = sx1 - sx0 + 1;
+		const sh = sy1 - sy0 + 1;
+		const snap = new Float32Array(sw * sh * 4);
+		for (let y = 0; y < sh; y++) {
+			for (let x = 0; x < sw; x++) {
+				const o = ((sy0 + y) * W + sx0 + x) * 4;
+				const t = (y * sw + x) * 4;
+				const al = buf[o + 3] / 255;
+				snap[t] = buf[o] * al;
+				snap[t + 1] = buf[o + 1] * al;
+				snap[t + 2] = buf[o + 2] * al;
+				snap[t + 3] = buf[o + 3];
+			}
+		}
+		const get = (x: number, y: number, c: number) => {
+			const cx = Math.max(0, Math.min(sw - 1, x - sx0));
+			const cy = Math.max(0, Math.min(sh - 1, y - sy0));
+			return snap[(cy * sw + cx) * 4 + c];
+		};
+		const v = [0, 0, 0, 0];
+		for (let y = y0; y <= y1; y++) {
+			for (let x = x0; x <= x1; x++) {
+				const wgt = this.weight(x, y, p, r);
+				if (wgt <= 0) continue;
+				const f = bulge ? 1 - k * wgt : 1 + k * wgt;
+				const fx = p.x + (x + 0.5 - p.x) * f - 0.5;
+				const fy = p.y + (y + 0.5 - p.y) * f - 0.5;
+				const ix = Math.floor(fx);
+				const iy = Math.floor(fy);
+				const tx = fx - ix;
+				const ty = fy - iy;
+				for (let c = 0; c < 4; c++) {
+					const a = get(ix, iy, c) * (1 - tx) + get(ix + 1, iy, c) * tx;
+					const b = get(ix, iy + 1, c) * (1 - tx) + get(ix + 1, iy + 1, c) * tx;
+					v[c] = a * (1 - ty) + b * ty;
+				}
+				const o = (y * W + x) * 4;
+				const al = v[3];
+				buf[o + 3] = al;
+				if (al > 0) {
+					const inv = 255 / al;
+					buf[o] = v[0] * inv;
+					buf[o + 1] = v[1] * inv;
+					buf[o + 2] = v[2] * inv;
+				}
+			}
+		}
+	}
+
+	/** Softens the dab area: box blur (premultiplied, via a summed-area
+	 * table over the dab box plus the blur radius) mixed in by falloff. */
+	private blurDab(p: Point, r: number, x0: number, y0: number, x1: number, y1: number): void {
+		const s = this.s!;
+		const amount = Math.max(0, Math.min(100, s.strength)) / 100;
+		const br = Math.max(1, Math.round(1 + amount * Math.min(12, r / 3)));
+		const mix = amount * s.opacity;
+		const buf = this.buf!;
+		const W = this.w;
+		const H = this.h;
+		const sx0 = Math.max(0, x0 - br);
+		const sy0 = Math.max(0, y0 - br);
+		const sx1 = Math.min(W - 1, x1 + br);
+		const sy1 = Math.min(H - 1, y1 + br);
+		const sw = sx1 - sx0 + 1;
+		const sh = sy1 - sy0 + 1;
+		// Summed-area tables (one extra row/column of zeros), premultiplied.
+		const sat = new Float64Array((sw + 1) * (sh + 1) * 4);
+		for (let y = 0; y < sh; y++) {
+			for (let x = 0; x < sw; x++) {
+				const o = ((sy0 + y) * W + sx0 + x) * 4;
+				const al = buf[o + 3] / 255;
+				const t = ((y + 1) * (sw + 1) + x + 1) * 4;
+				const up = (y * (sw + 1) + x + 1) * 4;
+				const left = ((y + 1) * (sw + 1) + x) * 4;
+				const diag = (y * (sw + 1) + x) * 4;
+				const v = [buf[o] * al, buf[o + 1] * al, buf[o + 2] * al, buf[o + 3]];
+				for (let c = 0; c < 4; c++) sat[t + c] = v[c] + sat[up + c] + sat[left + c] - sat[diag + c];
+			}
+		}
+		const box = (ax: number, ay: number, bx: number, by: number, c: number) =>
+			sat[((by + 1) * (sw + 1) + bx + 1) * 4 + c] -
+			sat[(ay * (sw + 1) + bx + 1) * 4 + c] -
+			sat[((by + 1) * (sw + 1) + ax) * 4 + c] +
+			sat[(ay * (sw + 1) + ax) * 4 + c];
+		for (let y = y0; y <= y1; y++) {
+			for (let x = x0; x <= x1; x++) {
+				const wgt = this.weight(x, y, p, r) * mix;
+				if (wgt <= 0) continue;
+				const ax = Math.max(0, x - br - sx0);
+				const ay = Math.max(0, y - br - sy0);
+				const bx = Math.min(sw - 1, x + br - sx0);
+				const by = Math.min(sh - 1, y + br - sy0);
+				const n = (bx - ax + 1) * (by - ay + 1);
+				const a = box(ax, ay, bx, by, 3) / n;
+				const o = (y * W + x) * 4;
+				const curA = buf[o + 3];
+				const outA = curA + (a - curA) * wgt;
+				for (let c = 0; c < 3; c++) {
+					const blurred = a > 0 ? (box(ax, ay, bx, by, c) / n) * (255 / a) : buf[o + c];
+					buf[o + c] = buf[o + c] + (blurred - buf[o + c]) * wgt;
+				}
+				buf[o + 3] = outA;
+			}
+		}
+	}
+
 	private markDirty(x0: number, y0: number, x1: number, y1: number): void {
 		const d = this.dirty;
 		this.dirty = d
@@ -337,6 +476,8 @@ export class ToneWarpEngine {
 			this.reset();
 			return false;
 		}
+		if (this.holdTimer) clearInterval(this.holdTimer);
+		this.holdTimer = null;
 		if (this.frame) cancelAnimationFrame(this.frame);
 		this.flush();
 		const doc = this.doc;
@@ -382,6 +523,8 @@ export class ToneWarpEngine {
 	}
 
 	private reset(): void {
+		if (this.holdTimer) clearInterval(this.holdTimer);
+		this.holdTimer = null;
 		this.doc = null;
 		this.layer = null;
 		this.s = null;
