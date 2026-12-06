@@ -773,10 +773,12 @@ this.root.addChild(this.checker);
 			.stroke({ color: 0xffffff, width: 1 / this.zoom });
 	}
 
-	/** Hides the blue selection veil without touching the selection (the ants
-	 * stay): filter dialogs offer this so the preview is seen unobstructed. */
+	/** Hides the selection marker — blue veil AND the marching-ants outline —
+	 * without touching the selection itself: filter dialogs offer this so the
+	 * preview is seen unobstructed. */
 	setVeilVisible(visible: boolean): void {
 		this.veil.visible = visible;
+		this.ants.visible = visible;
 	}
 
 	/**

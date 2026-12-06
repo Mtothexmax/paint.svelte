@@ -153,8 +153,8 @@ export class EditorRenderer {
 		this.refreshActiveSelection();
 	}
 
-	/** Shows or hides the blue selection veil in every document (the ants
-	 * outline stays). Used by filter dialogs while they are open. */
+	/** Shows or hides the selection marker (blue veil + ants outline) in
+	 * every document. Used by filter dialogs while they are open. */
 	setSelectionVeilVisible(visible: boolean): void {
 		this.veilVisible = visible;
 		for (const scene of this.scenes.values()) scene.setVeilVisible(visible);

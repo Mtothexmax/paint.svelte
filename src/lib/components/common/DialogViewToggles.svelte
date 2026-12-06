@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Layer: components/common. Two small icon toggles for filter /
-	// adjustment dialogs: live preview on/off, and hiding the blue selection
-	// marker while the dialog is open (the ants outline stays). The marker
-	// always comes back when the dialog closes.
+	// adjustment dialogs: live preview on/off, and hiding the selection
+	// marker (blue veil and dashed outline) while the dialog is open. The
+	// marker always comes back when the dialog closes.
 	import { onDestroy } from 'svelte';
 	import VisibilityIcon from '@material-symbols/svg-400/rounded/visibility.svg';
 	import VisibilityOffIcon from '@material-symbols/svg-400/rounded/visibility_off.svg';
@@ -53,8 +53,8 @@
 			class:off={markerHidden}
 			aria-pressed={markerHidden}
 			title={markerHidden
-				? 'Selection marker hidden while this dialog is open. Click to show the blue marker again.'
-				: 'Hide the blue selection marker while this dialog is open, to judge the result unobstructed.'}
+				? 'Selection marker hidden while this dialog is open. Click to show it again.'
+				: 'Hide the selection marker (blue area and dashed outline) while this dialog is open, to judge the result unobstructed.'}
 			aria-label="Hide selection marker"
 			onclick={() => setMarker(!markerHidden)}
 		><img src={markerHidden ? DeselectIcon : SelectIcon} alt="" draggable="false" /></button>
