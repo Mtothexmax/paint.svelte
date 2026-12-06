@@ -139,7 +139,7 @@ export class DocScene {
 	/** Bound ticker callback — stored so it can be removed on destroy. */
 	private readonly antsTick = (ticker: Ticker) => {
 		this.antsOffset = (this.antsOffset + ANT_ANIM_SPEED * ticker.deltaTime) % (SEL_DASH_SCREEN * 2);
-		if (this.outlineLoops && this.outlineDashed) this.strokeOutline();
+		if (this.outlineLoops) this.strokeOutline();
 		this.updateTextBox();
 	};
 	/** Frame around the active text layer's text (image space). */
@@ -686,18 +686,23 @@ this.root.addChild(this.checker);
 		const loops = this.outlineLoops;
 		if (!loops) return;
 		const z = Math.max(this.zoom, 1e-4);
-		const width = SEL_LINE_SCREEN / z;
-		const style = { width, alpha: 1, cap: 'butt' as const, join: 'miter' as const };
-		// Solid white line, then black dashes on it → white/black alternating.
-		for (const loop of loops) if (loop && loop.length >= 2) addClosedLoop(this.ants, loop);
+		// One DEVICE pixel wide, centred on a device pixel: otherwise the line
+		// straddles two pixel rows and looks 2 px thick and blurry.
+		const res = Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+		const panX = this.root.position.x;
+		const panY = this.root.position.y;
+		const snapX = (x: number) => ((Math.floor((panX + x * z) * res) + 0.5) / res - panX) / z;
+		const snapY = (y: number) => ((Math.floor((panY + y * z) * res) + 0.5) / res - panY) / z;
+		const snapped = loops
+			.filter((loop) => loop && loop.length >= 2)
+			.map((loop) => loop.map((p) => ({ x: snapX(p.x), y: snapY(p.y) })));
+		const style = { width: SEL_LINE_SCREEN / (z * res), alpha: 1, cap: 'butt' as const, join: 'miter' as const };
+		// Solid white line, then black dashes on it → white/black alternating,
+		// marching (also while a selection is still being dragged).
+		for (const loop of snapped) addClosedLoop(this.ants, loop);
 		this.ants.stroke({ ...style, color: 0xffffff });
-		for (const loop of loops) {
-			if (!loop || loop.length < 2) continue;
-			if (this.outlineDashed) {
-				addDashedLoop(this.ants, loop, SEL_DASH_SCREEN / z, SEL_DASH_SCREEN / z, this.antsOffset / z);
-			} else {
-				addClosedLoop(this.ants, loop);
-			}
+		for (const loop of snapped) {
+			addDashedLoop(this.ants, loop, SEL_DASH_SCREEN / z, SEL_DASH_SCREEN / z, this.antsOffset / z);
 		}
 		this.ants.stroke({ ...style, color: 0x000000 });
 	}
