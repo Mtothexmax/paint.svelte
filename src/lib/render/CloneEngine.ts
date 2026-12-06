@@ -393,7 +393,9 @@ export class CloneEngine {
 					out[o] = before[o] + (healed[o] - before[o]) * a;
 				}
 			}
-			const bitmap = await createImageBitmap(new ImageData(out, rw, rh), { premultiplyAlpha: 'none' });
+			// 'premultiply': createFromBitmap expects a premultiplied bitmap —
+			// with 'none' semi-transparent pixels came back with doubled colour.
+			const bitmap = await createImageBitmap(new ImageData(out, rw, rh), { premultiplyAlpha: 'premultiply' });
 			const patch = surfaces.createFromBitmap(bitmap);
 			bitmap.close();
 			temps.push(patch);

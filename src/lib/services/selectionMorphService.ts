@@ -102,7 +102,7 @@ export function beginSelectionMorph(): SelectionMorph | null {
 					}
 				}
 			}
-			const bitmap = await createImageBitmap(new ImageData(rgba, w, h), { premultiplyAlpha: 'none' });
+			const bitmap = await createImageBitmap(new ImageData(rgba, w, h), { premultiplyAlpha: 'premultiply' });
 			if (my !== seq || finished) {
 				bitmap.close();
 				return;
