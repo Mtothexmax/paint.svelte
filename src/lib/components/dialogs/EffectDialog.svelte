@@ -74,7 +74,20 @@
 		preview();
 		return () => getEditorRenderer().setActiveLayerFilterPreview(null);
 	});
+
+	/** Enter applies the effect (not while typing a value or on a button,
+	 * where Enter already has its own meaning). */
+	function onEnterKey(e: KeyboardEvent): void {
+		if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+		const t = e.target as HTMLElement | null;
+		if (t && (t.closest('textarea, select, button') || (t.tagName === 'INPUT' && !['checkbox', 'radio', 'range'].includes((t as HTMLInputElement).type)))) return;
+		if (noop) return;
+		e.preventDefault();
+		apply();
+	}
 </script>
+
+<svelte:window onkeydown={onEnterKey} />
 
 {#if def}
 	<MovableDialog title={def.label} onClose={cancel} width={380}>

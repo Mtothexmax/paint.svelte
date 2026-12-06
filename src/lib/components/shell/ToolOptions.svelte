@@ -724,6 +724,13 @@
 			>
 				⬚ Update Selection
 			</button>
+			<button
+				class="tb-btn"
+				title="Fill the selection with structure and texture from its surroundings"
+				onclick={() => commands.run('effects.contentAwareFill')}
+			>
+				🩹 Content-Aware Fill
+			</button>
 		{/if}
 	{:else if isText}
 		<span class="aa-label">Font:</span>
@@ -873,6 +880,13 @@
 				onclick={() => commands.run('edit.updateSelection')}
 			>
 				⬚ Update Selection
+			</button>
+			<button
+				class="tb-btn"
+				title="Fill the selection with structure and texture from its surroundings"
+				onclick={() => commands.run('effects.contentAwareFill')}
+			>
+				🩹 Content-Aware Fill
 			</button>
 		{/if}
 	{:else if isShape}
@@ -1131,6 +1145,13 @@
 			>
 				⬚ Update Selection
 			</button>
+			<button
+				class="tb-btn"
+				title="Fill the selection with structure and texture from its surroundings"
+				onclick={() => commands.run('effects.contentAwareFill')}
+			>
+				🩹 Content-Aware Fill
+			</button>
 		{/if}
 	{:else if isMoveSelection}
 		<span class="hint">Drag inside the selection to move its outline.</span>
@@ -1148,6 +1169,13 @@
 				onclick={() => commands.run('edit.updateSelection')}
 			>
 				⬚ Update Selection
+			</button>
+			<button
+				class="tb-btn"
+				title="Fill the selection with structure and texture from its surroundings"
+				onclick={() => commands.run('effects.contentAwareFill')}
+			>
+				🩹 Content-Aware Fill
 			</button>
 		{/if}
 	{:else}

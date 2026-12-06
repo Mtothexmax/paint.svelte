@@ -6,7 +6,7 @@ import { get } from 'svelte/store';
 import { documentRegistry } from '../../core/document/registry';
 import { commands } from '../../services/commandRegistry';
 import { dialog } from '../../services/dialogService';
-import { foregroundColor } from '../../state/ui';
+import { activeToolId, foregroundColor } from '../../state/ui';
 import {
 	copySelection,
 	cutSelection,
@@ -259,11 +259,25 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 		fillSelection(get(foregroundColor));
 		return;
 	}
+	// Single-key tool shortcuts (Paint.NET style): B = brush.
+	if (!typing && !modal && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+		const tool = TOOL_KEYS[e.key.toLowerCase()];
+		if (tool) {
+			e.preventDefault();
+			activeToolId.set(tool);
+			return;
+		}
+	}
 	if (e.code === 'Space' && !typing) {
 		a.setSpaceHeld(true);
 		e.preventDefault();
 	}
 }
+
+/** Letter → tool id for the single-key tool shortcuts. */
+const TOOL_KEYS: Record<string, string> = {
+	b: 'brush'
+};
 
 export function handleKeyUp(e: KeyboardEvent, a: KeyApi): void {
 	if (e.code === 'Space') a.setSpaceHeld(false);
