@@ -28,7 +28,8 @@ import {
 	foregroundColor,
 	moveToolMode,
 	selectionMode,
-	showNotice
+	showNotice,
+	showToast
 } from '../../state/ui';
 import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
@@ -420,15 +421,32 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		const cloneEngine = a.cloneEngine()!;
 		const img = a.toImage(e);
 		const mode = get(cloneMode);
+		const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+		const setSourceAt = (p: Point) => {
+			cloneEngine.setSource(p);
+			const doc = documentRegistry.active;
+			if (doc) cloneSource.set({ docId: doc.id, x: Math.round(p.x), y: Math.round(p.y) });
+			showToast('Source set — now paint where it should be copied to.', 2500);
+		};
 		if (e.altKey) {
 			if (mode === 'spot') {
-				showNotice('Spot healing needs no source — just paint over the spot.');
+				showToast('Spot Heal needs no source — just paint over the spot.');
 				return;
 			}
-			cloneEngine.setSource(img);
-			const doc = documentRegistry.active;
-			if (doc) cloneSource.set({ docId: doc.id, x: Math.round(img.x), y: Math.round(img.y) });
-			showNotice('Source set.');
+			setSourceAt(img);
+			return;
+		}
+		if (mode !== 'spot' && !cloneEngine.hasSource) {
+			if (touch) {
+				// Phone / tablet: a long press sets the source.
+				armLongPress(
+					e,
+					() => setSourceAt(img),
+					() => showToast('Long-press on the image first to set where to copy from.')
+				);
+			} else {
+				showToast('Alt+click on the image first to set where to copy from.');
+			}
 			return;
 		}
 		const started = cloneEngine.begin(
@@ -442,7 +460,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			img
 		);
 		if (started === 'no-source') {
-			showNotice('Alt+click to set the source first.', 'error');
+			showToast('Alt+click on the image first to set where to copy from.');
 			return;
 		}
 		if (started === 'busy') {
@@ -451,6 +469,19 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		}
 		if (started === 'none') return;
 		cloneStrokeOffset.set(cloneEngine.strokeOffset);
+		if (touch && mode !== 'spot') {
+			// Holding still on a touch screen re-sets the source instead of
+			// painting (the dab already placed is discarded).
+			const pointerId = e.pointerId;
+			armLongPress(e, () => {
+				cloneEngine.cancel();
+				cloneStrokeOffset.set(null);
+				a.setCloning(false);
+				a.setClonePointerId(-1);
+				a.release(pointerId);
+				setSourceAt(img);
+			});
+		}
 		a.setCloning(true);
 		a.setClonePointerId(e.pointerId);
 		a.capture(e);
@@ -577,4 +608,35 @@ function clampImage(p: Point): Point {
 		x: Math.max(0, Math.min(doc.width, p.x)),
 		y: Math.max(0, Math.min(doc.height, p.y))
 	};
+}
+/** Long press (touch): `onHold` after 500 ms without moving more than a
+ * few px; `onShort` (optional) when the finger lifts before that. */
+function armLongPress(e: PointerEvent, onHold: () => void, onShort?: () => void): void {
+	const id = e.pointerId;
+	const x0 = e.clientX;
+	const y0 = e.clientY;
+	const cleanup = () => {
+		clearTimeout(timer);
+		window.removeEventListener('pointermove', onMove, true);
+		window.removeEventListener('pointerup', onUp, true);
+		window.removeEventListener('pointercancel', onCancel, true);
+	};
+	const timer = setTimeout(() => {
+		cleanup();
+		onHold();
+	}, 500);
+	const onMove = (ev: PointerEvent) => {
+		if (ev.pointerId === id && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cleanup();
+	};
+	const onUp = (ev: PointerEvent) => {
+		if (ev.pointerId !== id) return;
+		cleanup();
+		onShort?.();
+	};
+	const onCancel = (ev: PointerEvent) => {
+		if (ev.pointerId === id) cleanup();
+	};
+	window.addEventListener('pointermove', onMove, true);
+	window.addEventListener('pointerup', onUp, true);
+	window.addEventListener('pointercancel', onCancel, true);
 }

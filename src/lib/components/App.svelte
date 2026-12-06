@@ -31,6 +31,7 @@
 	import StartScreen from './start/StartScreen.svelte';
 	import DialogHost from './dialogs/DialogHost.svelte';
 	import ContextMenu from './common/ContextMenu.svelte';
+	import Toast from './common/Toast.svelte';
 	import ColorPickerPanel from './shell/ColorPickerPanel.svelte';
 	import EffectPanel from './panels/EffectPanel.svelte';
 	import MobileTopBar from './mobile/MobileTopBar.svelte';
@@ -238,4 +239,5 @@
 
 	<DialogHost />
 	<ContextMenu />
+	<Toast />
 </div>

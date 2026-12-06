@@ -77,6 +77,21 @@ export function showNotice(text: string, kind: NoticeKind = 'info'): void {
 	noticeTimer = setTimeout(() => notice.set(null), 4000);
 }
 
+// --- toasts (floating hint over the canvas) ----------------------------------
+// For hints the user must not miss (the status bar is easy to overlook).
+// Non-blocking: no buttons, click-through, gone after `ms`.
+
+export const toast = writable<{ id: number; text: string } | null>(null);
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let toastSeq = 0;
+
+export function showToast(text: string, ms = 3500): void {
+	toast.set({ id: ++toastSeq, text });
+	if (toastTimer) clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => toast.set(null), ms);
+}
+
 // --- brush defaults (used by Slice 2 paint tools) --------------------------
 
 export const brushSize = writable(24);
