@@ -28,6 +28,8 @@ export class EditorRenderer {
 	checkerDark = false;
 	private scenes = new Map<DocId, DocScene>();
 	private activeScene: DocScene | null = null;
+	/** False while a dialog hides the blue selection veil (all scenes). */
+	private veilVisible = true;
 	private transformHandlesVisible = false;
 	private cssWidth = 0;
 	private cssHeight = 0;
@@ -92,6 +94,7 @@ export class EditorRenderer {
 		if (this.scenes.has(doc.id)) return;
 		try {
 			const scene = new DocScene(doc, this.surfaces, this.checkerDark);
+			scene.setVeilVisible(this.veilVisible);
 			scene.setTextBoxSuppressed(this.textBoxSuppressed);
 			this.scenes.set(doc.id, scene);
 		} catch (err) {
@@ -148,6 +151,13 @@ export class EditorRenderer {
 		this.app.stage.addChild(scene.root);
 		this.refreshActiveView();
 		this.refreshActiveSelection();
+	}
+
+	/** Shows or hides the blue selection veil in every document (the ants
+	 * outline stays). Used by filter dialogs while they are open. */
+	setSelectionVeilVisible(visible: boolean): void {
+		this.veilVisible = visible;
+		for (const scene of this.scenes.values()) scene.setVeilVisible(visible);
 	}
 
 	/** Re-applies the active document's view transform to its scene. */

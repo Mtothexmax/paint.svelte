@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './FilterPopup.css';
 	// Layer: components. Reusable applied-filter popup (FL-Studio style):
 	// param controls per registered effect, live preview, Preview checkbox
@@ -312,10 +313,7 @@
 		{/each}
 
 		{#snippet footerLeft()}
-			<label class="radio">
-				<input type="checkbox" bind:checked={previewOn} onchange={togglePreview} />
-				Preview
-			</label>
+			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
 			{#if busy}<span class="filter-busy" aria-live="polite">Computing…</span>{/if}
 		{/snippet}
 

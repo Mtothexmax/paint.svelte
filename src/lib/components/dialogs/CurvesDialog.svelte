@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Layer: components. Paint.NET-style Curves dialog: channel tabs (RGB / R / G / B),
 	// SVG spline editor, live preview and apply via the same off-screen pipeline.
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import EffectBrowserMenu from '../common/EffectBrowserMenu.svelte';
@@ -317,10 +318,9 @@
 		<button class="btn-reset" onclick={resetChannel}>Reset {CHANNELS.find((c) => c.key === activeChannel)?.label}</button>
 	</div>
 
-	<label class="radio">
-		<input type="checkbox" bind:checked={previewOn} onchange={togglePreview} />
-		Preview
-	</label>
+	{#snippet footerLeft()}
+		<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
+	{/snippet}
 
 	{#snippet actions()}
 		<button class="btn-secondary" onclick={cancel}>Cancel</button>
@@ -396,13 +396,5 @@
 	}
 	.btn-reset:hover {
 		filter: brightness(1.18);
-	}
-	.radio {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 13px;
-		color: var(--text);
-		margin-top: 4px;
 	}
 </style>

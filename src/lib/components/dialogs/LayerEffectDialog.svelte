@@ -2,6 +2,7 @@
 	// Layer: components. Dialog for adding / editing a live layer effect.
 	// Nearly identical to EffectDialog but updates the layer model instead of
 	// swapping the surface, and restores the original settings on Cancel.
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
@@ -153,10 +154,9 @@
 			{/if}
 		{/each}
 
-		<label class="radio">
-			<input type="checkbox" bind:checked={previewOn} onchange={togglePreview} />
-			Preview
-		</label>
+		{#snippet footerLeft()}
+			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
+		{/snippet}
 
 		{#snippet actions()}
 			<button class="btn-secondary" onclick={cancel}>Cancel</button>

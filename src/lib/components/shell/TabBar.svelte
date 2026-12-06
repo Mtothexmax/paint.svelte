@@ -28,7 +28,14 @@
 	$effect(() => {
 		const id = $documents.activeId;
 		if (!tray || !id) return;
-		tray.querySelector<HTMLElement>(`[data-doc-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		const tab = tray.querySelector<HTMLElement>(`[data-doc-id="${id}"]`);
+		if (!tab) return;
+		// Scroll only the tray: scrollIntoView would also scroll the
+		// overflow-hidden app shell and shift the whole UI sideways.
+		const t = tab.getBoundingClientRect();
+		const r = tray.getBoundingClientRect();
+		if (t.left < r.left) tray.scrollLeft -= r.left - t.left;
+		else if (t.right > r.right) tray.scrollLeft += t.right - r.right;
 	});
 </script>
 

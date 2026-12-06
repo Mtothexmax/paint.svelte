@@ -24,6 +24,16 @@
 	font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
 	-webkit-font-smoothing: antialiased;
 	color: #e7e9ee;
+	/* Labels, hints and values are UI, not text to copy: a drag on a slider
+	   or a double click must never select them. Text fields stay editable. */
+	-webkit-user-select: none;
+	user-select: none;
+}
+.m-dialog input,
+.m-dialog textarea,
+.m-dialog [contenteditable='true'] {
+	-webkit-user-select: text;
+	user-select: text;
 }
 .m-dialog::after {
 	/* Grain — matches Claude's `feTurbulence` overlay. Inlined as a data

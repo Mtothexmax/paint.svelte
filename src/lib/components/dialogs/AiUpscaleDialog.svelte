@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './AiBackgroundRemovalDialog.css';
 	// Layer: components. Progress dialog for AI upscaling (Real-ESRGAN or
 	// Swin2SR via ONNX Runtime Web). The work lives in lib/ai/upscale — this
@@ -264,6 +265,10 @@
 
 		<p class="ai-detail">Model: {model.credit}, {model.license}.</p>
 	</div>
+
+	{#snippet footerLeft()}
+		<DialogViewToggles />
+	{/snippet}
 
 	{#snippet actions()}
 		{#if status === 'working'}

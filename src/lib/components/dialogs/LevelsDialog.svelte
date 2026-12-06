@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './LevelsDialog.css';
 	// Layer: components. Paint.NET-style "Levels Adjustment" dialog: input and
 	// output histograms (RGB), draggable black/white/gamma handles on two
@@ -517,6 +518,10 @@
 				<input type="checkbox" style="accent-color:#3b82f6" bind:checked={chB} onchange={preview} />B
 			</label>
 		</div>
+
+		{#snippet footerLeft()}
+			<DialogViewToggles />
+		{/snippet}
 
 		{#snippet actions()}
 			<div class="lv-actions">

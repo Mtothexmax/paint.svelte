@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './AiBackgroundRemovalDialog.css';
 	// Layer: components. Progress dialog for client-side AI background
 	// removal (BiRefNet Lite via ONNX Runtime Web). The heavy work lives in
@@ -353,6 +354,10 @@
 			</div>
 		{/if}
 	</div>
+
+	{#snippet footerLeft()}
+		<DialogViewToggles />
+	{/snippet}
 
 	{#snippet actions()}
 		{#if status === 'working'}

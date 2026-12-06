@@ -2,6 +2,7 @@
 	// Layer: components. Generic single-sheet effect dialog: renders one slider
 	// per param of the registered effect, with live preview, persisted
 	// last-used settings and the standard repeat-after-apply integration.
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
@@ -123,10 +124,9 @@
 			/>
 		{/if}
 	{/each}
-		<label class="radio">
-			<input type="checkbox" bind:checked={previewOn} onchange={togglePreview} />
-			Preview
-		</label>
+		{#snippet footerLeft()}
+			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
+		{/snippet}
 
 		{#snippet actions()}
 			<button class="btn-secondary" onclick={cancel}>Cancel</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './AiBackgroundRemovalDialog.css';
 	// Layer: components. Progress dialog for client-side document shadow
 	// removal (DocShadow via ONNX Runtime Web). The heavy work lives in
@@ -234,6 +235,10 @@
 			Model: DocShadow (Li et al., ICCV 2023), MIT license.
 		</p>
 	</div>
+
+	{#snippet footerLeft()}
+		<DialogViewToggles />
+	{/snippet}
 
 	{#snippet actions()}
 		{#if status === 'working'}
