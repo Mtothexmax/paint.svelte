@@ -75,7 +75,8 @@
 }
 .cp-handle {
 	position: absolute;
-	width: 14px;
+	box-sizing: border-box;
+	width: 16px;
 	height: 16px;
 	border-radius: 50%;
 	border: 2px solid #fff;
