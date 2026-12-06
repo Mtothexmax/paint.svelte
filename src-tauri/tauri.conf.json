@@ -21,8 +21,7 @@
         "fullscreen": false,
         "center": true,
         "focus": false,
-        "backgroundColor": "#111214",
-        "dragDropEnabled": false
+        "backgroundColor": "#111214"
       }
     ],
     "security": {

@@ -225,6 +225,19 @@ pub fn run() {
       }
     }))
     .manage(files::OpenQueue::default())
+    // Files dropped on the window (from Explorer / the file manager) open
+    // like "Open with": by path, so Save writes back to them.
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+        use tauri::Manager;
+        let paths = paths
+          .iter()
+          .filter(|p| p.is_file())
+          .map(|p| p.to_string_lossy().into_owned())
+          .collect();
+        files::enqueue(window.app_handle(), paths);
+      }
+    })
     .invoke_handler(tauri::generate_handler![
       downloads::save_download,
       files::take_open_paths,
