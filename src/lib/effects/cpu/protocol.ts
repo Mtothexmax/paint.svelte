@@ -1,6 +1,6 @@
 // Layer: effects/cpu. Messages between run.ts and segment.worker.ts.
 
-export type CpuAlgorithm = 'felzenszwalb' | 'fuzzyCMeans' | 'docShadow' | 'hhts' | 'edgeMerge' | 'bm3d' | 'contentAwareFill' | 'localThreshold' | 'clahe';
+export type CpuAlgorithm = 'felzenszwalb' | 'fuzzyCMeans' | 'docShadow' | 'hhts' | 'edgeMerge' | 'bm3d' | 'contentAwareFill' | 'localThreshold' | 'clahe' | 'structure';
 
 export interface WorkerRequest {
 	id: number;

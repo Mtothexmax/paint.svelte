@@ -1,6 +1,7 @@
 import type { EffectDefinition } from '../types';
 import { runCpuAlgorithm } from '../cpu/run';
 import { edt2d } from '../../core/edt';
+import { structure } from '../cpu/structure';
 
 // Content-Aware Fill: fills the selection with structure and texture sampled
 // from outside it (multi-scale PatchMatch completion). WebGPU compute shaders
@@ -16,6 +17,10 @@ import { edt2d } from '../../core/edt';
 // without a jump in colour or brightness. Along the selection edge the
 // difference between the surrounding pixels and the fill is measured, and a
 // smooth correction interpolated from those edge samples is added inside.
+//
+// Structure / Noise: the filled area often comes out a little smoother than
+// real photos — Structure adds local contrast (like the Structure filter),
+// Noise adds fine grain, both only inside the selection.
 const definition: EffectDefinition = {
 	label: 'Content-Aware Fill',
 	icon: '🩹',
@@ -24,6 +29,8 @@ const definition: EffectDefinition = {
 		{ key: 'expand', label: 'Expand Selection (px)', min: 0, max: 20, step: 1, default: 2 },
 		{ key: 'feather', label: 'Inner Feather (px)', min: 0, max: 50, step: 1, default: 4 },
 		{ key: 'match', label: 'Match color & brightness of the surroundings', kind: 'checkbox', default: 1 },
+		{ key: 'structure', label: 'Structure', min: 0, max: 100, step: 1, default: 0 },
+		{ key: 'noise', label: 'Noise', min: 0, max: 100, step: 1, default: 0 },
 		{ key: 'sampleRadius', label: 'Sample Area (px around, 0 = whole image)', min: 0, max: 2000, step: 10, default: 0 },
 		{ key: 'seed', label: 'Variation (seed)', min: 0, max: 99, step: 1, default: 0 },
 		{ key: 'gpu', label: 'Use WebGPU (faster)', kind: 'checkbox', default: 1 }
@@ -33,12 +40,16 @@ const definition: EffectDefinition = {
 	compute: async (input, settings, signal) => {
 		const feather = Math.max(0, Math.round(settings.feather ?? 0));
 		const match = settings.match !== 0;
+		const structureAmount = Math.max(0, settings.structure ?? 0);
+		const noiseAmount = Math.max(0, settings.noise ?? 0);
 		// The CPU path hands the pixels to a worker: keep the original.
-		const original = feather > 0 || match ? input.pixels.slice() : null;
+		const original = feather > 0 || match || structureAmount > 0 || noiseAmount > 0 ? input.pixels.slice() : null;
 		const { mask, width: w, height: h } = input;
 		let result = await fill(input, settings, signal);
 		if (!original || !mask) return result;
 		if (match) result = matchSurroundings(original, result, mask, w, h);
+		if (structureAmount > 0) result = structure(result, w, h, { amount: structureAmount, radius: 4, protect: 40 }, mask);
+		if (noiseAmount > 0) result = addNoise(result, mask, w, h, noiseAmount, Math.round(settings.seed ?? 0));
 		if (feather > 0) result = innerFeather(original, result, mask, w, h, feather);
 		return result;
 	}
@@ -222,6 +233,32 @@ export function matchSurroundings(
 				out[o + c] = filled[o + c] + v;
 			}
 		}
+	}
+	return out;
+}
+
+/** Adds fine, monochrome grain inside `mask` (amount 0..100 ≈ σ 0..20 levels).
+ * Seeded, so the preview does not flicker while other sliders move. */
+function addNoise(px: Uint8ClampedArray, mask: Uint8Array, w: number, h: number, amount: number, seed: number): Uint8ClampedArray {
+	const out = new Uint8ClampedArray(px);
+	const sigma = (Math.min(100, amount) / 100) * 20;
+	let state = (seed * 2654435761 + 12345) >>> 0 || 1;
+	const rand = () => {
+		state ^= state << 13;
+		state ^= state >>> 17;
+		state ^= state << 5;
+		return (state >>> 0) / 4294967296;
+	};
+	for (let i = 0; i < w * h; i++) {
+		const m = mask[i] / 255;
+		if (m <= 0) continue;
+		// Box–Muller → normal distributed grain.
+		const g = Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
+		const d = g * sigma * m;
+		const k = i * 4;
+		out[k] = px[k] + d;
+		out[k + 1] = px[k + 1] + d;
+		out[k + 2] = px[k + 2] + d;
 	}
 	return out;
 }
