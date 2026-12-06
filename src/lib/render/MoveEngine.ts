@@ -30,6 +30,7 @@ import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import type { Layer, SurfaceId } from '../core/layers/Layer';
 import type { HistoryEntry } from '../core/history/HistoryStack';
+import { evalNet, netFromQuad, translateNet, type WarpNet } from './move/warpMesh';
 import type { EditorRenderer } from './EditorRenderer';
 import { affinePoint } from './affine';
 import { blitMaskedInto, boundsOfLoops, complementMaskSurface, eraseSelectionRegion } from './selection';
@@ -70,7 +71,7 @@ import {
 	type Mat3,
 	type RotateRing
 } from './move/gizmo3d';
-import { beginGesture, isTranslationHandle, ringAxis, type TransformGesture, type TransformHandle, type TransformState } from './move/types';
+import { beginGesture, isTranslationHandle, netIndex, ringAxis, type TransformGesture, type TransformHandle, type TransformState } from './move/types';
 
 export type MoveBeginResult = 'ok' | 'none';
 /** Re-exported so the canvas / pointer layers keep their existing imports. */
@@ -105,6 +106,11 @@ export class MoveEngine {
 	private warpQuad: DistortQuad | null = null;
 	/** 3D rotation of the rotate sub-mode (flat axis handles). */
 	private rot3: Mat3 = IDENTITY3;
+	/** Warp sub-mode: 4×4 Bézier control net (image space, WITHOUT the
+	 * live offset — see currentNet()). */
+	private warpNet: WarpNet | null = null;
+	/** Net at the start of the control-point drag in flight. */
+	private netStart: WarpNet | null = null;
 	/** Ring drag in flight. `tangent`/`radius`/`origin` drive the straight
 	 * tip/turn handles; `center`/`lastAngle`/`spun` accumulate the spin
 	 * handle's revolutions around the pivot. */
@@ -158,7 +164,8 @@ export class MoveEngine {
 			skewY: this.skewY,
 			mode: this.mode,
 			warpQuad: this.warpQuad ? (JSON.parse(JSON.stringify(this.warpQuad)) as DistortQuad) : null,
-			rot3: this.rot3 === IDENTITY3 ? IDENTITY3 : ([...(this.rot3 as unknown as number[])] as unknown as Mat3)
+			rot3: this.rot3 === IDENTITY3 ? IDENTITY3 : ([...(this.rot3 as unknown as number[])] as unknown as Mat3),
+			warpNet: this.warpNet ? this.warpNet.map((p) => ({ ...p })) : null
 		};
 	}
 
@@ -173,6 +180,7 @@ export class MoveEngine {
 		this.mode = s.mode;
 		this.warpQuad = s.warpQuad ? (JSON.parse(JSON.stringify(s.warpQuad)) as DistortQuad) : null;
 		this.rot3 = s.rot3;
+		this.warpNet = s.warpNet ? s.warpNet.map((p) => ({ ...p })) : null;
 		this.committed = s;
 		const surfaces = this.renderer.surfaces;
 		if (this.bounds && this.floatingId && surfaces.has(this.floatingId)) {
@@ -247,6 +255,26 @@ export class MoveEngine {
 		const changed = v !== this.mode;
 		this.mode = v;
 		if (!changed || !this.active || !this.bounds) return;
+		if (v === 'warp') {
+			// The current shape (affine / quad) becomes the flat starting net.
+			if (!this.warpNet) {
+				const q = this.currentQuad() ?? this.affineQuad();
+				this.warpNet = netFromQuad(quadPoints(q));
+				this.warpQuad = null;
+				this.rot3 = IDENTITY3;
+				this.bakeAffineIntoQuad();
+			}
+			this.refreshVisuals();
+			return;
+		}
+		if (this.warpNet) {
+			// Leaving warp: the net's corners become the quad (the curvature
+			// cannot be kept by the other sub-modes).
+			const n = translateNet(this.warpNet, this.offset.x, this.offset.y);
+			this.warpQuad = { nw: n[0], ne: n[3], se: n[15], sw: n[12] };
+			this.warpNet = null;
+			this.offset = { x: 0, y: 0 };
+		}
 		if (v === 'rotate' || v === 'distort') {
 			if (!this.warpQuad) {
 				this.warpQuad = this.affineQuad();
@@ -322,9 +350,19 @@ export class MoveEngine {
 		return this.mode;
 	}
 
-	/** True while the session is warped projectively (rotate / distort). */
+	/** True while the session is warped (rotate / distort / warp). */
 	get warped(): boolean {
-		return this.warpQuad !== null;
+		return this.warpQuad !== null || this.warpNet !== null;
+	}
+
+	/** Warp sub-mode: the control net including the live offset. */
+	private currentNet(): WarpNet | null {
+		return this.warpNet ? translateNet(this.warpNet, this.offset.x, this.offset.y) : null;
+	}
+
+	/** Warp sub-mode: the 16 control points for the overlay (image space). */
+	get netPoints(): Point[] | null {
+		return this.currentNet();
 	}
 
 	/** The quad the floating selection currently occupies (image space),
@@ -613,6 +651,7 @@ export class MoveEngine {
 			this.warpQuad = quadFromBounds(bounds);
 			this.bakeAffineIntoQuad();
 		}
+		this.warpNet = this.mode === 'warp' ? netFromQuad(quadPoints(quadFromBounds(bounds))) : null;
 		this.committed = this.snapshot();
 		this.refreshVisuals();
 		return 'ok';
@@ -647,6 +686,15 @@ export class MoveEngine {
 	 * preview with the hole where the selection used to be. */
 	private refreshVisuals(): void {
 		this.applyFloatingTransform();
+		const net = this.currentNet();
+		if (net && this.bounds) {
+			this.renderer.setActiveFloatingQuad(null);
+			this.renderer.setActiveFloatingNet(net);
+			this.previewNetOutline(net);
+			this.updateLivePreview();
+			return;
+		}
+		this.renderer.setActiveFloatingNet(null);
 		const quad = this.currentQuad();
 		if (quad && this.bounds) {
 			this.renderer.setActiveFloatingQuad(quadPoints(quad));
@@ -656,6 +704,32 @@ export class MoveEngine {
 			this.applyPreviewTransform();
 		}
 		this.updateLivePreview();
+	}
+
+	/** Ants for the warp sub-mode: the selection outline pushed through the
+	 * Bézier patch (bounds → unit square → patch). */
+	private previewNetOutline(net: WarpNet): void {
+		const b = this.bounds;
+		const doc = this.doc;
+		if (!b || !doc) return;
+		const loops = this.renderer.committedShapeLoops(doc);
+		if (!loops) return;
+		const map = (p: Point): Point => evalNet(net, (p.x - b.x) / Math.max(1, b.width), (p.y - b.y) / Math.max(1, b.height));
+		// Densify long edges (rect sides) so the curved outline follows the patch.
+		const warpedLoops = loops.map((loop) => {
+			const out: Point[] = [];
+			for (let i = 0; i < loop.length; i++) {
+				const a = loop[i];
+				const c = loop[(i + 1) % loop.length];
+				const steps = Math.max(1, Math.ceil(Math.hypot(c.x - a.x, c.y - a.y) / 8));
+				for (let k = 0; k < steps; k++) {
+					const t = k / steps;
+					out.push(map({ x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t }));
+				}
+			}
+			return out;
+		});
+		this.renderer.previewSelectionOutline(warpedLoops, true);
 	}
 
 	/**
@@ -674,6 +748,13 @@ export class MoveEngine {
 		const surfaces = this.renderer.surfaces;
 		const maskId = this.doc?.selection.maskId;
 		const bounds = this.bounds;
+		const net = this.currentNet();
+		if (net && maskId && bounds && surfaces.has(maskId) && bounds.width >= 1 && bounds.height >= 1) {
+			const crop = surfaces.copyRegion(maskId, bounds);
+			surfaces.blitNet(crop, destId, net, blend);
+			surfaces.dispose(crop);
+			return true;
+		}
 		const quad = this.currentQuad();
 		if (!maskId || !bounds || !quad || !surfaces.has(maskId)) return false;
 		if (bounds.width < 1 || bounds.height < 1) return false;
@@ -777,6 +858,7 @@ export class MoveEngine {
 			return;
 		}
 		this.transformGesture = beginGesture(handle, p, this.currentState());
+		this.netStart = this.warpNet ? this.warpNet.map((q) => ({ ...q })) : null;
 		// Freeze the dragger frame the gesture grabbed (selection-space
 		// extremes of the committed outline). The overlay draws these same
 		// points and the scale maths anchors to them, so pointer, handles and
@@ -850,6 +932,17 @@ export class MoveEngine {
 		// Rotate sub-mode: a flat rotation-handle drag.
 		if (ringAxis(g.handle) && this.ringGesture) {
 			this.rotateRingTo(p, shift);
+			return;
+		}
+
+		// Warp sub-mode: one control point of the Bézier net follows the pointer.
+		const ni = netIndex(g.handle);
+		if (this.mode === 'warp' && this.warpNet && this.netStart && ni !== null) {
+			const start = this.netStart[ni];
+			this.warpNet = this.warpNet.map((q, i) =>
+				i === ni ? { x: start.x + (p.x - g.origin.x), y: start.y + (p.y - g.origin.y) } : q
+			);
+			this.refreshVisuals();
 			return;
 		}
 
@@ -935,9 +1028,10 @@ export class MoveEngine {
 		}
 		const dx = this.offset.x;
 		const dy = this.offset.y;
+		const meshNet = this.currentNet();
 		const warp = this.warpHomography;
 		const quad = this.currentQuad();
-		const warped = !!warp && !!quad;
+		const warped = (!!warp && !!quad) || !!meshNet;
 		if (!warped && dx === 0 && dy === 0 && this.scaleX === 1 && this.scaleY === 1 && this.rotation === 0 && this.skewX === 0 && this.skewY === 0) {
 			this.cancel();
 			return false;
@@ -970,7 +1064,8 @@ export class MoveEngine {
 		// A floating selection is a cut/paste operation, not just a normal
 		// alpha blend: transparent selected pixels must clear the destination.
 		eraseSelectionRegion(surfaces, newMaskId, afterId, w, h);
-		if (warped && floatingCorners) surfaces.blitPerspective(floatingId, afterId, floatingCorners, 'normal');
+		if (meshNet) surfaces.blitNet(floatingId, afterId, meshNet, 'normal');
+		else if (warped && floatingCorners) surfaces.blitPerspective(floatingId, afterId, floatingCorners, 'normal');
 		else
 			surfaces.blitTransformed(
 				floatingId,
@@ -1158,6 +1253,8 @@ export class MoveEngine {
 		this.skewX = 0;
 		this.skewY = 0;
 		this.committed = null;
+		this.warpNet = null;
+		this.netStart = null;
 		this.active = false;
 	}
 }
@@ -1173,4 +1270,5 @@ interface FloatSnapshot {
 	mode: MoveToolMode;
 	warpQuad: DistortQuad | null;
 	rot3: Mat3;
+	warpNet: WarpNet | null;
 }

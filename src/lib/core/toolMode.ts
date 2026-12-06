@@ -5,19 +5,21 @@
 /** Sub-modes of the Move-Pixels tool.
  * - `move`    — translate the floating selection (the move logic).
  * - `rotate`  — rotate / scale about the pivot (the former "transform" logic).
- * - `distort` — free 4-corner warp (placeholder; see render/move/distortLogic). */
-export type MoveToolMode = 'move' | 'rotate' | 'distort';
+ * - `distort` — free 4-corner warp (see render/move/distortLogic).
+ * - `warp`    — Photoshop-style mesh warp: a 4×4 Bézier control net. */
+export type MoveToolMode = 'move' | 'rotate' | 'distort' | 'warp';
 
 /** All sub-modes in display order. */
-export const MOVE_TOOL_MODES: readonly MoveToolMode[] = ['move', 'rotate', 'distort'];
+export const MOVE_TOOL_MODES: readonly MoveToolMode[] = ['move', 'rotate', 'distort', 'warp'];
 
 /** Human readable labels for the options strip. */
 export const MOVE_TOOL_MODE_LABELS: Record<MoveToolMode, string> = {
 	move: 'Move',
 	rotate: 'Rotate',
-	distort: 'Distort'
+	distort: 'Distort',
+	warp: 'Warp'
 };
 
 export function isMoveToolMode(v: unknown): v is MoveToolMode {
-	return v === 'move' || v === 'rotate' || v === 'distort';
+	return v === 'move' || v === 'rotate' || v === 'distort' || v === 'warp';
 }

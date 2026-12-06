@@ -17,6 +17,7 @@
 	import type { MoveEngine, TransformHandle } from '../../render/MoveEngine';
 	import type { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
 	import { AXIS_COLORS, gizmoRadiusFor, pickRing, rotateRingsFor, type Axis3 } from '../../render/move/gizmo3d';
+	import { netFromQuad } from '../../render/move/warpMesh';
 	import { logTransformDebug } from '../../render/transformDebug';
 	import rotateClockwiseCursor from '../../assets/rotate-clockwise.svg';
 	import rotateCounterclockwiseCursor from '../../assets/rotate-counterclockwise.svg';
@@ -309,6 +310,7 @@ let zoomRightHeld = $state(false);
 			const mode = get(moveToolMode);
 			if (mode === 'rotate') return [];
 			if (mode === 'distort') return distortCornerPoints();
+			if (mode === 'warp') return warpNetHandlePoints();
 		}
 		if (transformUi) {
 			return transformPoints;
@@ -389,6 +391,48 @@ let zoomRightHeld = $state(false);
 			{ x: b.x, y: b.y + b.height }
 		];
 	}
+
+	/** Warp sub-mode: the 16 control points (image space). Before the pixels
+	 * are lifted they sit as a flat grid over the selection bounds. */
+	function warpNetPoints(): Point[] | null {
+		transformRevision;
+		const net = moveEngine?.netPoints;
+		if (net) return net;
+		const b = handleBounds;
+		if (!b) return null;
+		return netFromQuad([
+			{ x: b.x, y: b.y },
+			{ x: b.x + b.width, y: b.y },
+			{ x: b.x + b.width, y: b.y + b.height },
+			{ x: b.x, y: b.y + b.height }
+		]);
+	}
+
+	function warpNetHandlePoints(): Array<{ handle: TransformHandle; sx: number; sy: number }> {
+		const net = warpNetPoints();
+		const doc = documentRegistry.active;
+		if (!net || !doc) return [];
+		return net.map((p, i) => {
+			const s = imageToScreen(doc.view, p.x, p.y);
+			return { handle: `net${i}` as TransformHandle, sx: s.x, sy: s.y };
+		});
+	}
+
+	/** Warp sub-mode: the control net drawn as a 4×4 grid (screen px). */
+	const warpNetLines = $derived.by(() => {
+		transformRevision;
+		if (get(activeToolId) !== 'move-pixels' || get(moveToolMode) !== 'warp') return '';
+		const net = warpNetPoints();
+		const doc = documentRegistry.active;
+		if (!net || !doc) return '';
+		const s = net.map((p) => imageToScreen(doc.view, p.x, p.y));
+		const parts: string[] = [];
+		for (let r = 0; r < 4; r++)
+			parts.push(s.slice(r * 4, r * 4 + 4).map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+		for (let c = 0; c < 4; c++)
+			parts.push([0, 1, 2, 3].map((r, i) => `${i ? 'L' : 'M'}${s[r * 4 + c].x.toFixed(1)},${s[r * 4 + c].y.toFixed(1)}`).join(' '));
+		return parts.join(' ');
+	});
 
 	function distortCornerPoints(): Array<{ handle: TransformHandle; sx: number; sy: number }> {
 		const corners = distortQuadPoints();
@@ -1886,6 +1930,22 @@ let zoomRightHeld = $state(false);
 		if (activeTool === 'move-pixels') {
 			const mode = get(moveToolMode);
 			if (mode === 'rotate') return ringHandleAt(img);
+			if (mode === 'warp') {
+				const doc = documentRegistry.active;
+				const net = warpNetPoints();
+				if (!doc || !net) return null;
+				const threshold = 10 / Math.max(doc.view.zoom, 0.01);
+				let best = -1;
+				let bestD = Infinity;
+				net.forEach((p, i) => {
+					const d = Math.hypot(img.x - p.x, img.y - p.y);
+					if (d <= threshold && d < bestD) {
+						best = i;
+						bestD = d;
+					}
+				});
+				return best >= 0 ? (`net${best}` as TransformHandle) : null;
+			}
 			if (mode === 'distort') {
 				const doc = documentRegistry.active;
 				// Same fallback as the overlay: before the pixels are lifted the
@@ -2630,6 +2690,13 @@ function onPointerDown(e: PointerEvent) {
 			style="left:{point.sx - (point.handle === 'pivot' || point.handle === 'rotate' ? 5 : 4)}px; top:{point.sy - (point.handle === 'pivot' || point.handle === 'rotate' ? 5 : 4)}px; width:{point.handle === 'pivot' || point.handle === 'rotate' ? 10 : 8}px; height:{point.handle === 'pivot' || point.handle === 'rotate' ? 10 : 8}px;"
 		></div>
 	{/each}
+	<!-- Warp sub-mode: the 4×4 control grid -->
+	{#if warpNetLines}
+		<svg class="pointer-events-none absolute inset-0 z-20 h-full w-full">
+			<path d={warpNetLines} fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="2.5" />
+			<path d={warpNetLines} fill="none" stroke="#7cc4ff" stroke-width="1" />
+		</svg>
+	{/if}
 	<!-- Rotate sub-mode: flat rotation handles (green tip line, blue turn
 	     line, red spin circle) -->
 	{#if rotateRingPaths.length}

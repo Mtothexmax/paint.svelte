@@ -168,12 +168,14 @@
 	const MOVE_MODE_ICONS: Record<MoveToolMode, string> = {
 		move: '⤢',
 		rotate: '⟳',
-		distort: '◩'
+		distort: '◩',
+		warp: '⌗'
 	};
 	const MOVE_MODE_TITLES: Record<MoveToolMode, string> = {
 		move: 'Move the selection',
 		rotate: 'Rotate in 3D — drag the red / green / blue axis rings',
-		distort: 'Distort — drag the four corners; the image stretches to match'
+		distort: 'Distort — drag the four corners; the image stretches to match',
+		warp: 'Warp — drag any of the 16 grid points to bend the image (like Free Transform ▸ Warp)'
 	};
 
 	const LINE_STYLE_OPTIONS = [

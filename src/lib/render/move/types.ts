@@ -16,7 +16,30 @@ export type { MoveToolMode };
 /** Draggable control points of the transform overlay. `ringX/Y/Z` are the
  * flat rotation handles of the rotate sub-mode (tip line / turn line /
  * spin circle). */
-export type TransformHandle = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'pivot' | 'rotate' | 'ringX' | 'ringY' | 'ringZ';
+export type TransformHandle =
+	| 'move'
+	| 'nw'
+	| 'n'
+	| 'ne'
+	| 'e'
+	| 'se'
+	| 's'
+	| 'sw'
+	| 'w'
+	| 'pivot'
+	| 'rotate'
+	| 'ringX'
+	| 'ringY'
+	| 'ringZ'
+	/** Warp mode: control point i (0..15) of the 4×4 Bézier net. */
+	| `net${number}`;
+
+/** Control-point index of a warp-net handle, else null. */
+export function netIndex(h: TransformHandle | null | undefined): number | null {
+	if (!h || !h.startsWith('net')) return null;
+	const i = Number(h.slice(3));
+	return Number.isInteger(i) && i >= 0 && i < 16 ? i : null;
+}
 
 /** The three flat rotation handles. */
 export const RING_HANDLES: readonly TransformHandle[] = ['ringX', 'ringY', 'ringZ'];

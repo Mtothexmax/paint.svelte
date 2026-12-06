@@ -2,7 +2,8 @@
 // This is the only place (besides EditorRenderer / export) that touches pixi
 // render targets in this slice.
 
-import { Container, Graphics, Mesh, PerspectivePlaneGeometry, RenderTexture, Sprite, Texture, type Application } from 'pixi.js';
+import { Container, Graphics, Mesh, PerspectivePlaneGeometry, RenderTexture, Sprite, Texture, type Application, MeshGeometry } from 'pixi.js';
+import { netMesh } from './move/warpMesh';
 // Pixi v8 keeps every non-trivial blend mode (difference, exclusion,
 // overlay, darken, …) in the opt-in `advanced-blend-modes` extension: the
 // names type-check without it, but silently render as `normal` (verified:
@@ -256,6 +257,21 @@ export class SurfaceStore {
 		holder.addChild(mesh);
 		this.render(holder, dest, false);
 		// The mesh is destroyed with the holder; its geometry is not a child.
+		holder.destroy({ children: true });
+		geometry.destroy();
+	}
+
+	/** Draws `srcId` warped onto a bicubic Bézier patch (Warp mode). */
+	blitNet(srcId: SurfaceId, destId: SurfaceId, net: Point[], blend: BlendName = 'normal'): void {
+		const texture = this.getTexture(srcId);
+		const dest = this.getTexture(destId);
+		const m = netMesh(net);
+		const geometry = new MeshGeometry({ positions: m.positions, uvs: m.uvs, indices: m.indices });
+		const mesh = new Mesh({ texture, geometry });
+		mesh.blendMode = blend;
+		const holder = new Container();
+		holder.addChild(mesh);
+		this.render(holder, dest, false);
 		holder.destroy({ children: true });
 		geometry.destroy();
 	}

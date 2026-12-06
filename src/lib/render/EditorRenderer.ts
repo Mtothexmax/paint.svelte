@@ -305,6 +305,11 @@ export class EditorRenderer {
 		this.activeScene?.setFloatingQuad(corners);
 	}
 
+	/** Warp mode: floating content on a Bézier patch (null removes it). */
+	setActiveFloatingNet(net: Point[] | null): void {
+		this.activeScene?.setFloatingNet(net);
+	}
+
 	setActiveFloatingTransform(
 		pivotX: number,
 		pivotY: number,

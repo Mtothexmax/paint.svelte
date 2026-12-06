@@ -1,6 +1,7 @@
 // Layer: render (pixi). One scene graph per open document.
 
-import { Container, Filter, Graphics, Mesh, PerspectivePlaneGeometry, RenderTexture, Sprite, Texture, TilingSprite, Ticker } from 'pixi.js';
+import { Container, Filter, Graphics, Mesh, MeshGeometry, PerspectivePlaneGeometry, RenderTexture, Sprite, Texture, TilingSprite, Ticker } from 'pixi.js';
+import { netMesh } from './move/warpMesh';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { Point } from '../core/geometry';
 import type { Layer, LayerEffect, SurfaceId } from '../core/layers/Layer';
@@ -121,6 +122,10 @@ export class DocScene {
 	 * express the warp. Mutually exclusive with `floating` — when the mesh is
 	 * shown the sprite is hidden. */
 	private floatingMesh: Mesh | null = null;
+	/** Warp mode: the floating content on a Bézier patch (see move/warpMesh). */
+	private floatingNet: Point[] | null = null;
+	private netMeshObj: Mesh | null = null;
+	private netGeometry: MeshGeometry | null = null;
 	private floatingMeshGeometry: PerspectivePlaneGeometry | null = null;
 	/** Latest floating texture + warp quad (the mesh is rebuilt from these). */
 	private floatingTexture: Texture | null = null;
@@ -879,7 +884,9 @@ this.root.addChild(this.checker);
 		if (!texture) {
 			this.floatingTexture = null;
 			this.floatingQuad = null;
+			this.floatingNet = null;
 			this.syncFloatingMesh();
+			this.syncFloatingNet();
 			if (this.floating) {
 				this.top.removeChild(this.floating);
 				this.floating.destroy();
@@ -896,6 +903,7 @@ this.root.addChild(this.checker);
 		this.floating.position.set(x, y);
 		this.floatingTexture = texture;
 		this.syncFloatingMesh();
+		this.syncFloatingNet();
 	}
 
 	/**
@@ -907,6 +915,46 @@ this.root.addChild(this.checker);
 	setFloatingQuad(corners: [Point, Point, Point, Point] | null): void {
 		this.floatingQuad = corners ? ([{ ...corners[0] }, { ...corners[1] }, { ...corners[2] }, { ...corners[3] }] as [Point, Point, Point, Point]) : null;
 		this.syncFloatingMesh();
+	}
+
+	/** Warp mode: shows the floating content on the Bézier patch of `net`
+	 * (16 control points, image space); null removes it. */
+	setFloatingNet(net: Point[] | null): void {
+		this.floatingNet = net ? net.map((p) => ({ ...p })) : null;
+		this.syncFloatingNet();
+	}
+
+	private syncFloatingNet(): void {
+		const texture = this.floatingTexture;
+		if (!this.floatingNet || !texture) {
+			if (this.netMeshObj) {
+				this.top.removeChild(this.netMeshObj);
+				this.netMeshObj.destroy();
+				this.netMeshObj = null;
+			}
+			if (this.netGeometry) {
+				this.netGeometry.destroy();
+				this.netGeometry = null;
+			}
+			if (this.floating && !this.floatingQuad) this.floating.visible = true;
+			return;
+		}
+		const m = netMesh(this.floatingNet);
+		if (!this.netMeshObj || this.netMeshObj.texture !== texture || !this.netGeometry) {
+			if (this.netMeshObj) {
+				this.top.removeChild(this.netMeshObj);
+				this.netMeshObj.destroy();
+			}
+			if (this.netGeometry) this.netGeometry.destroy();
+			this.netGeometry = new MeshGeometry({ positions: m.positions, uvs: m.uvs, indices: m.indices });
+			const mesh = new Mesh({ texture, geometry: this.netGeometry });
+			this.addUnderVeil(mesh);
+			this.netMeshObj = mesh;
+			this.raiseTop();
+		} else {
+			this.netGeometry.positions = m.positions;
+		}
+		if (this.floating) this.floating.visible = false;
 	}
 
 	/** Creates / updates / removes the warped floating mesh to match
@@ -923,7 +971,7 @@ this.root.addChild(this.checker);
 				this.floatingMeshGeometry.destroy();
 				this.floatingMeshGeometry = null;
 			}
-			if (this.floating) this.floating.visible = true;
+			if (this.floating) this.floating.visible = !this.floatingNet;
 			return;
 		}
 		if (!this.floatingMesh || this.floatingMesh.texture !== texture) {
