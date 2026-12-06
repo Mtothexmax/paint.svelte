@@ -3,10 +3,25 @@
 	// images as a thumbnail gallery on the start screen. The header folds it
 	// away (remembered); File ▸ Settings can hide it entirely. A file that no
 	// longer exists is dropped from the list when clicked.
-	import { openPaths } from '../../services/fileService';
-	import { pathExists } from '../../platform/desktopFiles';
+	import { openFromPicker, openPaths } from '../../services/fileService';
+	import { dirName, pathExists } from '../../platform/desktopFiles';
 	import { showToast } from '../../state/ui';
-	import { recentImages, recentCollapsed, forgetRecent, clearRecent, type RecentImage } from '../../state/recent';
+	import {
+		recentImages,
+		recentCollapsed,
+		recentNamesOnly,
+		forgetRecent,
+		clearRecent,
+		type RecentImage
+	} from '../../state/recent';
+	import FolderIcon from '@material-symbols/svg-400/rounded/folder_open.svg';
+	import GridIcon from '@material-symbols/svg-400/rounded/grid_view.svg';
+	import ListIcon from '@material-symbols/svg-400/rounded/view_list.svg';
+
+	/** Open dialog started in the folder of `item`. */
+	function browseFolder(item: RecentImage): void {
+		openFromPicker(dirName(item.path));
+	}
 
 	async function open(item: RecentImage): Promise<void> {
 		if (!(await pathExists(item.path))) {
@@ -32,12 +47,57 @@
 				<span class="rg-count">{$recentImages.length}</span>
 			</button>
 			{#if !$recentCollapsed}
-				<button type="button" class="rg-clear" title="Remove all images from this list (the files stay)" onclick={clearRecent}>
-					Clear list
-				</button>
+				<span class="rg-tools">
+					<button
+						type="button"
+						class="rg-view"
+						class:on={!$recentNamesOnly}
+						title="Show thumbnails"
+						aria-label="Show thumbnails"
+						aria-pressed={!$recentNamesOnly}
+						onclick={() => recentNamesOnly.set(false)}><img src={GridIcon} alt="" draggable="false" /></button
+					>
+					<button
+						type="button"
+						class="rg-view"
+						class:on={$recentNamesOnly}
+						title="Show names only"
+						aria-label="Show names only"
+						aria-pressed={$recentNamesOnly}
+						onclick={() => recentNamesOnly.set(true)}><img src={ListIcon} alt="" draggable="false" /></button
+					>
+					<button type="button" class="rg-clear" title="Remove all images from this list (the files stay)" onclick={clearRecent}>
+						Clear list
+					</button>
+				</span>
 			{/if}
 		</div>
-		{#if !$recentCollapsed}
+		{#if !$recentCollapsed && $recentNamesOnly}
+			<ul class="rg-list">
+				{#each $recentImages as item (item.path)}
+					<li class="rg-row">
+						<button type="button" class="rg-row-open" title={item.path} onclick={() => void open(item)}>
+							<span class="rg-row-name">{item.name}</span>
+							<span class="rg-row-dir">{dirName(item.path) ?? ''}</span>
+						</button>
+						<button
+							type="button"
+							class="rg-folder"
+							title="Open… in this image's folder"
+							aria-label="Browse the folder of {item.name}"
+							onclick={() => browseFolder(item)}><img src={FolderIcon} alt="" draggable="false" /></button
+						>
+						<button
+							type="button"
+							class="rg-row-remove"
+							title="Remove from the list (the file stays)"
+							aria-label="Remove {item.name} from the list"
+							onclick={() => forgetRecent(item.path)}>×</button
+						>
+					</li>
+				{/each}
+			</ul>
+		{:else if !$recentCollapsed}
 			<ul class="rg-grid">
 				{#each $recentImages as item (item.path)}
 					<li class="rg-item">
@@ -47,6 +107,13 @@
 							</span>
 							<span class="rg-name">{item.name}</span>
 						</button>
+						<button
+							type="button"
+							class="rg-folder rg-folder-on-thumb"
+							title="Open… in this image's folder"
+							aria-label="Browse the folder of {item.name}"
+							onclick={() => browseFolder(item)}><img src={FolderIcon} alt="" draggable="false" /></button
+						>
 						<button
 							type="button"
 							class="rg-remove"
@@ -162,6 +229,119 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.rg-tools {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.rg-view,
+	.rg-folder {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 22px;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 5px;
+		background: transparent;
+		cursor: pointer;
+	}
+	.rg-view img,
+	.rg-folder img {
+		width: 15px;
+		height: 15px;
+		filter: invert(0.88);
+		opacity: 0.65;
+		pointer-events: none;
+	}
+	.rg-view:hover img,
+	.rg-view.on img,
+	.rg-folder:hover img {
+		opacity: 1;
+	}
+	.rg-view.on {
+		border-color: var(--line);
+		background: rgba(255, 255, 255, 0.06);
+	}
+	.rg-folder:hover {
+		background: rgba(255, 255, 255, 0.1);
+	}
+	.rg-folder-on-thumb {
+		position: absolute;
+		top: 10px;
+		left: 10px;
+		background: rgba(0, 0, 0, 0.55);
+	}
+	.rg-folder-on-thumb:hover {
+		background: rgba(0, 0, 0, 0.8);
+	}
+	.rg-list {
+		list-style: none;
+		margin: 8px 0 0;
+		padding: 0;
+		max-height: 34vh;
+		overflow-y: auto;
+	}
+	.rg-row {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		border-radius: 6px;
+	}
+	.rg-row:hover {
+		background: rgba(255, 255, 255, 0.04);
+	}
+	.rg-row-open {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		padding: 5px 8px;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+		font: inherit;
+		text-align: left;
+	}
+	.rg-row-name {
+		flex: 0 1 auto;
+		min-width: 0;
+		font-size: 12.5px;
+		color: var(--text);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.rg-row-dir {
+		flex: 1 1 auto;
+		min-width: 0;
+		font-size: 11px;
+		color: var(--text-faint);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.rg-row-remove {
+		width: 22px;
+		height: 22px;
+		border: 0;
+		border-radius: 11px;
+		background: transparent;
+		color: var(--text-faint);
+		font-size: 14px;
+		cursor: pointer;
+		opacity: 0;
+	}
+	.rg-row:hover .rg-row-remove,
+	.rg-row-remove:focus-visible {
+		opacity: 1;
+	}
+	.rg-row-remove:hover {
+		color: var(--text);
+		background: rgba(255, 255, 255, 0.1);
 	}
 	.rg-remove {
 		position: absolute;

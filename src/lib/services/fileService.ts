@@ -75,9 +75,9 @@ export async function createNewDocument(req: NewCanvasRequest): Promise<boolean>
 
 /** Opens files from a picker: the native Open dialog in the desktop app, a
  * file input (created on demand) in the browser. */
-export function openFromPicker(): void {
+export function openFromPicker(dir?: string | null): void {
 	if (isDesktopApp()) {
-		void pickOpenPaths()
+		void pickOpenPaths(dir)
 			.then((paths) => openPaths(paths))
 			.catch((err) => {
 				console.error(err);

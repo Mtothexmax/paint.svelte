@@ -36,7 +36,7 @@ function save(key: string, value: unknown): void {
 }
 
 const isBrowser = typeof window !== 'undefined';
-const ui = isBrowser ? load<{ collapsed?: boolean; show?: boolean }>(UI_KEY, {}) : {};
+const ui = isBrowser ? load<{ collapsed?: boolean; show?: boolean; namesOnly?: boolean }>(UI_KEY, {}) : {};
 
 export const recentImages = writable<RecentImage[]>(
 	isBrowser ? load<RecentImage[]>(LIST_KEY, []).filter((r) => r && typeof r.path === 'string') : []
@@ -45,12 +45,16 @@ export const recentImages = writable<RecentImage[]>(
 export const recentCollapsed = writable<boolean>(ui.collapsed === true);
 /** Settings ▸ General: show the gallery at all. */
 export const showRecentImages = writable<boolean>(ui.show !== false);
+/** Compact list of file names instead of thumbnails. */
+export const recentNamesOnly = writable<boolean>(ui.namesOnly === true);
 
 if (isBrowser) {
 	recentImages.subscribe((list) => save(LIST_KEY, list));
-	const saveUi = () => save(UI_KEY, { collapsed: get(recentCollapsed), show: get(showRecentImages) });
+	const saveUi = () =>
+		save(UI_KEY, { collapsed: get(recentCollapsed), show: get(showRecentImages), namesOnly: get(recentNamesOnly) });
 	recentCollapsed.subscribe(saveUi);
 	showRecentImages.subscribe(saveUi);
+	recentNamesOnly.subscribe(saveUi);
 }
 
 function samePath(a: string, b: string): boolean {

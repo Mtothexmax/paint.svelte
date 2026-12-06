@@ -85,9 +85,10 @@ export function rememberDirOf(path: string): void {
 	}
 }
 
-/** Native multi-file Open dialog (starts in the last used folder); [] when cancelled. */
-export async function pickOpenPaths(): Promise<string[]> {
-	const paths = (await mustTauri().invoke('pick_open_files', { dir: lastDir() })) as string[];
+/** Native multi-file Open dialog (starts in `dir`, else the last used
+ * folder); [] when cancelled. */
+export async function pickOpenPaths(dir?: string | null): Promise<string[]> {
+	const paths = (await mustTauri().invoke('pick_open_files', { dir: dir ?? lastDir() })) as string[];
 	if (paths.length) rememberDirOf(paths[0]);
 	return paths;
 }
