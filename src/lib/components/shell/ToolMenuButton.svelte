@@ -20,7 +20,15 @@
 	let open = $state(false);
 	let btn: HTMLButtonElement | undefined = $state();
 	let panel: HTMLDivElement | undefined = $state();
-	let pos = $state({ left: 0, top: 0 });
+	/** Panel placement: below the button, or ABOVE it when the button sits in
+	 * the lower half of the window (phone layout: the tool bar is at the
+	 * bottom). `top` / `bottom` are viewport px; the unused one is null. */
+	let pos = $state<{ left: number; top: number | null; bottom: number | null; maxH: number }>({
+		left: 0,
+		top: 0,
+		bottom: null,
+		maxH: 600
+	});
 
 	function toggle(): void {
 		if (open) {
@@ -29,10 +37,11 @@
 		}
 		const r = btn?.getBoundingClientRect();
 		if (r) {
-			pos = {
-				left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - panelWidth - 8))),
-				top: Math.round(r.bottom + 6)
-			};
+			const left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - panelWidth - 8)));
+			const up = r.top + r.height / 2 > window.innerHeight / 2;
+			pos = up
+				? { left, top: null, bottom: Math.round(window.innerHeight - r.top + 6), maxH: Math.round(r.top - 14) }
+				: { left, top: Math.round(r.bottom + 6), bottom: null, maxH: Math.round(window.innerHeight - r.bottom - 14) };
 		}
 		open = true;
 		window.addEventListener('pointerdown', onOutside, true);
@@ -52,6 +61,17 @@
 		if (e.key === 'Escape') close();
 	}
 	onDestroy(close);
+
+	/** Renders the panel at the end of <body>, so no ancestor's stacking
+	 * context (the phone tool bar) can put other floating controls above it. */
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
 </script>
 
 <button
@@ -70,10 +90,11 @@
 {#if open}
 	<div
 		bind:this={panel}
+		use:portal
 		class="tmb-panel"
 		role="dialog"
 		aria-label="{label} settings"
-		style="left:{pos.left}px; top:{pos.top}px; width:{panelWidth}px;"
+		style="left:{pos.left}px; {pos.top !== null ? `top:${pos.top}px;` : `bottom:${pos.bottom}px;`} width:{panelWidth}px; max-height:{pos.maxH}px;"
 	>
 		{@render children()}
 	</div>
@@ -96,7 +117,8 @@
 	}
 	.tmb-panel {
 		position: fixed;
-		z-index: 1300;
+		z-index: 2500;
+		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
