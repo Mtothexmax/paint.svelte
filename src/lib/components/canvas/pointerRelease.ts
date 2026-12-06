@@ -9,7 +9,7 @@ import { documentRegistry } from '../../core/document/registry';
 import { getEditorRenderer } from '../../render/EditorRenderer';
 import { logTransformDebug } from '../../render/transformDebug';
 import { activeToolId, selectionRatio, selectionFixedRatio, selectionFixedSize, statusBar } from '../../state/ui';
-import { applySelectionMode, applySelectionRect } from '../../services/selectionService';
+import { applySelectionMode, applySelectionRect, deselect } from '../../services/selectionService';
 import { SELECT_DRAG_MIN, SELECT_KIND } from './tools';
 
 /** Selection kind of the active selection tool (null for other tools). */
@@ -161,6 +161,16 @@ export function commitSelect(e: PointerEvent, a: PointerApi): void {
 	const upBase =
 		kind === 'rect' && get(selectionRatio) !== 'fixedSize' ? constrainRectCorner(start, upRaw) : upRaw;
 	const up = shiftSquare ? squareCornerFromDrag(start, upBase) : upBase;
+	const isClick = Math.hypot(e.clientX - a.selDownClient().x, e.clientY - a.selDownClient().y) < SELECT_DRAG_MIN;
+	const raw = a.toImage(e);
+	const outsideImage = raw.x < 0 || raw.y < 0 || raw.x >= doc.width || raw.y >= doc.height;
+	if (isClick && outsideImage) {
+		// A plain click next to the image drops the selection.
+		a.setLassoPts([]);
+		if (doc.selection.active) deselect();
+		else if (a.ready()) getEditorRenderer().refreshActiveSelection();
+		return;
+	}
 	if (kind === 'rect' && get(selectionRatio) === 'fixedSize') {
 		// Fixed Size: freely place the fixed box at the release point.
 		applySelectionRect(a.dragMode(), 'rect', fixedRectAt(upRaw));
