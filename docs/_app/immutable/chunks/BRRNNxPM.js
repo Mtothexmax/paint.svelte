@@ -1,0 +1,1 @@
+import{ht as e}from"./Dy1VmD9f.js";import"./_RPQwRMU.js";var t=e(`dark`),n=`paint.svelte.viewSettings.v2`;if(typeof window<`u`){try{let e=localStorage.getItem(n);if(e){let n=JSON.parse(e);(n.checker===`bright`||n.checker===`dark`)&&t.set(n.checker)}}catch{}t.subscribe(e=>{try{let t={checker:e};localStorage.setItem(n,JSON.stringify(t))}catch{}})}export{t};

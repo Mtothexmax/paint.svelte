@@ -28,6 +28,10 @@
 </head>
 <body>
 <a class="back" href="./">← Back to Paint</a>
+<script>
+	// Shown inside the app's Settings dialog: no way "back" from a frame.
+	if (window.self !== window.top) document.querySelector('.back').remove();
+</script>
 <h1>Privacy Policy</h1>
 <p class="meta">Paint (paint.svelte) · Effective date: 5 December 2026</p>
 

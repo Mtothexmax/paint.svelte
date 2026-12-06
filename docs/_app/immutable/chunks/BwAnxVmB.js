@@ -1,0 +1,1 @@
+import{ht as e}from"./Dy1VmD9f.js";import"./_RPQwRMU.js";var t=e({kind:null});function n(e,n){t.set({kind:e,payload:n})}function r(){t.set({kind:null})}export{t as n,n as r,r as t};
