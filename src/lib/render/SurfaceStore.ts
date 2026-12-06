@@ -64,6 +64,26 @@ export class SurfaceStore {
 		return id;
 	}
 
+	/**
+	 * Makes surface `id` an exact copy of `fromId` — re-creating it under the
+	 * SAME id when it was disposed meanwhile. Selection undo uses this so
+	 * history entries that refer to a mask by id keep working.
+	 */
+	restoreCopy(id: SurfaceId, fromId: SurfaceId): void {
+		const source = this.getTexture(fromId);
+		let target = this.surfaces.get(id);
+		if (!target || target.width !== source.width || target.height !== source.height) {
+			if (target) target.destroy(true);
+			target = createSurfaceTexture(source.width, source.height);
+			this.surfaces.set(id, target);
+		}
+		const sprite = new Sprite(source);
+		const holder = new Container();
+		holder.addChild(sprite);
+		this.render(holder, target, true);
+		holder.destroy({ children: true });
+	}
+
 	/** Clears an owned surface to transparent. */
 	clear(id: SurfaceId): void {
 		this.render(new Container(), this.getTexture(id), true);

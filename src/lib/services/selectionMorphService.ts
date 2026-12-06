@@ -11,6 +11,7 @@ import type { SurfaceId } from '../core/layers/Layer';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { extractStraightBytes } from '../render/readback';
 import { boundsOfLoops } from '../render/selection';
+import { recordSelection } from './selectionHistory';
 
 export interface SelectionMorph {
 	/** Shows the selection grown (`amount` > 0) or shrunk (< 0) by |amount| px. */
@@ -179,9 +180,19 @@ export function beginSelectionMorph(): SelectionMorph | null {
 		apply() {
 			if (finished) return;
 			finished = true;
-			if (previewMask && sel.maskId === previewMask && surfaces.has(originalMask)) {
-				surfaces.dispose(originalMask);
-			}
+			if (!previewMask || sel.maskId !== previewMask) return;
+			// One history step from the selection before the dialog to the
+			// previewed one: go back to the original, then re-apply as a
+			// recorded change.
+			const result: SelectionModel = { ...sel };
+			Object.assign(sel, saved);
+			recordSelection('Update Selection', () => {
+				Object.assign(sel, result);
+				renderer.refreshActiveSelection();
+				documentRegistry.notifyChange(doc);
+				return true;
+			});
+			if (surfaces.has(originalMask) && originalMask !== sel.maskId) surfaces.dispose(originalMask);
 		},
 		cancel() {
 			if (finished) return;

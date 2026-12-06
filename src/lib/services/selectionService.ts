@@ -24,6 +24,7 @@ import {
 import { clamp } from '../core/geometry';
 import { showNotice } from '../state/ui';
 import { cancelFloatingMove } from '../state/moveTransform';
+import { recordSelection } from './selectionHistory';
 
 function activeDoc(): ImageDocument | null {
 	return documentRegistry.active;
@@ -68,7 +69,7 @@ function clampedPoints(points: Point[], doc: ImageDocument): Point[] {
  * in image px (any direction). Returns false when nothing meaningful was
  * selected (e.g. a zero-size drag or no document).
  */
-export function setRectSelection(kind: 'rect' | 'ellipse', a: Point, b: Point): boolean {
+function setRectSelectionImpl(kind: 'rect' | 'ellipse', a: Point, b: Point): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
 	const rect = normalizedRect(a, b);
@@ -93,7 +94,7 @@ export function setRectSelection(kind: 'rect' | 'ellipse', a: Point, b: Point): 
 }
 
 /** Commits a freehand lasso selection from collected image-px points. */
-export function setLassoSelection(points: Point[]): boolean {
+function setLassoSelectionImpl(points: Point[]): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer() || points.length < 2) return false;
 	cancelFloatingMove();
@@ -117,7 +118,7 @@ export function setLassoSelection(points: Point[]): boolean {
 }
 
 /** Selects the whole document (Ctrl+A). */
-export function selectAll(): boolean {
+function selectAllImpl(): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
 	cancelFloatingMove();
@@ -137,7 +138,7 @@ export function selectAll(): boolean {
 }
 
 /** Drops the selection. The mask surface is KEPT (pooled) for reuse. */
-export function deselect(): void {
+function deselectImpl(): void {
 	const doc = activeDoc();
 	if (!doc) return;
 	if (!doc.selection.active) return;
@@ -154,7 +155,7 @@ export function deselect(): void {
  * (composite) selections have no single geometry — their mask is complemented
  * GPU-side as a new surface and the ants/bounds are re-derived from the mask.
  */
-export function invertSelection(): boolean {
+function invertSelectionImpl(): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
 	const sel = doc.selection;
@@ -230,7 +231,7 @@ export function invertSelection(): boolean {
  * and lasso/polygon (`points`). Add/subtract produce a mask-authoritative
  * (composite) selection.
  */
-export function applySelectionMode(
+function applySelectionModeImpl(
 	mode: 'replace' | 'add' | 'subtract',
 	kind: 'rect' | 'ellipse' | 'lasso',
 	a: Point,
@@ -301,7 +302,7 @@ export function applySelectionMode(
  * rectangle mode, where the box is freely placed rather than anchored to a
  * drag corner). `mode` behaves exactly as in `applySelectionMode`.
  */
-export function applySelectionRect(mode: 'replace' | 'add' | 'subtract', kind: 'rect' | 'ellipse', rect: Rect): boolean {
+function applySelectionRectImpl(mode: 'replace' | 'add' | 'subtract', kind: 'rect' | 'ellipse', rect: Rect): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
 	if (!rect || rect.width < 1 || rect.height < 1) return false;
@@ -483,4 +484,62 @@ export function fillSelection(color: RGBA): boolean {
 		}
 	});
 	return true;
+}
+
+// --- undoable entry points --------------------------------------------------
+// Every selection change is one history step (see selectionHistory.ts).
+
+const SHAPE_LABEL = { rect: 'Rectangle Select', ellipse: 'Ellipse Select', lasso: 'Lasso Select' } as const;
+const MODE_LABEL = { add: 'Add to Selection', subtract: 'Subtract from Selection' } as const;
+
+/**
+ * Commits a rectangle/ellipse selection. `a`/`b` are arbitrary drag endpoints
+ * in image px (any direction). Returns false when nothing meaningful was
+ * selected (e.g. a zero-size drag or no document).
+ */
+export function setRectSelection(kind: 'rect' | 'ellipse', a: Point, b: Point): boolean {
+	return recordSelection(SHAPE_LABEL[kind], () => setRectSelectionImpl(kind, a, b));
+}
+
+/** Commits a freehand lasso selection from collected image-px points. */
+export function setLassoSelection(points: Point[]): boolean {
+	return recordSelection(SHAPE_LABEL.lasso, () => setLassoSelectionImpl(points));
+}
+
+/** Selects the whole document (Ctrl+A). */
+export function selectAll(): boolean {
+	return recordSelection('Select All', () => selectAllImpl());
+}
+
+/** Drops the selection (Ctrl+D). The mask surface is kept (pooled). */
+export function deselect(): void {
+	const wasActive = !!activeDoc()?.selection.active;
+	recordSelection(
+		'Deselect',
+		() => deselectImpl(),
+		() => wasActive && !activeDoc()?.selection.active
+	);
+}
+
+/** Inverts the current selection (Ctrl+I). */
+export function invertSelection(): boolean {
+	return recordSelection('Invert Selection', () => invertSelectionImpl());
+}
+
+/** Applies a selection gesture under `mode` (see applySelectionModeImpl). */
+export function applySelectionMode(
+	mode: 'replace' | 'add' | 'subtract',
+	kind: 'rect' | 'ellipse' | 'lasso',
+	a: Point,
+	b: Point,
+	points: Point[]
+): boolean {
+	const label = mode === 'replace' ? SHAPE_LABEL[kind] : MODE_LABEL[mode];
+	return recordSelection(label, () => applySelectionModeImpl(mode, kind, a, b, points));
+}
+
+/** Applies a fixed-size rect/ellipse selection under `mode`. */
+export function applySelectionRect(mode: 'replace' | 'add' | 'subtract', kind: 'rect' | 'ellipse', rect: Rect): boolean {
+	const label = mode === 'replace' ? SHAPE_LABEL[kind] : MODE_LABEL[mode];
+	return recordSelection(label, () => applySelectionRectImpl(mode, kind, rect));
 }

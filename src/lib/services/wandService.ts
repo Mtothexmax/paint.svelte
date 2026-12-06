@@ -19,6 +19,7 @@ import type { SelectionMode } from '../state/ui';
 import { fillTolerance, fillFloodMode, type FloodMode } from '../state/fill';
 import type { SurfaceId } from '../core/layers/Layer';
 import type { SelectionModel } from '../core/selection/SelectionModel';
+import { lastSelectionRecord, recordSelection, refreshSelectionRecord, type SelectionRecord } from './selectionHistory';
 
 interface WandRecord {
 	docId: string;
@@ -35,6 +36,8 @@ interface WandRecord {
 	/** Its outline array: every other selection change replaces it (the mask
 	 * surface itself is pooled and can be rewritten in place). */
 	resultLoops: SelectionModel['outlineLoops'];
+	/** Its history entry: a tolerance change updates it in place. */
+	history: SelectionRecord | null;
 	tolerance: number;
 	floodMode: FloodMode;
 }
@@ -69,6 +72,12 @@ export type WandResult = 'ok' | 'out-of-bounds' | 'empty' | 'no-selection' | 'fa
  * from the shared fill settings.
  */
 export function applyWandSelection(seedX: number, seedY: number, mode: SelectionMode): WandResult {
+	const result = recordSelection('Magic Wand', () => applyWandSelectionImpl(seedX, seedY, mode), (r) => r === 'ok');
+	if (result === 'ok' && lastWand) lastWand.history = lastSelectionRecord();
+	return result;
+}
+
+function applyWandSelectionImpl(seedX: number, seedY: number, mode: SelectionMode): WandResult {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return 'failed';
 	const layer = doc.activeLayer;
@@ -107,6 +116,7 @@ export function applyWandSelection(seedX: number, seedY: number, mode: Selection
 		baseMaskId,
 		resultMaskId: result,
 		resultLoops: sel.outlineLoops,
+		history: null,
 		tolerance,
 		floodMode
 	};
@@ -208,6 +218,8 @@ export function reapplyLastWand(): boolean {
 	const stale = rec.resultMaskId;
 	rec.resultMaskId = combineAndCommit(wandMask, rec.baseMaskId, rec.selMode);
 	rec.resultLoops = sel.outlineLoops;
+	// Undo/redo: the wand's history step now ends in this selection.
+	if (rec.history) refreshSelectionRecord(rec.history);
 	rec.tolerance = tolerance;
 	rec.floodMode = floodMode;
 	if (stale !== rec.resultMaskId && stale !== rec.baseMaskId && surfaces.has(stale)) surfaces.dispose(stale);
