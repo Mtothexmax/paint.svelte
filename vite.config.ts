@@ -2,8 +2,13 @@ import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string };
 
 export default defineConfig({
+	// App version for Settings ▸ About (from package.json).
+	define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 	server: {
 		// The Rust / Android builds write thousands of files under src-tauri/
 		// (target/, gen/): watching them made the dev server reload the page

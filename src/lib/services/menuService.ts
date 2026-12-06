@@ -113,6 +113,8 @@ const FILE_MENU: MenuDef = {
 				] satisfies MenuEntry[])),
 		{ type: 'command', commandId: 'file.copyImage' },
 		{ type: 'separator' },
+		{ type: 'command', commandId: 'file.settings' },
+		{ type: 'separator' },
 		{ type: 'command', commandId: 'file.close' }
 	]
 };

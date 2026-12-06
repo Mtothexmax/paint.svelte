@@ -21,6 +21,8 @@ declare module '*.svg?raw' {
 }
 
 declare global {
+	/** App version from package.json (vite.config.ts `define`). */
+	const __APP_VERSION__: string;
 	interface Window {
 		paintTransformDebug?: {
 			read: () => Array<Record<string, unknown>>;

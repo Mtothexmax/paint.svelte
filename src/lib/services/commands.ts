@@ -103,6 +103,11 @@ export function registerBuiltinCommands(): void {
 			isEnabled: hasDoc
 		},
 		{
+			id: 'file.settings',
+			label: 'Settings…',
+			run: () => openDialog('settings')
+		},
+		{
 			id: 'file.copyImage',
 			label: 'Copy Image',
 			shortcut: 'Ctrl+Shift+C',
