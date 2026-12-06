@@ -7,6 +7,7 @@
 // "Loading…" placeholder until then); everything else is static.
 
 import { derived, type Readable } from 'svelte/store';
+import { isDesktopApp } from '../platform/desktopFiles';
 import { effectCatalog, type EffectCatalog } from '../effects';
 
 /** Adjustment IDs that should run instantly (no dialog) — mapped to their
@@ -93,14 +94,23 @@ const FILE_MENU: MenuDef = {
 		{ type: 'command', commandId: 'file.open' },
 		{ type: 'command', commandId: 'file.importLayers' },
 		{ type: 'separator' },
-		{
-			type: 'split',
-			icon: '💾',
-			parts: [
-				{ commandId: 'file.save', label: 'Save as PNG' },
-				{ commandId: 'file.saveJpg', label: 'JPG' }
-			]
-		},
+		// Desktop app: Save writes back to the opened file, Save As picks one.
+		// Browser: downloads (PNG / JPG).
+		...(isDesktopApp()
+			? ([
+					{ type: 'command', commandId: 'file.save' },
+					{ type: 'command', commandId: 'file.saveAs' }
+				] satisfies MenuEntry[])
+			: ([
+					{
+						type: 'split',
+						icon: '💾',
+						parts: [
+							{ commandId: 'file.save', label: 'Save as PNG' },
+							{ commandId: 'file.saveJpg', label: 'JPG' }
+						]
+					}
+				] satisfies MenuEntry[])),
 		{ type: 'command', commandId: 'file.copyImage' },
 		{ type: 'separator' },
 		{ type: 'command', commandId: 'file.close' }

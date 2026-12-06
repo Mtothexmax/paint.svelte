@@ -12,6 +12,7 @@ const STATIC_ICONS: Record<string, string> = {
 	'file.importLayers': '📥',
 	'file.save': '💾',
 	'file.saveJpg': '💾',
+	'file.saveAs': '💾',
 	'file.copyImage': '📋',
 	'file.close': '✖️',
 	'view.zoomIn': '🔍',

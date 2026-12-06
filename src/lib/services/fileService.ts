@@ -5,7 +5,18 @@ import { newId } from '../core/id';
 import { ImageDocument, type ViewState } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import { MAX_DIMENSION, validateSize } from '../core/limits';
-import { exportJpg, exportPng } from '../render/export';
+import { encodeDocument, exportJpg, exportPng } from '../render/export';
+import {
+	baseName,
+	dirName,
+	formatOfPath,
+	isDesktopApp,
+	pickOpenPaths,
+	pickSavePath,
+	readPathAsFile,
+	writePath,
+	type SaveFormat
+} from '../platform/desktopFiles';
 import { decodeClipboardImageBlob } from './clipboardService';
 import { decodeSvgFile, isSvgFile } from './importService';
 import { rendererReady, getEditorRenderer } from '../render/EditorRenderer';
@@ -60,8 +71,18 @@ export async function createNewDocument(req: NewCanvasRequest): Promise<boolean>
 	return true;
 }
 
-/** Opens files from a picker input (created on demand). */
+/** Opens files from a picker: the native Open dialog in the desktop app, a
+ * file input (created on demand) in the browser. */
 export function openFromPicker(): void {
+	if (isDesktopApp()) {
+		void pickOpenPaths()
+			.then((paths) => openPaths(paths))
+			.catch((err) => {
+				console.error(err);
+				showNotice('Could not show the Open dialog.', 'error');
+			});
+		return;
+	}
 	const input = document.createElement('input');
 	input.type = 'file';
 	input.accept = 'image/*,.svg';
@@ -72,14 +93,48 @@ export function openFromPicker(): void {
 	input.click();
 }
 
-/** Decodes + validates files and opens each as a new tab. */
-export async function openFiles(fileList: FileList | File[]): Promise<void> {
+/**
+ * Desktop app: opens image files by path (Open dialog, "Open with", double
+ * click). Each document remembers its path, so Save writes back to it. A file
+ * that is already open is just brought to the front.
+ */
+export async function openPaths(paths: string[]): Promise<void> {
+	const files: File[] = [];
+	const filePaths: string[] = [];
+	let unreadable = 0;
+	for (const path of paths) {
+		const open = documentRegistry.all.find((d) => d.filePath && samePath(d.filePath, path));
+		if (open) {
+			documentRegistry.setActive(open.id);
+			continue;
+		}
+		try {
+			files.push(await readPathAsFile(path));
+			filePaths.push(path);
+		} catch (err) {
+			console.error(err);
+			unreadable++;
+		}
+	}
+	if (unreadable) showNotice(`Could not read ${unreadable} file(s).`, 'error');
+	if (files.length) await openFiles(files, filePaths);
+}
+
+/** Windows paths are case-insensitive and may use either slash. */
+function samePath(a: string, b: string): boolean {
+	const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+	return norm(a) === norm(b);
+}
+
+/** Decodes + validates files and opens each as a new tab. `paths[i]` is the
+ * file on disk `files[i]` came from (desktop app), if known. */
+export async function openFiles(fileList: FileList | File[], paths?: (string | null)[]): Promise<void> {
 	const files = Array.from(fileList);
 	if (!files.length) return;
 	let ok = 0;
 	let failed = 0;
 	const limit = deviceMaxTextureSize();
-	for (const file of files) {
+	for (const [index, file] of files.entries()) {
 		try {
 			// DIB-tolerant: clipboard managers (Ditto) serve bare CF_DIB. SVGs
 			// are rasterised at their own size.
@@ -109,6 +164,7 @@ export async function openFiles(fileList: FileList | File[]): Promise<void> {
 				surfaceId,
 				view: initialView(w, h, renderer.viewWidth, renderer.viewHeight)
 			});
+			doc.filePath = paths?.[index] ?? null;
 			documentRegistry.open(doc);
 			ok++;
 		} catch {
@@ -212,6 +268,75 @@ export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promi
 	}
 }
 
+/**
+ * Save (Ctrl+S). Desktop app: writes the image back to the file it came from
+ * when that is a PNG, JPEG or WebP; otherwise (new image, GIF, SVG, …) asks
+ * where to save, like Save As. Browser: downloads a PNG.
+ * Resolves true when the file was written.
+ */
+export async function saveActiveDocument(): Promise<boolean> {
+	if (!isDesktopApp()) return exportActiveDocument('png');
+	const doc = documentRegistry.active;
+	if (!doc) {
+		showNotice('No document is open.', 'error');
+		return false;
+	}
+	const format = doc.filePath ? formatOfPath(doc.filePath) : null;
+	if (!doc.filePath || !format) return saveActiveDocumentAs();
+	return writeDocument(doc, doc.filePath, format);
+}
+
+/**
+ * Save As (Ctrl+Shift+S). Desktop app: native dialog (PNG, JPEG or WebP; the
+ * format follows the chosen extension), then the image belongs to the new
+ * file. Browser: downloads a PNG.
+ */
+export async function saveActiveDocumentAs(): Promise<boolean> {
+	if (!isDesktopApp()) return exportActiveDocument('png');
+	const doc = documentRegistry.active;
+	if (!doc) {
+		showNotice('No document is open.', 'error');
+		return false;
+	}
+	const current = doc.filePath ? formatOfPath(doc.filePath) : null;
+	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || 'Image';
+	const format: SaveFormat = current ?? 'png';
+	let path: string | null;
+	try {
+		path = await pickSavePath(`${stem}.${format === 'jpeg' ? 'jpg' : format}`, doc.filePath ? dirName(doc.filePath) : null, format);
+	} catch (err) {
+		console.error(err);
+		showNotice('Could not show the Save dialog.', 'error');
+		return false;
+	}
+	if (!path) return false;
+	// No or an unknown extension: PNG.
+	let chosen = formatOfPath(path);
+	if (!chosen) {
+		path = `${path}.png`;
+		chosen = 'png';
+	}
+	return writeDocument(doc, path, chosen);
+}
+
+async function writeDocument(doc: ImageDocument, path: string, format: SaveFormat): Promise<boolean> {
+	const renderer = await rendererReady;
+	try {
+		const blob = await encodeDocument(renderer, doc, format);
+		await writePath(path, blob);
+	} catch (err) {
+		console.error(err);
+		showNotice(`Could not save ${baseName(path)}.`, 'error');
+		return false;
+	}
+	doc.filePath = path;
+	doc.name = baseName(path);
+	doc.markSaved();
+	documentRegistry.notifyChange(doc);
+	showNotice(`Saved ${baseName(path)}`);
+	return true;
+}
+
 /** Closes the active document (if any), asking first when it has unsaved changes. */
 export function closeActiveDocument(): void {
 	const doc = documentRegistry.active;
@@ -226,7 +351,7 @@ export function switchToDocument(id: string): void {
 
 /**
  * Closes a specific document (tab). With unsaved changes the user is asked
- * first: Save (as PNG, then close), Don't Save (close) or Cancel.
+ * first: Save (then close), Don't Save (close) or Cancel.
  */
 export function closeDocument(id: string): void {
 	const doc = documentRegistry.getById(id);
@@ -243,7 +368,7 @@ export function closeDocument(id: string): void {
 		onSave: async () => {
 			if (documentRegistry.getById(id) !== doc) return;
 			documentRegistry.setActive(id);
-			if (await exportActiveDocument('png')) documentRegistry.close(id);
+			if (await saveActiveDocument()) documentRegistry.close(id);
 		},
 		onDiscard: () => {
 			if (documentRegistry.getById(id) === doc) documentRegistry.close(id);

@@ -43,6 +43,13 @@
       "debugApplicationIdSuffix": ".debug"
     },
     "category": "GraphicsAndDesign",
+    "fileAssociations": [
+      { "ext": ["png"], "name": "PNG image", "description": "PNG image", "mimeType": "image/png", "role": "Editor" },
+      { "ext": ["jpg", "jpeg"], "name": "JPEG image", "description": "JPEG image", "mimeType": "image/jpeg", "role": "Editor" },
+      { "ext": ["webp"], "name": "WebP image", "description": "WebP image", "mimeType": "image/webp", "role": "Editor" },
+      { "ext": ["bmp"], "name": "Bitmap image", "description": "Bitmap image", "mimeType": "image/bmp", "role": "Editor" },
+      { "ext": ["gif"], "name": "GIF image", "description": "GIF image", "mimeType": "image/gif", "role": "Editor" }
+    ],
     "shortDescription": "A fast, free image editor",
     "longDescription": "Paint is a fast, free image editor with layers, selections, adjustments and effects, document tools and optional on-device AI. Your images never leave your device."
   }

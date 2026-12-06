@@ -34,6 +34,9 @@ export class ImageDocument {
 	selection: SelectionModel;
 	dirty: boolean;
 	history: HistoryStack;
+	/** Desktop app: the file on disk this image was opened from / last saved
+	 * to. Save writes back to it; null until then (and always in the browser). */
+	filePath: string | null = null;
 
 	constructor(params: NewDocumentParams) {
 		this.id = newId('doc');

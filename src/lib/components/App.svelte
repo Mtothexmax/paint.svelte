@@ -16,6 +16,8 @@
 	import { loadEffects } from '../effects';
 	import { sessionRestore } from '../services/sessionService';
 	import { showNotice } from '../state/ui';
+	import { listenForOpenRequests } from '../platform/desktopFiles';
+	import { openPaths } from '../services/fileService';
 
 	import MenuBar from './shell/MenuBar.svelte';
 	import TabBar from './shell/TabBar.svelte';
@@ -123,6 +125,18 @@
 		const stopShortcuts = startShortcutService();
 		const stopThumbs = startThumbnails();
 		const stopLayerThumbs = startLayerThumbnails();
+		// Desktop app: images the OS asks us to open ("Open with", double
+		// click). Only after the session restore — it skips itself when
+		// documents are already open.
+		let stopOpenRequests = () => {};
+		let stopOpenWatch = () => {};
+		let listening = false;
+		stopOpenWatch = sessionRestore.subscribe((s) => {
+			if (s.phase !== 'done' || listening) return;
+			listening = true;
+			queueMicrotask(() => stopOpenWatch());
+			stopOpenRequests = listenForOpenRequests((paths) => void openPaths(paths));
+		});
 		// The boot splash from app.html is THE loading indicator: it stays,
 		// unchanged, until startup is complete — the shell is mounted AND the
 		// session restore has finished (images back, or none to restore) — and
@@ -146,6 +160,8 @@
 			});
 		}
 		return () => {
+			stopOpenWatch();
+			stopOpenRequests();
 			stopSplashWatch();
 			stopShortcuts();
 			stopThumbs();

@@ -117,6 +117,13 @@ export async function exportJpg(
 	doc: ImageDocument,
 	quality = 0.92
 ): Promise<SaveResult> {
+	const blob = await documentToJpegBlob(renderer, doc, quality);
+	const baseName = doc.name.replace(/\.[^.]+$/, '');
+	return saveToDownloads(blob, `${baseName}.jpg`);
+}
+
+/** The composited document as a JPEG (transparent areas become white). */
+export async function documentToJpegBlob(renderer: EditorRenderer, doc: ImageDocument, quality = 0.92): Promise<Blob> {
 	const composite = compositeDocumentToCanvas(renderer, doc);
 	try {
 		const flat = document.createElement('canvas');
@@ -127,14 +134,34 @@ export async function exportJpg(
 		g.fillStyle = '#ffffff';
 		g.fillRect(0, 0, flat.width, flat.height);
 		g.drawImage(composite.canvas, 0, 0);
-		const blob = await new Promise<Blob>((resolve, reject) =>
+		return await new Promise<Blob>((resolve, reject) =>
 			flat.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode JPEG.'))), 'image/jpeg', quality)
 		);
-		const baseName = doc.name.replace(/\.[^.]+$/, '');
-		return await saveToDownloads(blob, `${baseName}.jpg`);
 	} finally {
 		destroyComposite(composite);
 	}
+}
+
+/** The composited document as a WebP (keeps transparency). Rejects where the
+ * engine cannot encode WebP (it would silently fall back to PNG). */
+export async function documentToWebpBlob(renderer: EditorRenderer, doc: ImageDocument, quality = 0.92): Promise<Blob> {
+	const composite = compositeDocumentToCanvas(renderer, doc);
+	try {
+		const blob = await new Promise<Blob>((resolve, reject) =>
+			composite.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode WebP.'))), 'image/webp', quality)
+		);
+		if (blob.type !== 'image/webp') throw new Error('WebP encoding is not supported here.');
+		return blob;
+	} finally {
+		destroyComposite(composite);
+	}
+}
+
+/** The composited document encoded as `format`. */
+export function encodeDocument(renderer: EditorRenderer, doc: ImageDocument, format: 'png' | 'jpeg' | 'webp'): Promise<Blob> {
+	if (format === 'jpeg') return documentToJpegBlob(renderer, doc);
+	if (format === 'webp') return documentToWebpBlob(renderer, doc);
+	return documentToPngBlob(renderer, doc);
 }
 
 /** Writes the whole composited document to the SYSTEM clipboard as PNG

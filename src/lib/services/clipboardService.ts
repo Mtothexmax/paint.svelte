@@ -20,9 +20,20 @@ interface ClipboardContent {
 	surfaceId: SurfaceId;
 	width: number;
 	height: number;
+	/** Where the pixels were copied from in the document (paste puts them back there). */
+	x: number;
+	y: number;
 }
 
 let content: ClipboardContent | null = null;
+
+/**
+ * Origin and size of the last copy made in this app. Ctrl+V usually pastes
+ * through the SYSTEM clipboard (see onSystemClipboard), which only carries
+ * pixels; an image of exactly this size is taken to be that copy and goes
+ * back to the same position, like in Paint.NET.
+ */
+let lastCopy: { x: number; y: number; width: number; height: number } | null = null;
 
 /**
  * True once a copy has successfully mirrored its pixels onto the SYSTEM
@@ -137,7 +148,8 @@ export function copySelection(): boolean {
 	}
 
 	dropContent();
-	content = { surfaceId: regionId, width: bounds.width, height: bounds.height };
+	content = { surfaceId: regionId, width: bounds.width, height: bounds.height, x: bounds.x, y: bounds.y };
+	lastCopy = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
 	showNotice('Copied.');
 	// Mirror onto the system clipboard too, so Ctrl+V pastes through the
 	// browser (and so the copy is usable in other apps). Until this resolves
@@ -194,7 +206,8 @@ export async function copyImage(): Promise<boolean> {
 	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 	bitmap.close();
 	dropContent();
-	content = { surfaceId, width: doc.width, height: doc.height };
+	content = { surfaceId, width: doc.width, height: doc.height, x: 0, y: 0 };
+	lastCopy = { x: 0, y: 0, width: doc.width, height: doc.height };
 	showNotice('Copied image to clipboard.');
 	// Mirror onto the system clipboard too (same flag contract as
 	// copySelection: until this resolves, the internal copy answers Ctrl+V).
@@ -209,7 +222,8 @@ export async function copyImage(): Promise<boolean> {
 }
 
 /**
- * Pastes the internal clipboard at the TOP-LEFT of the canvas into a NEW layer
+ * Pastes the internal clipboard into a NEW layer at the position it was
+ * copied from (top-left for images from elsewhere)
  * on the active document, recorded as one 'Paste' history entry.
  *
  * When the image does not fit on the canvas the Paint.NET question is shown
@@ -237,18 +251,25 @@ export function pasteAsNewLayer(): boolean {
 
 	// The clipboard surface is owned by the clipboard and must survive the
 	// dialog, so the paste blits straight from it (never disposing it).
-	return placePastedImage(content.surfaceId, content.width, content.height, false);
+	return placePastedImage(content.surfaceId, content.width, content.height, false, { x: content.x, y: content.y });
 }
 
 /**
- * Shared placement for both paste paths. Pastes at the top-left; when the
- * image is larger than the canvas the user is asked what to do first.
+ * Shared placement for both paste paths. Pastes at `origin` (moved inward so
+ * the image stays on the canvas; top-left without one); when the image is
+ * larger than the canvas the user is asked what to do first.
  *
  * `ownsSource` must be true when `srcId` is a temporary surface created for
  * this paste — it is then disposed once the pixels have been consumed (or the
  * paste is cancelled).
  */
-function placePastedImage(srcId: SurfaceId, w: number, h: number, ownsSource: boolean): boolean {
+function placePastedImage(
+	srcId: SurfaceId,
+	w: number,
+	h: number,
+	ownsSource: boolean,
+	origin: { x: number; y: number } | null = null
+): boolean {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) {
 		if (ownsSource) disposeSource(srcId);
@@ -259,7 +280,9 @@ function placePastedImage(srcId: SurfaceId, w: number, h: number, ownsSource: bo
 		askOversize(srcId, w, h, ownsSource);
 		return true;
 	}
-	pasteAt(srcId);
+	const x = origin ? Math.max(0, Math.min(Math.round(origin.x), doc.width - w)) : 0;
+	const y = origin ? Math.max(0, Math.min(Math.round(origin.y), doc.height - h)) : 0;
+	pasteAt(srcId, x, y);
 	if (ownsSource) disposeSource(srcId);
 	return true;
 }
@@ -269,16 +292,16 @@ function disposeSource(srcId: SurfaceId): void {
 	if (renderer.surfaces.has(srcId)) renderer.surfaces.dispose(srcId);
 }
 
-/** Blits `srcId` at the top-left of a fresh doc-sized surface and commits it
- * as the new 'Pasted Layer'. */
-function pasteAt(srcId: SurfaceId): void {
+/** Blits `srcId` at (`x`, `y`) (default: top-left) of a fresh doc-sized
+ * surface and commits it as the new 'Pasted Layer'. */
+function pasteAt(srcId: SurfaceId, x = 0, y = 0): void {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return;
 	const surfaces = getEditorRenderer().surfaces;
 	const surfaceId = surfaces.create(doc.width, doc.height);
-	// TOP-LEFT — not centred. Anything that does not fit is clipped by the
-	// surface (that is the "keep canvas size" behaviour).
-	surfaces.blitRegion(srcId, surfaceId, 0, 0, 'normal', 1);
+	// Not centred. Anything that does not fit is clipped by the surface (that
+	// is the "keep canvas size" behaviour).
+	surfaces.blitRegion(srcId, surfaceId, x, y, 'normal', 1);
 	commitPasteLayer(surfaceId);
 }
 
@@ -398,8 +421,10 @@ function commitPasteLayer(surfaceId: SurfaceId): void {
 }
 
 /**
- * Pastes an OS-clipboard image (already decoded to a bitmap) as a new layer at
- * the TOP-LEFT of the active document. Closes the bitmap after upload. When
+ * Pastes an OS-clipboard image (already decoded to a bitmap) as a new layer:
+ * at the position of the last copy made here when it has that copy's size
+ * (it is that copy coming back through the system clipboard), else at the
+ * TOP-LEFT of the active document. Closes the bitmap after upload. When
  * the image is larger than the canvas the user is asked what to do first.
  */
 export function pasteBitmapAsLayer(bitmap: ImageBitmap): boolean {
@@ -414,6 +439,7 @@ export function pasteBitmapAsLayer(bitmap: ImageBitmap): boolean {
 	const w = bitmap.width;
 	const h = bitmap.height;
 	bitmap.close();
+	const origin = lastCopy && lastCopy.width === w && lastCopy.height === h ? lastCopy : null;
 	// The temporary surface is owned by this paste (disposed by placePastedImage).
-	return placePastedImage(srcId, w, h, true);
+	return placePastedImage(srcId, w, h, true, origin);
 }

@@ -11,13 +11,16 @@ import {
 	createNewDocument,
 	exportActiveDocument,
 	openFromClipboard,
-	openFromPicker
+	openFromPicker,
+	saveActiveDocument,
+	saveActiveDocumentAs
 } from './fileService';
 import type { ViewState } from '../core/document/ImageDocument';
 import { get } from 'svelte/store';
 import { checkerTheme } from '../state/view';
 import { addLayer, deleteLayer, duplicateLayer, flattenImage } from './layersService';
 import { importLayersFromPicker } from './importService';
+import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
 import { cancelFloatingMove } from '../state/moveTransform';
@@ -81,9 +84,16 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'file.save',
-			label: 'Save as PNG',
+			label: isDesktopApp() ? 'Save' : 'Save as PNG',
 			shortcut: 'Ctrl+S',
-			run: () => void exportActiveDocument('png'),
+			run: () => void saveActiveDocument(),
+			isEnabled: hasDoc
+		},
+		{
+			id: 'file.saveAs',
+			label: 'Save As…',
+			shortcut: 'Ctrl+Shift+S',
+			run: () => void saveActiveDocumentAs(),
 			isEnabled: hasDoc
 		},
 		{

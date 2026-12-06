@@ -58,6 +58,8 @@ interface SavedDoc {
 	layers: SavedLayer[];
 	active: boolean;
 	dirty: boolean;
+	/** Desktop app: the file the image belongs to (see ImageDocument.filePath). */
+	filePath?: string | null;
 }
 
 /**
@@ -159,7 +161,8 @@ async function serializeDoc(renderer: EditorRenderer, doc: ImageDocument): Promi
 		activeLayerIndex: Math.max(0, doc.indexOfLayer(doc.activeLayerId)),
 		layers,
 		active: documentRegistry.activeId === doc.id,
-		dirty: doc.dirty
+		dirty: doc.dirty,
+		filePath: doc.filePath
 	};
 }
 
@@ -479,6 +482,7 @@ async function buildDoc(renderer: EditorRenderer, record: SavedDoc): Promise<Ima
 		doc.layers = restoredLayers;
 		doc.activeLayerId = restoredLayers[Math.min(record.activeLayerIndex, restoredLayers.length - 1)].id;
 		doc.setDirty(record.dirty);
+		doc.filePath = typeof record.filePath === 'string' ? record.filePath : null;
 		return doc;
 	} catch {
 		return null;

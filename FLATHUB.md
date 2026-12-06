@@ -20,7 +20,45 @@ App-ID: **`io.github.Mtothexmax.paint-svelte`** (GitHub-gehostete Apps müssen
 `io.github.<user>.<name>` nutzen). Die Metainfo, das Desktop-File und das
 Icon müssen im Flatpak genau unter diesem Namen landen.
 
-## Was du selbst machen musst
+## Wo das Manifest hingehört – Schritt für Schritt
+
+Das Manifest gehört **nicht** in dieses Repo, sondern in deinen Fork von
+`flathub/flathub`.
+
+1. **Fork anlegen:** https://github.com/flathub/flathub öffnen → „Fork“. Den
+   Haken bei „Copy the master branch only“ **entfernen**, sonst fehlt der
+   Branch `new-pr`.
+2. **Fork klonen** (unter Linux/WSL, wo du auch baust):
+   ```bash
+   git clone --branch=new-pr https://github.com/Mtothexmax/flathub.git
+   ```
+3. **Eigenen Branch anlegen:**
+   ```bash
+   cd flathub
+   git checkout -b paint-svelte
+   ```
+4. **Manifest anlegen** – direkt im Hauptordner des Forks:
+   ```
+   flathub/io.github.Mtothexmax.paint-svelte.yml
+   ```
+   Der Dateiname entspricht genau der App-ID. Daneben nur, was das Manifest
+   braucht (z. B. die generierten `cargo-sources.json` / `node-sources.json`).
+   Das Manifest verweist auf dieses Repo (`https://github.com/Mtothexmax/paint.svelte`)
+   mit Tag und Commit-Hash und installiert Metainfo, Desktop-Datei und Icon
+   aus `packaging/linux/` bzw. `src-tauri/icons/`.
+5. **Commit, Push, Pull Request:** selbst formulierte Commit-Message,
+   `git push origin paint-svelte`, dann auf GitHub einen PR von
+   `Mtothexmax/flathub:paint-svelte` nach **`flathub/flathub:new-pr`** (nicht
+   `master`) öffnen. Titel, Beschreibung und KI-Offenlegung selbst schreiben.
+
+Nach der Annahme legt Flathub ein eigenes Repo
+`flathub/io.github.Mtothexmax.paint-svelte` an; Updates passieren dann dort.
+
+**Vorher:** Die Dateien in `packaging/linux/` und `LICENSE` müssen auf GitHub
+in einer getaggten Version liegen (z. B. `v0.3.2`), damit das Manifest sie
+referenzieren kann.
+
+## Was du dafür brauchst
 
 1. **Linux-Umgebung** mit `flatpak` und `flatpak-builder` (z. B. Ubuntu in WSL
    oder eine VM). Flathub-Builds laufen ohne Netzwerk, alle Quellen müssen im
