@@ -338,6 +338,12 @@ body {
 	background: rgba(60, 130, 255, 0.3);
 	color: #fff;
 }
+/* File ▸ Open Recent: the recent-images gallery as a wide flyout. */
+.sub-panel.recent-panel {
+	width: min(640px, 80vw);
+	max-width: none;
+	padding: 10px 12px;
+}
 .sub-panel {
 	left: calc(100% + 2px);
 	top: -6px;

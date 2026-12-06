@@ -2,6 +2,8 @@
 	// Layer: components. Renders the declarative menu tree; reads command
 	// metadata (label/shortcut/enabled) from the CommandRegistry. Every entry
 	// shows a small icon.
+	import RecentGallery from '../start/RecentGallery.svelte';
+	import { recentImages } from '../../state/recent';
 	import { onMount } from 'svelte';
 	import { menus, adjustmentGroups } from '../../services/menuService';
 	import { commands } from '../../services/commandRegistry';
@@ -274,6 +276,37 @@
 								</span>
 								{#if commands.shortcut(entry.parts[0].commandId)}
 									<span class="menu-shortcut">{commands.shortcut(entry.parts[0].commandId)}</span>
+								{/if}
+							</div>
+						{:else if entry.type === 'recent'}
+							{@const subKey = menu.label + '/Open Recent'}
+							<div
+								class="sub-holder"
+								role="group"
+								onpointerenter={() => ($recentImages.length ? (openSub = subKey) : null)}
+								onpointerleave={() => (openSub = null)}
+							>
+								<button
+									class="menu-item"
+									class:open={openSub === subKey}
+									class:disabled={!$recentImages.length}
+									disabled={!$recentImages.length}
+									onclick={() => openSubmenu(subKey)}
+								>
+									<span class="menu-ic">🕘</span>
+									<span class="menu-text">Open Recent</span>
+									<span class="menu-chevron">▸</span>
+								</button>
+								{#if openSub === subKey}
+									<div class="menu-panel sub-panel recent-panel">
+										<RecentGallery
+											inMenu
+											onDone={() => {
+												openMenu = null;
+												openSub = null;
+											}}
+										/>
+									</div>
 								{/if}
 							</div>
 						{:else if entry.type === 'submenu'}

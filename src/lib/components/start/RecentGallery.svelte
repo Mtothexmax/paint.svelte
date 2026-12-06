@@ -18,8 +18,18 @@
 	import GridIcon from '@material-symbols/svg-400/rounded/grid_view.svg';
 	import ListIcon from '@material-symbols/svg-400/rounded/view_list.svg';
 
+	interface Props {
+		/** Shown inside File ▸ Open Recent: always expanded (no fold toggle),
+		 * and `onDone` closes the menu after opening something. */
+		inMenu?: boolean;
+		onDone?: () => void;
+	}
+	let { inMenu = false, onDone }: Props = $props();
+	const collapsed = $derived(!inMenu && $recentCollapsed);
+
 	/** Open dialog started in the folder of `item`. */
 	function browseFolder(item: RecentImage): void {
+		onDone?.();
 		openFromPicker(dirName(item.path));
 	}
 
@@ -29,24 +39,29 @@
 			showToast(`“${item.name}” no longer exists — removed from the list.`);
 			return;
 		}
+		onDone?.();
 		await openPaths([item.path]);
 	}
 </script>
 
 {#if $recentImages.length > 0}
-	<section class="rg" aria-label="Recent images">
+	<section class="rg" class:rg-menu={inMenu} aria-label="Recent images">
 		<div class="rg-head">
-			<button
-				type="button"
-				class="rg-toggle"
-				aria-expanded={!$recentCollapsed}
-				onclick={() => recentCollapsed.set(!$recentCollapsed)}
-			>
-				<span class="rg-chevron" class:closed={$recentCollapsed} aria-hidden="true">▾</span>
-				Recent images
-				<span class="rg-count">{$recentImages.length}</span>
-			</button>
-			{#if !$recentCollapsed}
+			{#if inMenu}
+				<span class="rg-toggle rg-title">Recent images <span class="rg-count">{$recentImages.length}</span></span>
+			{:else}
+				<button
+					type="button"
+					class="rg-toggle"
+					aria-expanded={!$recentCollapsed}
+					onclick={() => recentCollapsed.set(!$recentCollapsed)}
+				>
+					<span class="rg-chevron" class:closed={$recentCollapsed} aria-hidden="true">▾</span>
+					Recent images
+					<span class="rg-count">{$recentImages.length}</span>
+				</button>
+			{/if}
+			{#if !collapsed}
 				<span class="rg-tools">
 					<button
 						type="button"
@@ -72,7 +87,7 @@
 				</span>
 			{/if}
 		</div>
-		{#if !$recentCollapsed && $recentNamesOnly}
+		{#if !collapsed && $recentNamesOnly}
 			<ul class="rg-list">
 				{#each $recentImages as item (item.path)}
 					<li class="rg-row">
@@ -97,7 +112,7 @@
 					</li>
 				{/each}
 			</ul>
-		{:else if !$recentCollapsed}
+		{:else if !collapsed}
 			<ul class="rg-grid">
 				{#each $recentImages as item (item.path)}
 					<li class="rg-item">
@@ -134,6 +149,13 @@
 		max-width: 860px;
 		-webkit-user-select: none;
 		user-select: none;
+	}
+	.rg-title {
+		cursor: default;
+	}
+	.rg-menu .rg-grid,
+	.rg-menu .rg-list {
+		max-height: 60vh;
 	}
 	.rg-head {
 		display: flex;

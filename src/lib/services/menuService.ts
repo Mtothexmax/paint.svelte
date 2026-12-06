@@ -24,6 +24,8 @@ export type MenuEntry =
 	| { type: 'disabled'; label: string; shortcut?: string }
 	| { type: 'separator' }
 	| { type: 'submenu'; label: string; entries: MenuEntry[] }
+	/** Desktop app: File ▸ Open Recent — a flyout with the recent-images gallery. */
+	| { type: 'recent' }
 	/** One row with several inline buttons, e.g. "Save as PNG / JPG". */
 	| { type: 'split'; icon?: string; parts: { commandId: string; label: string }[] };
 
@@ -92,6 +94,7 @@ const FILE_MENU: MenuDef = {
 		{ type: 'command', commandId: 'file.new' },
 		{ type: 'command', commandId: 'file.newFromClipboard' },
 		{ type: 'command', commandId: 'file.open' },
+		...(isDesktopApp() ? ([{ type: 'recent' }] satisfies MenuEntry[]) : []),
 		{ type: 'command', commandId: 'file.importLayers' },
 		{ type: 'separator' },
 		// Desktop app: Save writes back to the opened file, Save As picks one.
