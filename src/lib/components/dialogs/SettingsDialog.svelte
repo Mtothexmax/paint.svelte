@@ -9,6 +9,8 @@
 	import { commands } from '../../services/commandRegistry';
 	import { layoutMode, setLayoutMode } from '../../state/mobile';
 	import { checkerTheme } from '../../state/view';
+	import { showRecentImages } from '../../state/recent';
+	import { isDesktopApp } from '../../platform/desktopFiles';
 	import favicon from '$lib/assets/favicon.svg';
 
 	type Tab = 'general' | 'privacy' | 'about';
@@ -47,6 +49,14 @@
 					<SegButton on={$layoutMode === 'mobile'} onclick={() => setLayoutMode('mobile')} label="Mobile" />
 				</div>
 				<p class="st-hint">Automatic uses the phone layout on phones and in the Android app.</p>
+
+				{#if isDesktopApp()}
+					<h2>Start screen</h2>
+					<label class="st-check">
+						<input type="checkbox" bind:checked={$showRecentImages} />
+						Show recently opened images
+					</label>
+				{/if}
 
 				<h2>Transparency checkerboard</h2>
 				<div class="seg" role="group" aria-label="Checkerboard">
@@ -140,6 +150,12 @@
 		margin: 6px 0 0;
 		font-size: 11px;
 		color: #7d828c;
+	}
+	.st-check {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		cursor: pointer;
 	}
 	.st-privacy {
 		width: 100%;

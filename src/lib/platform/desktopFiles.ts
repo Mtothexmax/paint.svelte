@@ -109,6 +109,15 @@ export async function readPathAsFile(path: string): Promise<File> {
 	return new File([bytes], baseName(path), { type });
 }
 
+/** Whether a file exists at `path` (desktop app). */
+export async function pathExists(path: string): Promise<boolean> {
+	try {
+		return (await mustTauri().invoke('path_exists', { path })) as boolean;
+	} catch {
+		return false;
+	}
+}
+
 /** Writes `blob` to `path`, replacing the file. */
 export async function writePath(path: string, blob: Blob): Promise<void> {
 	const bytes = new Uint8Array(await blob.arrayBuffer());

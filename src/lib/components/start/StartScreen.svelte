@@ -3,6 +3,11 @@
 	import { openFromPicker, openFiles, openFromClipboard, createNewDocument } from '../../services/fileService';
 	import { openDialog } from '../../services/dialogService';
 	import { sessionRestore } from '../../services/sessionService';
+	import { isDesktopApp } from '../../platform/desktopFiles';
+	import { showRecentImages } from '../../state/recent';
+	import RecentGallery from './RecentGallery.svelte';
+
+	const desktop = isDesktopApp();
 
 	let dragging = $state(false);
 
@@ -64,6 +69,10 @@
 		<button class="btn-secondary" onclick={() => void openFromClipboard()}>From Clipboard…</button>
 		<button class="btn-secondary" onclick={() => openFromPicker()}>Open…</button>
 	</div>
+
+	{#if desktop && $showRecentImages}
+		<RecentGallery />
+	{/if}
 
 </div>
 {/if}

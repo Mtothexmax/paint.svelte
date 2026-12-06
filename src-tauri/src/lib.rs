@@ -127,6 +127,11 @@ mod files {
   }
 
   #[tauri::command]
+  pub fn path_exists(path: String) -> bool {
+    Path::new(&path).is_file()
+  }
+
+  #[tauri::command]
   pub fn read_file(path: String) -> Result<tauri::ipc::Response, String> {
     std::fs::read(&path)
       .map(tauri::ipc::Response::new)
@@ -248,6 +253,7 @@ pub fn run() {
       downloads::save_download,
       files::take_open_paths,
       files::read_file,
+      files::path_exists,
       files::write_file,
       files::pick_open_files,
       files::pick_save_file

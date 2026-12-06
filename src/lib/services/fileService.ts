@@ -26,6 +26,7 @@ import { openDialog, type CloseConfirmPayload, type ConfirmPayload } from './dia
 import { fitView } from '../render/Viewport';
 import { deviceMaxTextureSize } from './device';
 import { showNotice, showToast } from '../state/ui';
+import { makeThumbnail, rememberRecent } from '../state/recent';
 import { cancelFloatingMove } from '../state/moveTransform';
 
 export interface NewCanvasRequest {
@@ -194,6 +195,9 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
 			const w = bitmap.width;
 			const h = bitmap.height;
 			const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
+			// Desktop app: a file opened by path joins the start-screen gallery.
+			const path = paths?.[index];
+			if (path) rememberRecent(path, file.name || baseName(path), makeThumbnail(bitmap, w, h));
 			// The texture now owns a copy; the bitmap can be released.
 			bitmap.close();
 			const doc = new ImageDocument({
@@ -360,8 +364,9 @@ export async function saveActiveDocumentAs(): Promise<boolean> {
 
 async function writeDocument(doc: ImageDocument, path: string, format: SaveFormat): Promise<boolean> {
 	const renderer = await rendererReady;
+	let blob: Blob;
 	try {
-		const blob = await encodeDocument(renderer, doc, format);
+		blob = await encodeDocument(renderer, doc, format);
 		await writePath(path, blob);
 	} catch (err) {
 		console.error(err);
@@ -371,6 +376,12 @@ async function writeDocument(doc: ImageDocument, path: string, format: SaveForma
 	doc.filePath = path;
 	doc.name = baseName(path);
 	doc.markSaved();
+	void createImageBitmap(blob)
+		.then((bmp) => {
+			rememberRecent(path, baseName(path), makeThumbnail(bmp, bmp.width, bmp.height));
+			bmp.close();
+		})
+		.catch(() => rememberRecent(path, baseName(path), ''));
 	documentRegistry.notifyChange(doc);
 	showNotice(`Saved ${baseName(path)}`);
 	return true;
