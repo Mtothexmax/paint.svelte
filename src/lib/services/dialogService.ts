@@ -14,6 +14,7 @@ export type DialogKind =
 	| 'paste'
 	| 'closeConfirm'
 	| 'svgSize'
+	| 'updateSelection'
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
 	| 'aiDocShadow'

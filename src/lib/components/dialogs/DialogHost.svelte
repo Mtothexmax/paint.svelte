@@ -20,6 +20,7 @@
 	const PasteDialog = () => import('./PasteDialog.svelte');
 	const CloseConfirmDialog = () => import('./CloseConfirmDialog.svelte');
 	const SvgSizeDialog = () => import('./SvgSizeDialog.svelte');
+	const UpdateSelectionDialog = () => import('./UpdateSelectionDialog.svelte');
 	const CurvesDialog = () => import('./CurvesDialog.svelte');
 	const LevelsDialog = () => import('./LevelsDialog.svelte');
 	const AiBackgroundRemovalDialog = () => import('./AiBackgroundRemovalDialog.svelte');
@@ -57,6 +58,8 @@
 	{#await CloseConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'svgSize'}
 	{#await SvgSizeDialog() then m}<m.default />{/await}
+{:else if $dialog.kind === 'updateSelection'}
+	{#await UpdateSelectionDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'aiBackgroundRemoval'}
 	{#await AiBackgroundRemovalDialog() then m}
 		<m.default payload={$dialog.payload as AiBackgroundRemovalPayload} />

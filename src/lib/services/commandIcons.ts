@@ -31,6 +31,7 @@ const STATIC_ICONS: Record<string, string> = {
 	'edit.selectAll': '⌗',
 	'edit.deselect': '✕',
 	'edit.invertSelection': '⇄',
+	'edit.updateSelection': '⬚',
 	'edit.delete': '⌫',
 	'layers.add': '➕',
 	'layers.duplicate': '⧉',

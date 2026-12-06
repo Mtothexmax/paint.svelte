@@ -150,6 +150,7 @@ function editMenu(c: EffectCatalog | null): MenuDef {
 			{ type: 'command', commandId: 'edit.selectAll' },
 			{ type: 'command', commandId: 'edit.deselect' },
 			{ type: 'command', commandId: 'edit.invertSelection' },
+			{ type: 'command', commandId: 'edit.updateSelection' },
 			{ type: 'command', commandId: 'edit.delete' },
 			// an effect command: only exists once the catalog has loaded
 			...(c?.byId.has('contentAwareFill') ? [{ type: 'command' as const, commandId: 'effects.contentAwareFill' }] : [])

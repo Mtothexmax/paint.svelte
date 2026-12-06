@@ -251,6 +251,15 @@ export function registerBuiltinCommands(): void {
 			isEnabled: () => !!documentRegistry.active?.selection.active
 		},
 		{
+			id: 'edit.updateSelection',
+			label: 'Update Selection…',
+			run: () => {
+				cancelFloatingMove();
+				openDialog('updateSelection');
+			},
+			isEnabled: () => !!documentRegistry.active?.selection.active
+		},
+		{
 			id: 'image.cropToSelection',
 			label: 'Crop to Selection',
 			run: () => {

@@ -629,6 +629,13 @@
 			>
 				✂ Crop to Selection
 			</button>
+			<button
+				class="tb-btn"
+				title="Expand or shrink the selection by a number of pixels"
+				onclick={() => commands.run('edit.updateSelection')}
+			>
+				⬚ Update Selection
+			</button>
 		{/if}
 	{:else if isText}
 		<span class="aa-label">Font:</span>
@@ -764,9 +771,6 @@
 				label="Global"
 			/>
 		</div>
-		<span class="hint" title="Tolerance and flood mode are shared with the paint bucket">
-			Shared with the paint bucket.
-		</span>
 		{#if $selectionActive}
 			<button
 				class="tb-btn primary"
@@ -774,6 +778,13 @@
 				onclick={() => commands.run('image.cropToSelection')}
 			>
 				✂ Crop to Selection
+			</button>
+			<button
+				class="tb-btn"
+				title="Expand or shrink the selection by a number of pixels"
+				onclick={() => commands.run('edit.updateSelection')}
+			>
+				⬚ Update Selection
 			</button>
 		{/if}
 	{:else if isShape}
@@ -978,6 +989,13 @@
 			>
 				✂ Crop to Selection
 			</button>
+			<button
+				class="tb-btn"
+				title="Expand or shrink the selection by a number of pixels"
+				onclick={() => commands.run('edit.updateSelection')}
+			>
+				⬚ Update Selection
+			</button>
 		{/if}
 	{:else if isMoveSelection}
 		<span class="hint">Drag inside the selection to move its outline.</span>
@@ -988,6 +1006,13 @@
 				onclick={() => commands.run('image.cropToSelection')}
 			>
 				✂ Crop to Selection
+			</button>
+			<button
+				class="tb-btn"
+				title="Expand or shrink the selection by a number of pixels"
+				onclick={() => commands.run('edit.updateSelection')}
+			>
+				⬚ Update Selection
 			</button>
 		{/if}
 	{:else}

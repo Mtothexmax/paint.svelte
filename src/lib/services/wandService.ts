@@ -4,6 +4,11 @@
 // (mask-authoritative) selection like add/subtract shapes produce, so ants,
 // move, delete and effects all work unchanged. Selections are not undoable
 // in this app (same as the shape tools).
+//
+// Live re-apply (Paint.NET): while the last wand selection is still the
+// current selection (same document and layer pixels, nothing selected since),
+// changing tolerance or flood mode rebuilds it from its original click —
+// combined with the selection as it was BEFORE that click for add/subtract.
 
 import { get } from 'svelte/store';
 import { documentRegistry } from '../core/document/registry';
@@ -11,7 +16,41 @@ import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { buildFillMaskSurface, maskHasContent } from '../render/fill';
 import { boundsOfLoops, subtractMasks, unionMasks } from '../render/selection';
 import type { SelectionMode } from '../state/ui';
-import { fillTolerance, fillFloodMode } from '../state/fill';
+import { fillTolerance, fillFloodMode, type FloodMode } from '../state/fill';
+import type { SurfaceId } from '../core/layers/Layer';
+import type { SelectionModel } from '../core/selection/SelectionModel';
+
+interface WandRecord {
+	docId: string;
+	layerId: string;
+	/** Layer pixels the wand sampled (a stroke/fill since makes it stale). */
+	layerSurfaceId: SurfaceId;
+	seedX: number;
+	seedY: number;
+	selMode: SelectionMode;
+	/** Add/subtract: the selection mask before the click (owned here). */
+	baseMaskId: SurfaceId | null;
+	/** The selection mask this wand click produced. */
+	resultMaskId: SurfaceId;
+	/** Its outline array: every other selection change replaces it (the mask
+	 * surface itself is pooled and can be rewritten in place). */
+	resultLoops: SelectionModel['outlineLoops'];
+	tolerance: number;
+	floodMode: FloodMode;
+}
+
+let lastWand: WandRecord | null = null;
+
+/** Forgets the live wand selection, releasing its kept base mask. */
+function dropLastWand(): void {
+	const rec = lastWand;
+	lastWand = null;
+	if (!rec?.baseMaskId || !hasEditorRenderer()) return;
+	const doc = documentRegistry.getById(rec.docId);
+	const surfaces = getEditorRenderer().surfaces;
+	if (doc?.selection.maskId === rec.baseMaskId) return;
+	if (surfaces.has(rec.baseMaskId)) surfaces.dispose(rec.baseMaskId);
+}
 
 /**
  * Wand outcome (drives the canvas notice):
@@ -37,6 +76,7 @@ export function applyWandSelection(seedX: number, seedY: number, mode: Selection
 	const x = Math.floor(seedX);
 	const y = Math.floor(seedY);
 	if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) return 'out-of-bounds';
+	dropLastWand();
 
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
@@ -44,7 +84,46 @@ export function applyWandSelection(seedX: number, seedY: number, mode: Selection
 	const floodMode = get(fillFloodMode);
 	console.info('[wand]', `click=(${x},${y}) tol=${tolerance} mode=${floodMode} selMode=${mode}`);
 
-	const wandMask = buildFillMaskSurface(renderer, layer.surfaceId, doc.width, doc.height, {
+	const sel = doc.selection;
+	const hasCurrent = !!(sel.active && sel.maskId && surfaces.has(sel.maskId));
+	if (mode === 'subtract' && !hasCurrent) return 'no-selection';
+	const baseMaskId = mode !== 'replace' && hasCurrent ? sel.maskId : null;
+
+	const wandMask = buildWandMask(layer.surfaceId, x, y, tolerance, floodMode);
+	if (wandMask === 'failed' || wandMask === 'empty') return wandMask;
+
+	const previous = sel.maskId;
+	const result = combineAndCommit(wandMask, baseMaskId, mode);
+	// The pre-click mask is kept for add/subtract (live re-apply needs it);
+	// a replaced one is released.
+	if (!baseMaskId && previous && previous !== result && surfaces.has(previous)) surfaces.dispose(previous);
+	lastWand = {
+		docId: doc.id,
+		layerId: layer.id,
+		layerSurfaceId: layer.surfaceId,
+		seedX: x,
+		seedY: y,
+		selMode: mode,
+		baseMaskId,
+		resultMaskId: result,
+		resultLoops: sel.outlineLoops,
+		tolerance,
+		floodMode
+	};
+	return 'ok';
+}
+
+/** The flood region at (x, y) of `layerSurfaceId` as a mask surface. */
+function buildWandMask(
+	layerSurfaceId: SurfaceId,
+	x: number,
+	y: number,
+	tolerance: number,
+	floodMode: FloodMode
+): SurfaceId | 'failed' | 'empty' {
+	const doc = documentRegistry.active!;
+	const renderer = getEditorRenderer();
+	const wandMask = buildFillMaskSurface(renderer, layerSurfaceId, doc.width, doc.height, {
 		x,
 		y,
 		tolerance,
@@ -52,56 +131,94 @@ export function applyWandSelection(seedX: number, seedY: number, mode: Selection
 	});
 	if (!wandMask) return 'failed';
 	if (!maskHasContent(renderer, wandMask, doc.width, doc.height)) {
-		surfaces.dispose(wandMask);
+		renderer.surfaces.dispose(wandMask);
 		return 'empty';
 	}
+	return wandMask;
+}
 
-	const sel = doc.selection;
-	const hasCurrent = sel.active && sel.maskId && surfaces.has(sel.maskId);
-	if (mode === 'subtract' && !hasCurrent) {
+/**
+ * Makes `wandMask` (owned; consumed) the selection — alone, or added to /
+ * subtracted from `baseMaskId` (left untouched). Returns the new mask id.
+ */
+function combineAndCommit(wandMask: SurfaceId, baseMaskId: SurfaceId | null, mode: SelectionMode): SurfaceId {
+	const doc = documentRegistry.active!;
+	const renderer = getEditorRenderer();
+	const surfaces = renderer.surfaces;
+	let maskId = wandMask;
+	if (baseMaskId) {
+		maskId =
+			mode === 'add'
+				? unionMasks(surfaces, baseMaskId, wandMask, doc.width, doc.height)
+				: subtractMasks(surfaces, baseMaskId, wandMask, doc.width, doc.height);
 		surfaces.dispose(wandMask);
-		return 'no-selection';
 	}
-
-	if (mode === 'replace' || !hasCurrent) {
-		const cur = sel.maskId;
-		sel.maskId = wandMask;
-		sel.active = true;
-		sel.kind = 'lasso';
-		sel.rect = null;
-		sel.points = null;
-		sel.composite = true;
-		sel.inverted = false;
-		sel.outlineLoops = renderer.computeMaskOutline(wandMask, doc.width, doc.height);
-		sel.bounds = sel.outlineLoops.length ? boundsOfLoops(sel.outlineLoops) : null;
-		renderer.refreshActiveSelection();
-		documentRegistry.notifyChange(doc);
-		if (cur && cur !== wandMask && surfaces.has(cur)) surfaces.dispose(cur);
-		return 'ok';
-	}
-
-	const cur = sel.maskId!;
-	const combined =
-		mode === 'add'
-			? unionMasks(surfaces, cur, wandMask, doc.width, doc.height)
-			: subtractMasks(surfaces, cur, wandMask, doc.width, doc.height);
-	surfaces.dispose(wandMask);
-	sel.maskId = combined;
+	const sel = doc.selection;
+	sel.maskId = maskId;
 	sel.active = true;
-	sel.composite = true;
-	sel.inverted = false;
+	sel.kind = 'lasso';
 	sel.rect = null;
 	sel.points = null;
-	sel.outlineLoops = renderer.computeMaskOutline(combined, doc.width, doc.height);
+	sel.composite = true;
+	sel.inverted = false;
+	sel.outlineLoops = renderer.computeMaskOutline(maskId, doc.width, doc.height);
 	sel.bounds = sel.outlineLoops.length ? boundsOfLoops(sel.outlineLoops) : null;
+	// A subtract that empties the selection leaves no ants — drop it cleanly.
+	if (mode === 'subtract' && !sel.outlineLoops.length) sel.active = false;
 	renderer.refreshActiveSelection();
 	documentRegistry.notifyChange(doc);
-	if (cur !== combined && surfaces.has(cur)) surfaces.dispose(cur);
-	// A subtract that empties the selection leaves no ants — drop it cleanly.
-	if (mode === 'subtract' && !sel.outlineLoops.length) {
-		sel.active = false;
-		renderer.refreshActiveSelection();
-		documentRegistry.notifyChange(doc);
-	}
-	return 'ok';
+	return maskId;
 }
+
+/**
+ * Rebuilds the live wand selection with the CURRENT tolerance / flood mode.
+ * No-op (and the record is dropped) once it is no longer the current
+ * selection: another selection, deselect, painted layer, other doc/layer.
+ */
+export function reapplyLastWand(): boolean {
+	const rec = lastWand;
+	if (!rec || !hasEditorRenderer()) return false;
+	const doc = documentRegistry.active;
+	const layer = doc?.layers.find((l) => l.id === rec.layerId);
+	const sel = doc?.selection;
+	const current =
+		doc &&
+		doc.id === rec.docId &&
+		layer &&
+		layer.surfaceId === rec.layerSurfaceId &&
+		sel &&
+		sel.maskId === rec.resultMaskId &&
+		sel.outlineLoops === rec.resultLoops &&
+		sel.composite &&
+		(sel.active || rec.selMode === 'subtract');
+	if (!current) {
+		dropLastWand();
+		return false;
+	}
+	const tolerance = get(fillTolerance);
+	const floodMode = get(fillFloodMode);
+	if (tolerance === rec.tolerance && floodMode === rec.floodMode) return true;
+	const surfaces = getEditorRenderer().surfaces;
+	if (rec.baseMaskId && !surfaces.has(rec.baseMaskId)) {
+		dropLastWand();
+		return false;
+	}
+	const wandMask = buildWandMask(layer.surfaceId, rec.seedX, rec.seedY, tolerance, floodMode);
+	if (wandMask === 'failed' || wandMask === 'empty') return false;
+	const stale = rec.resultMaskId;
+	rec.resultMaskId = combineAndCommit(wandMask, rec.baseMaskId, rec.selMode);
+	rec.resultLoops = sel.outlineLoops;
+	rec.tolerance = tolerance;
+	rec.floodMode = floodMode;
+	if (stale !== rec.resultMaskId && stale !== rec.baseMaskId && surfaces.has(stale)) surfaces.dispose(stale);
+	return true;
+}
+
+// Tolerance / flood-mode edits live-update the last wand selection (no-op
+// when there is none — including the immediate subscribe call).
+fillTolerance.subscribe(() => {
+	reapplyLastWand();
+});
+fillFloodMode.subscribe(() => {
+	reapplyLastWand();
+});
