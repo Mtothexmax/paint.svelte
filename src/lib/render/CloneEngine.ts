@@ -14,7 +14,7 @@
 //   and, on release, filled from its surroundings by Content-Aware Fill.
 // heal/spot read back only the painted region (plus context) on release.
 
-import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
+import { CanvasSource, Container, Mesh, MeshGeometry, Sprite, Texture } from 'pixi.js';
 import type { Point } from '../core/geometry';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
@@ -86,6 +86,26 @@ export function stampDabTexture(size: number, hardness: number): Texture {
 		}
 	}
 	return tex;
+}
+
+/**
+ * The source texture shifted by `offset`, drawn over the target-space box
+ * (x0, y0)–(x1, y1). Unlike a Sprite it also covers parts of the box whose
+ * source lies OUTSIDE the image: the texture is clamped there, so the edge
+ * pixels are stretched instead of copying transparency.
+ */
+export function clampedSourceQuad(texture: Texture, offset: Point, x0: number, y0: number, x1: number, y1: number): Mesh {
+	texture.source.addressMode = 'clamp-to-edge';
+	const tw = texture.width;
+	const th = texture.height;
+	const u = (x: number) => (x - offset.x) / tw;
+	const v = (y: number) => (y - offset.y) / th;
+	const geometry = new MeshGeometry({
+		positions: new Float32Array([x0, y0, x1, y0, x1, y1, x0, y1]),
+		uvs: new Float32Array([u(x0), v(y0), u(x1), v(y0), u(x1), v(y1), u(x0), v(y1)]),
+		indices: new Uint32Array([0, 1, 2, 0, 2, 3])
+	});
+	return new Mesh({ geometry, texture });
 }
 
 export type CloneBeginResult = 'ok' | 'no-source' | 'busy' | 'none';
@@ -213,17 +233,26 @@ export class CloneEngine {
 			dabTint.alpha = 0.35 * s.opacity;
 			this.renderClipped(this.workId, dabTint);
 		} else {
-			const src = new Sprite(surfaces.getTexture(this.sourceId));
-			src.position.set(this.offset.x, this.offset.y);
+			const half = s.size / 2 + 2;
+			const src = clampedSourceQuad(
+				surfaces.getTexture(this.sourceId),
+				this.offset,
+				dab.x - half,
+				dab.y - half,
+				dab.x + half,
+				dab.y + half
+			);
 			const mask = new Sprite(stampDabTexture(s.size, s.hardness));
 			mask.anchor.set(0.5, 0.5);
 			mask.position.set(dab.x, dab.y);
 			mask.alpha = s.opacity;
 			const inner = new Container();
+			const geometry = src.geometry;
 			inner.addChild(src);
 			inner.addChild(mask);
 			inner.mask = mask;
 			this.renderClipped(this.workId, inner);
+			geometry.destroy();
 		}
 		if (this.covId && surfaces.has(this.covId)) {
 			const cov = new Sprite(stampDabTexture(s.size, s.hardness));
@@ -342,10 +371,11 @@ export class CloneEngine {
 				// The source as it lands on the target (no dab blending).
 				const shifted = surfaces.create(W, H);
 				temps.push(shifted);
-				const spr = new Sprite(surfaces.getTexture(job.sourceId));
-				spr.position.set(job.offset.x, job.offset.y);
-				surfaces.renderInto(surfaces.getTexture(shifted), spr, true);
-				spr.destroy();
+				const quad = clampedSourceQuad(surfaces.getTexture(job.sourceId), job.offset, 0, 0, W, H);
+				const geometry = quad.geometry;
+				surfaces.renderInto(surfaces.getTexture(shifted), quad, true);
+				quad.destroy();
+				geometry.destroy();
 				healed = caf.matchSurroundings(before, read(shifted), mask, rw, rh);
 			} else {
 				healed = await caf.default.compute!(
