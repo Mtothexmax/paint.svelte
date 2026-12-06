@@ -10,10 +10,12 @@
 		title?: string;
 		/** Width of the value slot in characters (keeps the button steady). */
 		valueChars?: number;
+		/** Minimum width of the label in characters (for labels that change). */
+		labelChars?: number;
 		panelWidth?: number;
 		children: Snippet;
 	}
-	let { label, value, title, valueChars = 5, panelWidth = 300, children }: Props = $props();
+	let { label, value, title, valueChars = 5, labelChars = 0, panelWidth = 300, children }: Props = $props();
 
 	let open = $state(false);
 	let btn: HTMLButtonElement | undefined = $state();
@@ -61,7 +63,8 @@
 	{title}
 	onclick={toggle}
 >
-	{label} <span class="tmb-val" style="min-width:{valueChars}ch">{value}</span> ▾
+	<span class="tmb-label" style="min-width:{labelChars}ch">{label}</span>
+	<span class="tmb-val" style="min-width:{valueChars}ch">{value}</span> ▾
 </button>
 
 {#if open}
@@ -80,6 +83,10 @@
 	.tmb-btn {
 		flex: 0 0 auto;
 		white-space: nowrap;
+	}
+	.tmb-label {
+		display: inline-block;
+		text-align: left;
 	}
 	.tmb-val {
 		display: inline-block;

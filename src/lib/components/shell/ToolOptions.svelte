@@ -553,9 +553,10 @@
 				<ExposureMenu />
 			{:else if $brushMode === 'warp'}
 				<ToolMenuButton
-					label="Warp"
-					value="{WARP_LABELS[$brushWarpMode]} {$brushWarpStrength}%"
-					valueChars={11}
+					label={WARP_LABELS[$brushWarpMode]}
+					labelChars={7}
+					value="{$brushWarpStrength}%"
+					valueChars={5}
 					title="Warp settings: what the brush does and how strongly"
 				>
 					<div class="seg" role="group" aria-label="Warp mode">
