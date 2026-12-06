@@ -13,7 +13,8 @@ import {
 	openFromClipboard,
 	openFromPicker,
 	saveActiveDocument,
-	saveActiveDocumentAs
+	saveActiveDocumentAs,
+	revertActiveDocument
 } from './fileService';
 import type { ViewState } from '../core/document/ImageDocument';
 import { get } from 'svelte/store';
@@ -101,6 +102,13 @@ export function registerBuiltinCommands(): void {
 			label: 'Save as JPG',
 			run: () => void exportActiveDocument('jpg'),
 			isEnabled: hasDoc
+		},
+		{
+			id: 'file.revert',
+			label: 'Revert…',
+			run: () => void revertActiveDocument(),
+			// Only images that belong to a file on disk (desktop app).
+			isEnabled: () => !!documentRegistry.active?.filePath
 		},
 		{
 			id: 'file.copyPath',

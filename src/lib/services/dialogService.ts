@@ -16,6 +16,7 @@ export type DialogKind =
 	| 'svgSize'
 	| 'updateSelection'
 	| 'settings'
+	| 'confirm'
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
 	| 'aiDocShadow'
@@ -25,6 +26,15 @@ export type DialogKind =
 export interface DialogState {
 	kind: DialogKind;
 	payload?: unknown;
+}
+
+/** Payload for the generic 'confirm' dialog. */
+export interface ConfirmPayload {
+	title: string;
+	message: string;
+	detail?: string;
+	confirmLabel: string;
+	onConfirm: () => void | Promise<void>;
 }
 
 /** Payload for the generic 'effect' dialog: which registered effect to run. */

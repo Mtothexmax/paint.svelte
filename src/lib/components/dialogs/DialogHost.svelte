@@ -22,6 +22,7 @@
 	const SvgSizeDialog = () => import('./SvgSizeDialog.svelte');
 	const UpdateSelectionDialog = () => import('./UpdateSelectionDialog.svelte');
 	const SettingsDialog = () => import('./SettingsDialog.svelte');
+	const ConfirmDialog = () => import('./ConfirmDialog.svelte');
 	const CurvesDialog = () => import('./CurvesDialog.svelte');
 	const LevelsDialog = () => import('./LevelsDialog.svelte');
 	const AiBackgroundRemovalDialog = () => import('./AiBackgroundRemovalDialog.svelte');
@@ -59,6 +60,8 @@
 	{#await CloseConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'svgSize'}
 	{#await SvgSizeDialog() then m}<m.default />{/await}
+{:else if $dialog.kind === 'confirm'}
+	{#await ConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'settings'}
 	{#await SettingsDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'updateSelection'}

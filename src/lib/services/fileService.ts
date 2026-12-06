@@ -22,10 +22,10 @@ import { decodeClipboardImageBlob } from './clipboardService';
 import { decodeSvgFile, isSvgFile } from './importService';
 import { rendererReady, getEditorRenderer } from '../render/EditorRenderer';
 import type { SurfaceId } from '../core/layers/Layer';
-import { openDialog, type CloseConfirmPayload } from './dialogService';
+import { openDialog, type CloseConfirmPayload, type ConfirmPayload } from './dialogService';
 import { fitView } from '../render/Viewport';
 import { deviceMaxTextureSize } from './device';
-import { showNotice } from '../state/ui';
+import { showNotice, showToast } from '../state/ui';
 import { cancelFloatingMove } from '../state/moveTransform';
 
 export interface NewCanvasRequest {
@@ -120,6 +120,43 @@ export async function openPaths(paths: string[]): Promise<void> {
 	}
 	if (unreadable) showNotice(`Could not read ${unreadable} file(s).`, 'error');
 	if (files.length) await openFiles(files, filePaths);
+}
+
+/**
+ * File ▸ Revert (desktop app): reloads the active image from its file on
+ * disk, discarding every change and the undo history. Asks first; does
+ * nothing (with a hint) when the file no longer exists. The reloaded image
+ * keeps the tab position.
+ */
+export async function revertActiveDocument(): Promise<void> {
+	const doc = documentRegistry.active;
+	const path = doc?.filePath;
+	if (!doc || !path || !isDesktopApp()) return;
+	let file: File;
+	try {
+		file = await readPathAsFile(path);
+	} catch {
+		showToast(`Cannot revert: “${baseName(path)}” no longer exists or cannot be read.`);
+		return;
+	}
+	openDialog('confirm', {
+		title: 'Revert',
+		message: `Reload “${baseName(path)}” from disk?`,
+		detail: 'All changes and the undo history of this image are lost.',
+		confirmLabel: 'Revert',
+		onConfirm: async () => {
+			if (!documentRegistry.getById(doc.id)) return;
+			const index = documentRegistry.indexOf(doc.id);
+			const before = new Set(documentRegistry.all.map((d) => d.id));
+			await openFiles([file], [path]);
+			const fresh = documentRegistry.all.find((d) => !before.has(d.id) && d.filePath === path);
+			if (!fresh) return; // decoding failed (openFiles told the user)
+			documentRegistry.move(fresh.id, index);
+			documentRegistry.close(doc.id);
+			documentRegistry.setActive(fresh.id);
+			showNotice(`Reverted to the saved “${baseName(path)}”.`);
+		}
+	} satisfies ConfirmPayload);
 }
 
 /** Windows paths are case-insensitive and may use either slash. */

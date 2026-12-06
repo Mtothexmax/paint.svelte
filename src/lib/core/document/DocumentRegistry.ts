@@ -69,6 +69,20 @@ export class DocumentRegistry {
 		}
 	}
 
+	/** Moves a document's tab to position `index` (0 = first). */
+	move(id: DocId, index: number): void {
+		const from = this.order.indexOf(id);
+		if (from < 0) return;
+		this.order.splice(from, 1);
+		this.order.splice(Math.max(0, Math.min(index, this.order.length)), 0, id);
+		this.events.emit(RegistryEvents.changed, this.docs.get(id));
+	}
+
+	/** Position of a document's tab, or -1. */
+	indexOf(id: DocId): number {
+		return this.order.indexOf(id);
+	}
+
 	/** Signals that a document changed (e.g. dirty flag / pixels) so adapters re-read. */
 	notifyChange(doc?: ImageDocument): void {
 		this.events.emit(RegistryEvents.changed, doc);

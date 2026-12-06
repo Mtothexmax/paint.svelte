@@ -15,6 +15,7 @@ const STATIC_ICONS: Record<string, string> = {
 	'file.saveAs': '💾',
 	'file.settings': '⚙️',
 	'file.copyPath': '📋',
+	'file.revert': '↺',
 	'file.copyImage': '📋',
 	'file.close': '✖️',
 	'view.zoomIn': '🔍',

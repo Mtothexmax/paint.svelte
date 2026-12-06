@@ -100,6 +100,7 @@ const FILE_MENU: MenuDef = {
 			? ([
 					{ type: 'command', commandId: 'file.save' },
 					{ type: 'command', commandId: 'file.saveAs' },
+					{ type: 'command', commandId: 'file.revert' },
 					{ type: 'command', commandId: 'file.copyPath' }
 				] satisfies MenuEntry[])
 			: ([
