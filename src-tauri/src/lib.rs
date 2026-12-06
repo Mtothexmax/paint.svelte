@@ -161,13 +161,19 @@ mod files {
 
   const OPEN_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "ico"];
 
+  /// Open: `dir` is the folder to start in (the last one used), if it
+  /// still exists.
   #[tauri::command]
-  pub async fn pick_open_files(window: tauri::WebviewWindow) -> Vec<String> {
-    rfd::AsyncFileDialog::new()
+  pub async fn pick_open_files(window: tauri::WebviewWindow, dir: Option<String>) -> Vec<String> {
+    let mut dialog = rfd::AsyncFileDialog::new()
       .set_parent(&window)
       .set_title("Open")
       .add_filter("Images", OPEN_EXTENSIONS)
-      .add_filter("All files", &["*"])
+      .add_filter("All files", &["*"]);
+    if let Some(dir) = dir.filter(|d| Path::new(d).is_dir()) {
+      dialog = dialog.set_directory(dir);
+    }
+    dialog
       .pick_files()
       .await
       .unwrap_or_default()

@@ -62,15 +62,43 @@ const MIME: Record<string, string> = {
 	ico: 'image/x-icon'
 };
 
-/** Native multi-file Open dialog; [] when cancelled. */
-export async function pickOpenPaths(): Promise<string[]> {
-	return (await mustTauri().invoke('pick_open_files')) as string[];
+// The folder of the last file opened or saved through a dialog: the next
+// Open / Save As starts there (the OS dialogs do not reliably remember it).
+const LAST_DIR_KEY = 'paint.svelte.lastDir';
+
+function lastDir(): string | null {
+	try {
+		return localStorage.getItem(LAST_DIR_KEY);
+	} catch {
+		return null;
+	}
 }
 
-/** Native Save As dialog; null when cancelled. */
+/** Remembers the folder of `path` for the next dialog. */
+export function rememberDirOf(path: string): void {
+	const dir = dirName(path);
+	if (!dir) return;
+	try {
+		localStorage.setItem(LAST_DIR_KEY, dir);
+	} catch {
+		/* storage unavailable */
+	}
+}
+
+/** Native multi-file Open dialog (starts in the last used folder); [] when cancelled. */
+export async function pickOpenPaths(): Promise<string[]> {
+	const paths = (await mustTauri().invoke('pick_open_files', { dir: lastDir() })) as string[];
+	if (paths.length) rememberDirOf(paths[0]);
+	return paths;
+}
+
+/** Native Save As dialog; null when cancelled. Starts in `dir` (the image's
+ * own folder), else in the last used folder. */
 export async function pickSavePath(name: string, dir: string | null, format: SaveFormat): Promise<string | null> {
 	const ext = format === 'jpeg' ? 'jpg' : format;
-	return (await mustTauri().invoke('pick_save_file', { name, dir, ext })) as string | null;
+	const path = (await mustTauri().invoke('pick_save_file', { name, dir: dir ?? lastDir(), ext })) as string | null;
+	if (path) rememberDirOf(path);
+	return path;
 }
 
 /** Reads a file into a `File` named after it (with a MIME type from the extension). */

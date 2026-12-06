@@ -14,6 +14,7 @@ import {
 	pickOpenPaths,
 	pickSavePath,
 	readPathAsFile,
+	rememberDirOf,
 	writePath,
 	type SaveFormat
 } from '../platform/desktopFiles';
@@ -111,6 +112,7 @@ export async function openPaths(paths: string[]): Promise<void> {
 		try {
 			files.push(await readPathAsFile(path));
 			filePaths.push(path);
+			rememberDirOf(path);
 		} catch (err) {
 			console.error(err);
 			unreadable++;
