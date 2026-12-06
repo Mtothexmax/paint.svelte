@@ -14,6 +14,7 @@ import { sampleCompositeColorAt, sampleLayerColorAt } from '../../render/eyedrop
 import type { MoveEngine, TransformHandle } from '../../render/MoveEngine';
 import type { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
 import type { BrushEngine } from '../../render/BrushEngine';
+import type { ToneWarpEngine } from '../../render/ToneWarpEngine';
 import type { CloneEngine } from '../../render/CloneEngine';
 import type { RecolorEngine } from '../../render/RecolorEngine';
 import { cancelFloatingMove } from '../../state/moveTransform';
@@ -29,7 +30,10 @@ import {
 	moveToolMode,
 	selectionMode,
 	showNotice,
-	showToast
+	showToast,
+	brushMode,
+	brushExposure,
+	brushWarpStrength
 } from '../../state/ui';
 import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
@@ -563,11 +567,40 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	}
 }
 
+/** The brush's paint engine and its exposure / warp engine; the canvas
+ * drives whichever one the current stroke uses (same begin / lineTo /
+ * finish / cancel surface). */
+let paintEngine: BrushEngine | null = null;
+let toneWarpEngine: ToneWarpEngine | null = null;
+
 function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): void {
-	if (!a.brushEngine()) {
-		const code = toolCodeOrLoad();
-		if (!code) return;
-		a.setBrushEngine(new code.BrushEngine(getEditorRenderer()));
+	const code = toolCodeOrLoad();
+	if (!code) return;
+	const mode = tool === 'brush' ? get(brushMode) : 'paint';
+	if (mode !== 'paint') {
+		toneWarpEngine ??= new code.ToneWarpEngine(getEditorRenderer());
+		a.setBrushEngine(toneWarpEngine as unknown as BrushEngine);
+		a.setPainting(true);
+		a.setPaintPointerId(e.pointerId);
+		a.capture(e);
+		const exposure = get(brushExposure);
+		toneWarpEngine.begin(
+			{
+				mode,
+				size: get(brushSize),
+				opacity: get(brushOpacity) / 100,
+				hardness: get(brushHardness) / 100,
+				// Right button: the opposite direction (darken ↔ brighten).
+				exposure: e.button === 2 ? -exposure : exposure,
+				strength: get(brushWarpStrength)
+			},
+			a.toImage(e)
+		);
+		return;
+	}
+	if (!a.brushEngine() || a.brushEngine() === (toneWarpEngine as unknown as BrushEngine)) {
+		paintEngine ??= new code.BrushEngine(getEditorRenderer());
+		a.setBrushEngine(paintEngine);
 	}
 	a.setPainting(true);
 	a.setPaintPointerId(e.pointerId);

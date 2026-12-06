@@ -6,6 +6,7 @@
 export { BrushEngine } from '../../render/BrushEngine';
 export { CloneEngine } from '../../render/CloneEngine';
 export { RecolorEngine } from '../../render/RecolorEngine';
+export { ToneWarpEngine } from '../../render/ToneWarpEngine';
 export { MoveEngine } from '../../render/MoveEngine';
 export { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
 export { applyFill } from '../../services/fillService';

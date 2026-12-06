@@ -9,6 +9,9 @@
 		brushOpacity,
 		brushHardness,
 		brushSpacing,
+		brushMode,
+		brushExposure,
+		brushWarpStrength,
 		foregroundColor,
 		antiAliasMode,
 		moveToolMode,
@@ -41,6 +44,9 @@
 	} from '../../state/moveTransform';
 	// Tool sliders: regular FilterSlider on desktop, compact chip + popover on phones.
 	import FilterSlider from '../common/ToolSlider.svelte';
+	import BrushModeIcon from '@material-symbols/svg-400/rounded/brush.svg';
+	import ExposureModeIcon from '@material-symbols/svg-400/rounded/exposure.svg';
+	import WarpModeIcon from '@material-symbols/svg-400/rounded/gesture.svg';
 	import CloneModeIcon from '@material-symbols/svg-400/rounded/content_copy.svg';
 	import HealModeIcon from '@material-symbols/svg-400/rounded/healing.svg';
 	import SpotHealModeIcon from '@material-symbols/svg-400/rounded/healing-fill.svg';
@@ -506,6 +512,40 @@
 			Render Layer to Raster Layer
 		</button>
 	{:else if isPaint && !isPencil}
+		{#if $activeToolId === 'brush'}
+			<div class="seg" role="group" aria-label="Brush mode" style="flex: 0 0 auto">
+				<SegButton
+					on={$brushMode === 'paint'}
+					title="Brush: paints with the foreground colour (right button: background colour)"
+					ariaLabel="Paint brush"
+					onclick={() => brushMode.set('paint')}
+					img={BrushModeIcon}
+					imgClass="shape-kind-ic"
+				/>
+				<SegButton
+					on={$brushMode === 'exposure'}
+					title="Exposure: brightens (positive) or darkens (negative) what you paint over (right button: the opposite)"
+					ariaLabel="Exposure brush"
+					onclick={() => brushMode.set('exposure')}
+					img={ExposureModeIcon}
+					imgClass="shape-kind-ic"
+				/>
+				<SegButton
+					on={$brushMode === 'warp'}
+					title="Warp: pushes the pixels along the stroke"
+					ariaLabel="Warp brush"
+					onclick={() => brushMode.set('warp')}
+					img={WarpModeIcon}
+					imgClass="shape-kind-ic"
+				/>
+			</div>
+			{#if $brushMode === 'exposure'}
+				<FilterSlider label="Exposure" min={-100} max={100} step={1} default={30} centerTick bind:value={$brushExposure} />
+			{:else if $brushMode === 'warp'}
+				<FilterSlider label="Strength" min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
+			{/if}
+			<span class="tb-divider" aria-hidden="true"></span>
+		{/if}
 		<span class="brush-preview-anchor" bind:this={anchorSize}>
 			<FilterSlider
 				label="Size"

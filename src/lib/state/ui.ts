@@ -99,6 +99,44 @@ export const brushOpacity = writable(100); // percent 0..100
 export const brushHardness = writable(60); // percent 0..100
 export const brushSpacing = writable(15); // percent of brush size (Paint.NET style)
 
+/** Brush tool mode: paint colour, change exposure (dodge / burn) or warp
+ * (push pixels along the stroke). */
+export type BrushMode = 'paint' | 'exposure' | 'warp';
+export const brushMode = writable<BrushMode>('paint');
+/** Exposure brush: −100 (darker) … 100 (brighter). */
+export const brushExposure = writable(30);
+/** Warp brush: how far pixels follow the stroke, 0…100. */
+export const brushWarpStrength = writable(50);
+
+if (typeof window !== 'undefined') {
+	const KEY = 'paint.svelte.brushModes.v1';
+	try {
+		const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as {
+			mode?: BrushMode;
+			exposure?: number;
+			strength?: number;
+		} | null;
+		if (p?.mode === 'paint' || p?.mode === 'exposure' || p?.mode === 'warp') brushMode.set(p.mode);
+		if (typeof p?.exposure === 'number') brushExposure.set(Math.max(-100, Math.min(100, Math.round(p.exposure))));
+		if (typeof p?.strength === 'number') brushWarpStrength.set(Math.max(0, Math.min(100, Math.round(p.strength))));
+	} catch {
+		/* storage unavailable */
+	}
+	const save = () => {
+		try {
+			localStorage.setItem(
+				KEY,
+				JSON.stringify({ mode: get(brushMode), exposure: get(brushExposure), strength: get(brushWarpStrength) })
+			);
+		} catch {
+			/* ignore */
+		}
+	};
+	brushMode.subscribe(save);
+	brushExposure.subscribe(save);
+	brushWarpStrength.subscribe(save);
+}
+
 /** Brush edge anti-aliasing: 'smooth' (soft, anti-aliased edges — hardness
  * applies) vs 'pixel' (hard, pixel-crisp edges at the full brush size). */
 export const antiAliasMode = writable<'pixel' | 'smooth'>('smooth');

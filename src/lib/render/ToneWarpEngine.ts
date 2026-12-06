@@ -1,0 +1,349 @@
+// Layer: render (pixi). The brush's two non-painting modes:
+//
+// - exposure: brightens (> 0) or darkens (< 0) what the brush passes over,
+//   up to ±2 stops at full coverage. Coverage accumulates like brush paint
+//   (soft dab × opacity, "over"), and every pixel is recomputed from the
+//   ORIGINAL, so going over a spot again never blows it out beyond the set
+//   exposure.
+// - warp: pushes the pixels under the brush along the stroke direction
+//   (liquify "forward warp"); strength scales how far they follow.
+//
+// The layer is read back once per stroke; dabs work on the CPU copy and only
+// the changed rectangle is uploaded into a live working surface (one small
+// texture per animation frame). The selection limits both modes. One
+// undoable surface swap on finish, like a brush stroke.
+
+import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
+import type { Point } from '../core/geometry';
+import type { ImageDocument } from '../core/document/ImageDocument';
+import { documentRegistry } from '../core/document/registry';
+import type { Layer, SurfaceId } from '../core/layers/Layer';
+import type { EditorRenderer } from './EditorRenderer';
+import { stampDabFalloff } from './CloneEngine';
+import { extractStraightBytes } from './readback';
+
+export type ToneWarpMode = 'exposure' | 'warp';
+
+export interface ToneWarpSettings {
+	mode: ToneWarpMode;
+	size: number; // dab diameter, image px
+	opacity: number; // 0..1
+	hardness: number; // 0..1
+	/** exposure: -100..100 (−2..+2 stops at full coverage) */
+	exposure: number;
+	/** warp: 0..100 */
+	strength: number;
+}
+
+interface Rect4 {
+	x0: number;
+	y0: number;
+	x1: number;
+	y1: number;
+}
+
+export class ToneWarpEngine {
+	private renderer: EditorRenderer;
+	private doc: ImageDocument | null = null;
+	private layer: Layer | null = null;
+	private s: ToneWarpSettings | null = null;
+	private beforeId: SurfaceId | null = null;
+	private workId: SurfaceId | null = null;
+	private w = 0;
+	private h = 0;
+	private orig: Uint8ClampedArray | null = null;
+	private buf: Uint8ClampedArray<ArrayBuffer> | null = null;
+	private cov: Float32Array | null = null;
+	private sel: Uint8Array | null = null;
+	private image: ImageData | null = null;
+	private upload: HTMLCanvasElement | null = null;
+	private dirty: Rect4 | null = null;
+	private frame = 0;
+	private active = false;
+	private lastDab: Point | null = null;
+	private acc = 0;
+
+	constructor(renderer: EditorRenderer) {
+		this.renderer = renderer;
+	}
+
+	get drawing(): boolean {
+		return this.active;
+	}
+
+	begin(settings: ToneWarpSettings, start: Point): boolean {
+		const doc = documentRegistry.active;
+		const layer = doc?.activeLayer;
+		if (!doc || !layer) return false;
+		const surfaces = this.renderer.surfaces;
+		if (!surfaces.has(layer.surfaceId)) return false;
+		this.doc = doc;
+		this.layer = layer;
+		this.s = settings;
+		this.w = doc.width;
+		this.h = doc.height;
+		this.beforeId = layer.surfaceId;
+		const { pixels } = extractStraightBytes(this.renderer, surfaces.getTexture(layer.surfaceId), this.w, this.h);
+		this.orig = pixels;
+		const buf = new Uint8ClampedArray(new ArrayBuffer(pixels.length));
+		buf.set(pixels);
+		this.buf = buf;
+		this.image = new ImageData(buf, this.w, this.h);
+		this.cov = settings.mode === 'exposure' ? new Float32Array(this.w * this.h) : null;
+		this.sel = null;
+		const maskId = doc.selection.active ? doc.selection.maskId : null;
+		if (maskId && surfaces.has(maskId)) {
+			const m = extractStraightBytes(this.renderer, surfaces.getTexture(maskId), this.w, this.h).pixels;
+			const sel = new Uint8Array(this.w * this.h);
+			for (let i = 0; i < sel.length; i++) sel[i] = m[i * 4 + 3];
+			this.sel = sel;
+		}
+		this.workId = surfaces.copyRegion(layer.surfaceId, { x: 0, y: 0, width: this.w, height: this.h });
+		layer.surfaceId = this.workId;
+		this.renderer.rebuildActiveLayers();
+		this.upload = document.createElement('canvas');
+		this.active = true;
+		this.lastDab = null;
+		this.acc = 0;
+		this.dirty = null;
+		this.dab(start);
+		return true;
+	}
+
+	lineTo(p: Point): void {
+		if (!this.active || !this.s) return;
+		const step = Math.max(1, this.s.size * (this.s.mode === 'warp' ? 0.08 : 0.15));
+		if (!this.lastDab) {
+			this.dab(p);
+			return;
+		}
+		let dx = p.x - this.lastDab.x;
+		let dy = p.y - this.lastDab.y;
+		let dist = Math.hypot(dx, dy);
+		while (this.acc + dist >= step && dist > 1e-6) {
+			const t = (step - this.acc) / dist;
+			const nx = this.lastDab.x + dx * t;
+			const ny = this.lastDab.y + dy * t;
+			this.dab({ x: nx, y: ny });
+			dx = p.x - nx;
+			dy = p.y - ny;
+			dist = Math.hypot(dx, dy);
+			this.acc = 0;
+		}
+		this.acc += dist;
+	}
+
+	private dab(p: Point): void {
+		const s = this.s!;
+		const r = s.size / 2;
+		const x0 = Math.max(0, Math.floor(p.x - r - 1));
+		const y0 = Math.max(0, Math.floor(p.y - r - 1));
+		const x1 = Math.min(this.w - 1, Math.ceil(p.x + r + 1));
+		const y1 = Math.min(this.h - 1, Math.ceil(p.y + r + 1));
+		if (x1 < x0 || y1 < y0) {
+			this.lastDab = { ...p };
+			return;
+		}
+		if (s.mode === 'exposure') this.exposeDab(p, r, x0, y0, x1, y1);
+		else if (this.lastDab) this.warpDab(p, r, this.lastDab, x0, y0, x1, y1);
+		this.lastDab = { ...p };
+		this.markDirty(x0, y0, x1, y1);
+	}
+
+	private weight(x: number, y: number, p: Point, r: number): number {
+		const f = stampDabFalloff(Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y), r, this.s!.hardness);
+		if (f <= 0) return 0;
+		return this.sel ? (f * this.sel[y * this.w + x]) / 255 : f;
+	}
+
+	private exposeDab(p: Point, r: number, x0: number, y0: number, x1: number, y1: number): void {
+		const s = this.s!;
+		const orig = this.orig!;
+		const buf = this.buf!;
+		const cov = this.cov!;
+		const stops = (Math.max(-100, Math.min(100, s.exposure)) / 100) * 2;
+		for (let y = y0; y <= y1; y++) {
+			for (let x = x0; x <= x1; x++) {
+				const a = this.weight(x, y, p, r) * s.opacity;
+				if (a <= 0) continue;
+				const i = y * this.w + x;
+				const c = cov[i] + a * (1 - cov[i]);
+				cov[i] = c;
+				const k = Math.pow(2, stops * c);
+				const o = i * 4;
+				buf[o] = orig[o] * k;
+				buf[o + 1] = orig[o + 1] * k;
+				buf[o + 2] = orig[o + 2] * k;
+			}
+		}
+	}
+
+	private warpDab(p: Point, r: number, prev: Point, x0: number, y0: number, x1: number, y1: number): void {
+		const s = this.s!;
+		const dx = p.x - prev.x;
+		const dy = p.y - prev.y;
+		if (dx === 0 && dy === 0) return;
+		const amount = (Math.max(0, Math.min(100, s.strength)) / 100) * s.opacity;
+		const buf = this.buf!;
+		const W = this.w;
+		const H = this.h;
+		// Snapshot of the area the dab reads from (it may reach up to one
+		// step behind the brush).
+		const pad = Math.ceil(Math.hypot(dx, dy)) + 2;
+		const sx0 = Math.max(0, x0 - pad);
+		const sy0 = Math.max(0, y0 - pad);
+		const sx1 = Math.min(W - 1, x1 + pad);
+		const sy1 = Math.min(H - 1, y1 + pad);
+		const sw = sx1 - sx0 + 1;
+		const sh = sy1 - sy0 + 1;
+		const snap = new Float32Array(sw * sh * 4); // premultiplied
+		for (let y = 0; y < sh; y++) {
+			for (let x = 0; x < sw; x++) {
+				const o = ((sy0 + y) * W + sx0 + x) * 4;
+				const t = (y * sw + x) * 4;
+				const al = buf[o + 3] / 255;
+				snap[t] = buf[o] * al;
+				snap[t + 1] = buf[o + 1] * al;
+				snap[t + 2] = buf[o + 2] * al;
+				snap[t + 3] = buf[o + 3];
+			}
+		}
+		const get = (x: number, y: number, c: number) => {
+			const cx = Math.max(0, Math.min(sw - 1, x - sx0));
+			const cy = Math.max(0, Math.min(sh - 1, y - sy0));
+			return snap[(cy * sw + cx) * 4 + c];
+		};
+		for (let y = y0; y <= y1; y++) {
+			for (let x = x0; x <= x1; x++) {
+				const wgt = this.weight(x, y, p, r) * amount;
+				if (wgt <= 0) continue;
+				// Pull from behind: the pixel takes the colour that was `wgt`
+				// of the movement back along the stroke.
+				const fx = x - dx * wgt;
+				const fy = y - dy * wgt;
+				const ix = Math.floor(fx);
+				const iy = Math.floor(fy);
+				const tx = fx - ix;
+				const ty = fy - iy;
+				const o = (y * W + x) * 4;
+				const v = [0, 0, 0, 0];
+				for (let c = 0; c < 4; c++) {
+					const a = get(ix, iy, c) * (1 - tx) + get(ix + 1, iy, c) * tx;
+					const b = get(ix, iy + 1, c) * (1 - tx) + get(ix + 1, iy + 1, c) * tx;
+					v[c] = a * (1 - ty) + b * ty;
+				}
+				const al = v[3];
+				buf[o + 3] = al;
+				if (al > 0) {
+					const inv = 255 / al;
+					buf[o] = v[0] * inv;
+					buf[o + 1] = v[1] * inv;
+					buf[o + 2] = v[2] * inv;
+				}
+			}
+		}
+	}
+
+	private markDirty(x0: number, y0: number, x1: number, y1: number): void {
+		const d = this.dirty;
+		this.dirty = d
+			? { x0: Math.min(d.x0, x0), y0: Math.min(d.y0, y0), x1: Math.max(d.x1, x1), y1: Math.max(d.y1, y1) }
+			: { x0, y0, x1, y1 };
+		if (!this.frame) this.frame = requestAnimationFrame(() => this.flush());
+	}
+
+	/** Uploads the changed rectangle into the live working surface. */
+	private flush(): void {
+		this.frame = 0;
+		const d = this.dirty;
+		if (!d || !this.workId || !this.image || !this.upload) return;
+		this.dirty = null;
+		const surfaces = this.renderer.surfaces;
+		if (!surfaces.has(this.workId)) return;
+		const dw = d.x1 - d.x0 + 1;
+		const dh = d.y1 - d.y0 + 1;
+		const canvas = this.upload;
+		canvas.width = dw;
+		canvas.height = dh;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		ctx.putImageData(this.image, -d.x0, -d.y0, d.x0, d.y0, dw, dh);
+		const tex = new Texture({ source: new CanvasSource({ resource: canvas }) });
+		const sprite = new Sprite(tex);
+		sprite.position.set(d.x0, d.y0);
+		sprite.blendMode = 'none';
+		const holder = new Container();
+		holder.addChild(sprite);
+		surfaces.renderInto(surfaces.getTexture(this.workId), holder, false);
+		holder.destroy({ children: true });
+		tex.destroy(true);
+	}
+
+	finish(): boolean {
+		if (!this.active || !this.doc || !this.layer || !this.workId || !this.beforeId) {
+			this.reset();
+			return false;
+		}
+		if (this.frame) cancelAnimationFrame(this.frame);
+		this.flush();
+		const doc = this.doc;
+		const layer = this.layer;
+		const { workId, beforeId } = this;
+		const renderer = this.renderer;
+		const surfaces = renderer.surfaces;
+		const label = this.s?.mode === 'warp' ? 'Warp Brush' : 'Exposure Brush';
+		doc.history.push({
+			label,
+			memoryBytes: doc.width * doc.height * 4 * 2,
+			undo: () => {
+				if (layer.surfaceId === workId) {
+					layer.surfaceId = beforeId;
+					renderer.rebuildActiveLayers();
+				}
+			},
+			redo: () => {
+				if (layer.surfaceId === beforeId) {
+					layer.surfaceId = workId;
+					renderer.rebuildActiveLayers();
+				}
+			},
+			dispose: () => {
+				if (layer.surfaceId === workId) surfaces.dispose(beforeId);
+				else surfaces.dispose(workId);
+			}
+		});
+		doc.setDirty(true);
+		documentRegistry.notifyChange(doc);
+		this.reset();
+		return true;
+	}
+
+	cancel(): void {
+		if (this.frame) cancelAnimationFrame(this.frame);
+		if (this.active && this.layer && this.beforeId && this.layer.surfaceId === this.workId) {
+			this.layer.surfaceId = this.beforeId;
+			this.renderer.rebuildActiveLayers();
+		}
+		if (this.active && this.workId && this.renderer.surfaces.has(this.workId)) this.renderer.surfaces.dispose(this.workId);
+		this.reset();
+	}
+
+	private reset(): void {
+		this.doc = null;
+		this.layer = null;
+		this.s = null;
+		this.beforeId = null;
+		this.workId = null;
+		this.orig = null;
+		this.buf = null;
+		this.cov = null;
+		this.sel = null;
+		this.image = null;
+		this.upload = null;
+		this.dirty = null;
+		this.frame = 0;
+		this.active = false;
+		this.lastDab = null;
+		this.acc = 0;
+	}
+}
