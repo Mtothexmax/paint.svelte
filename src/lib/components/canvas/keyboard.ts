@@ -190,6 +190,12 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 			e.preventDefault();
 			a.dropMove();
 		}
+		// Ctrl+Z undoes the uncommitted transform: the pixels go back to
+		// where they were (it is not in the history yet).
+		if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing && !modal) {
+			e.preventDefault();
+			a.cancelMove();
+		}
 		return;
 	}
 	// Enter finishes an in-progress polygon-lasso selection.

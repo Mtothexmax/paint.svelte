@@ -24,7 +24,7 @@ import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { cancelFloatingMove, moveTransformFloating } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
@@ -216,13 +216,17 @@ export function registerBuiltinCommands(): void {
 			// Ctrl+Z is handled directly in EditorCanvas (layout-robust).
 			run: () => {
 				const doc = documentRegistry.active;
-				if (doc) {
+				if (!doc) return;
+				// An uncommitted (floating) transform is the newest change:
+				// undo discards just that one.
+				if (get(moveTransformFloating)) {
 					cancelFloatingMove();
-					doc.history.undo();
-					documentRegistry.notifyChange(doc);
+					return;
 				}
+				doc.history.undo();
+				documentRegistry.notifyChange(doc);
 			},
-			isEnabled: () => !!documentRegistry.active?.history.canUndo
+			isEnabled: () => !!documentRegistry.active?.history.canUndo || get(moveTransformFloating)
 		},
 		{
 			id: 'edit.redo',
