@@ -11,6 +11,11 @@ import { edt2d } from '../../core/edt';
 // Effects ▸ Object ▸ Feather, inward only), so the seam between the filled
 // area and the untouched surroundings blends instead of showing a hard edge.
 // The canvas border does not count as an edge.
+//
+// Match Color & Brightness: the fill is shifted so it meets the surroundings
+// without a jump in colour or brightness. Along the selection edge the
+// difference between the surrounding pixels and the fill is measured, and a
+// smooth correction interpolated from those edge samples is added inside.
 const definition: EffectDefinition = {
 	label: 'Content-Aware Fill',
 	icon: '🩹',
@@ -18,6 +23,7 @@ const definition: EffectDefinition = {
 		{ key: 'patchSize', label: 'Patch Size (px)', min: 3, max: 21, step: 2, default: 7 },
 		{ key: 'expand', label: 'Expand Selection (px)', min: 0, max: 20, step: 1, default: 2 },
 		{ key: 'feather', label: 'Inner Feather (px)', min: 0, max: 50, step: 1, default: 4 },
+		{ key: 'match', label: 'Match color & brightness of the surroundings', kind: 'checkbox', default: 1 },
 		{ key: 'sampleRadius', label: 'Sample Area (px around, 0 = whole image)', min: 0, max: 2000, step: 10, default: 0 },
 		{ key: 'seed', label: 'Variation (seed)', min: 0, max: 99, step: 1, default: 0 },
 		{ key: 'gpu', label: 'Use WebGPU (faster)', kind: 'checkbox', default: 1 }
@@ -26,12 +32,15 @@ const definition: EffectDefinition = {
 	isNoop: () => false,
 	compute: async (input, settings, signal) => {
 		const feather = Math.max(0, Math.round(settings.feather ?? 0));
+		const match = settings.match !== 0;
 		// The CPU path hands the pixels to a worker: keep the original.
-		const original = feather > 0 ? input.pixels.slice() : null;
-		const filled = await fill(input, settings, signal);
-		return original && input.mask
-			? innerFeather(original, filled, input.mask, input.width, input.height, feather)
-			: filled;
+		const original = feather > 0 || match ? input.pixels.slice() : null;
+		const { mask, width: w, height: h } = input;
+		let result = await fill(input, settings, signal);
+		if (!original || !mask) return result;
+		if (match) result = matchSurroundings(original, result, mask, w, h);
+		if (feather > 0) result = innerFeather(original, result, mask, w, h, feather);
+		return result;
 	}
 };
 
@@ -88,6 +97,131 @@ function innerFeather(
 		let t = mask[i] === 0 ? 0 : Math.min(1, Math.sqrt(dist2[i]) / (radius + 1));
 		t = t * t * (3 - 2 * t); // smoothstep
 		for (let c = 0; c < 4; c++) out[o + c] = original[o + c] + (filled[o + c] - original[o + c]) * t;
+	}
+	return out;
+}
+
+/**
+ * Shifts the fill's colour/brightness so it continues the surroundings: at
+ * selection-edge pixels the local mean of the untouched neighbours is
+ * compared with the local mean of the fill; those per-channel offsets are
+ * spread smoothly over the selection (inverse-distance weighting, computed
+ * on a coarse grid and interpolated) and added to the fill.
+ */
+export function matchSurroundings(
+	original: Uint8ClampedArray,
+	filled: Uint8ClampedArray,
+	mask: Uint8Array,
+	w: number,
+	h: number
+): Uint8ClampedArray {
+	const sel = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x] > 0;
+	// Edge samples: selected pixels touching an unselected one (in the canvas).
+	const edge: number[] = [];
+	let x0 = w,
+		y0 = h,
+		x1 = -1,
+		y1 = -1;
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			if (!sel(x, y)) continue;
+			if (x < x0) x0 = x;
+			if (x > x1) x1 = x;
+			if (y < y0) y0 = y;
+			if (y > y1) y1 = y;
+			const touches =
+				(x > 0 && !sel(x - 1, y)) || (x < w - 1 && !sel(x + 1, y)) || (y > 0 && !sel(x, y - 1)) || (y < h - 1 && !sel(x, y + 1));
+			if (touches) edge.push(y * w + x);
+		}
+	}
+	if (!edge.length) return filled;
+	const MAX_SAMPLES = 400;
+	const step = Math.max(1, Math.ceil(edge.length / MAX_SAMPLES));
+	const R = 3; // neighbourhood radius for the local means
+	const sx: number[] = [];
+	const sy: number[] = [];
+	const sd: number[] = []; // 3 offsets per sample
+	for (let k = 0; k < edge.length; k += step) {
+		const i = edge[k];
+		const ex = i % w;
+		const ey = (i - ex) / w;
+		const outside = [0, 0, 0, 0];
+		const inside = [0, 0, 0, 0];
+		for (let dy = -R; dy <= R; dy++) {
+			for (let dx = -R; dx <= R; dx++) {
+				const x = ex + dx;
+				const y = ey + dy;
+				if (x < 0 || y < 0 || x >= w || y >= h) continue;
+				const o = (y * w + x) * 4;
+				const acc = mask[y * w + x] > 0 ? inside : outside;
+				if (acc === inside) {
+					acc[0] += filled[o];
+					acc[1] += filled[o + 1];
+					acc[2] += filled[o + 2];
+				} else {
+					acc[0] += original[o];
+					acc[1] += original[o + 1];
+					acc[2] += original[o + 2];
+				}
+				acc[3]++;
+			}
+		}
+		if (!outside[3] || !inside[3]) continue;
+		sx.push(ex);
+		sy.push(ey);
+		for (let c = 0; c < 3; c++) sd.push(outside[c] / outside[3] - inside[c] / inside[3]);
+	}
+	const n = sx.length;
+	if (!n) return filled;
+
+	// Offset field on a coarse grid over the selection's bounding box.
+	const G = 4;
+	const gw = Math.floor((x1 - x0) / G) + 2;
+	const gh = Math.floor((y1 - y0) / G) + 2;
+	const grid = new Float32Array(gw * gh * 3);
+	for (let gy = 0; gy < gh; gy++) {
+		for (let gx = 0; gx < gw; gx++) {
+			const px = x0 + gx * G;
+			const py = y0 + gy * G;
+			let wsum = 0;
+			let r = 0,
+				g = 0,
+				b = 0;
+			for (let s = 0; s < n; s++) {
+				const dx = px - sx[s];
+				const dy = py - sy[s];
+				const wgt = 1 / (dx * dx + dy * dy + 1);
+				wsum += wgt;
+				r += wgt * sd[s * 3];
+				g += wgt * sd[s * 3 + 1];
+				b += wgt * sd[s * 3 + 2];
+			}
+			const o = (gy * gw + gx) * 3;
+			grid[o] = r / wsum;
+			grid[o + 1] = g / wsum;
+			grid[o + 2] = b / wsum;
+		}
+	}
+	const out = new Uint8ClampedArray(filled);
+	for (let y = y0; y <= y1; y++) {
+		const fy = (y - y0) / G;
+		const gy = Math.min(gh - 2, Math.floor(fy));
+		const ty = fy - gy;
+		for (let x = x0; x <= x1; x++) {
+			if (mask[y * w + x] === 0) continue;
+			const fx = (x - x0) / G;
+			const gx = Math.min(gw - 2, Math.floor(fx));
+			const tx = fx - gx;
+			const o = (y * w + x) * 4;
+			for (let c = 0; c < 3; c++) {
+				const a = grid[(gy * gw + gx) * 3 + c];
+				const b = grid[(gy * gw + gx + 1) * 3 + c];
+				const cc = grid[((gy + 1) * gw + gx) * 3 + c];
+				const d = grid[((gy + 1) * gw + gx + 1) * 3 + c];
+				const v = (a * (1 - tx) + b * tx) * (1 - ty) + (cc * (1 - tx) + d * tx) * ty;
+				out[o + c] = filled[o + c] + v;
+			}
+		}
 	}
 	return out;
 }
