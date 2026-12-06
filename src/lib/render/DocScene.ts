@@ -35,41 +35,46 @@ function addClosedLoop(g: Graphics, pts: Point[]): void {
 }
 
 /**
- * Adds a dashed version of a closed polyline. Each edge carries its own dash
- * pattern (phase restarts per edge) so short edges — dense lasso points, small
- * rects — never produce corner-cutting diagonals. The `offset` parameter shifts
- * the dash phase for marching-ants animation.
+ * Adds a dashed version of a closed polyline. The dash pattern runs
+ * continuously around the loop (corners included) and `offset` shifts it
+ * for the marching-ants animation. Every dash starts with its own moveTo,
+ * so no dash is ever joined to the end of the previous one (or of another
+ * loop).
  */
 function addDashedLoop(g: Graphics, pts: Point[], onImg: number, offImg: number, offset = 0): void {
 	const n = pts.length;
 	if (n < 2 || !(onImg > 0)) return;
-	const dashLen = onImg + offImg;
-	// Normalize offset to [0, dashLen)
-	const phase = ((offset % dashLen) + dashLen) % dashLen;
+	const period = onImg + offImg;
+	// Position in the pattern at the loop start, in [0, period).
+	let pos = (((-offset) % period) + period) % period;
+	let drawing = false;
 	for (let i = 0; i < n; i++) {
 		const a = pts[i];
 		const b = pts[(i + 1) % n];
 		const len = Math.hypot(b.x - a.x, b.y - a.y);
 		if (!(len > 0)) continue;
-		// Start with remaining = phase to offset the pattern
-		let travelled = -phase;
-		let on = phase < onImg;
-		let remaining = on ? onImg - phase : dashLen - phase;
-		while (travelled < len) {
-			if (travelled >= 0) {
-				const t0 = travelled / len;
-				g.moveTo(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0);
+		let t = 0; // distance along this edge
+		while (t < len) {
+			const on = pos < onImg;
+			const left = (on ? onImg : period) - pos; // until the state flips
+			const step = Math.min(left, len - t);
+			const x0 = a.x + ((b.x - a.x) * t) / len;
+			const y0 = a.y + ((b.y - a.y) * t) / len;
+			t += step;
+			pos += step;
+			if (pos >= period - 1e-9) pos = 0;
+			if (on) {
+				if (!drawing) {
+					g.moveTo(x0, y0);
+					drawing = true;
+				}
+				g.lineTo(a.x + ((b.x - a.x) * t) / len, a.y + ((b.y - a.y) * t) / len);
+			} else {
+				drawing = false;
 			}
-			travelled += remaining;
-			if (travelled >= len) {
-				const t1 = 1;
-				if (on) g.lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
-				break;
-			}
-			const t1 = travelled / len;
-			if (on) g.lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
-			on = !on;
-			remaining = on ? onImg : offImg;
+			// A dash ends exactly at the flip point: the next "on" part must
+			// start with a fresh moveTo.
+			if (on && pos >= onImg) drawing = false;
 		}
 	}
 }
