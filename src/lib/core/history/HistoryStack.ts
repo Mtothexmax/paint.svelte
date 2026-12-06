@@ -10,6 +10,9 @@ export interface HistoryEntry {
 	redo: () => void;
 	/** releases snapshots when trimmed / dropped. */
 	dispose: () => void;
+	/** Optional marker so a feature can find its own entries again (e.g.
+	 * the steps of a floating Move Selected Pixels session). */
+	tag?: unknown;
 }
 
 export const HistoryEvents = {
@@ -98,6 +101,40 @@ export class HistoryStack {
 		this.entries[this.index].redo();
 		this.emit();
 		return true;
+	}
+
+	/** Entry `i` (0 = oldest), if any. */
+	entryAt(i: number): HistoryEntry | null {
+		return this.entries[i] ?? null;
+	}
+
+	/** The entry Undo would revert next, if any. */
+	peekUndo(): HistoryEntry | null {
+		return this.index >= 0 ? this.entries[this.index] : null;
+	}
+
+	/** The entry Redo would re-apply next, if any. */
+	peekRedo(): HistoryEntry | null {
+		return this.index + 1 < this.entries.length ? this.entries[this.index + 1] : null;
+	}
+
+	/** Removes (and disposes) every entry matching `pred`, keeping the cursor
+	 * on the same remaining step. */
+	removeWhere(pred: (e: HistoryEntry) => boolean): void {
+		const kept: HistoryEntry[] = [];
+		let index = -1;
+		this.entries.forEach((e, i) => {
+			if (pred(e)) {
+				e.dispose();
+				return;
+			}
+			kept.push(e);
+			if (i <= this.index) index = kept.length - 1;
+		});
+		if (kept.length === this.entries.length) return;
+		this.entries = kept;
+		this.index = index;
+		this.emit();
 	}
 
 	clear(): void {

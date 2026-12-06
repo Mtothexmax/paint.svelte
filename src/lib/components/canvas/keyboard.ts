@@ -1,6 +1,7 @@
 // Layer: components -> keyboard handling for the canvas. Pure functions over a
 // caller-supplied API object (the component provides closures over its reactive
 // state). The shortcuts are a data-driven table; guards encode priority.
+import { isFloatStep } from '../../state/moveTransform';
 import { get } from 'svelte/store';
 import { documentRegistry } from '../../core/document/registry';
 import { commands } from '../../services/commandRegistry';
@@ -190,11 +191,21 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 			e.preventDefault();
 			a.dropMove();
 		}
-		// Ctrl+Z undoes the uncommitted transform: the pixels go back to
-		// where they were (it is not in the history yet).
-		if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing && !modal) {
+		// Undo / redo step through the transform's own history steps; undo
+		// past the first one puts the pixels back where they were.
+		const key = e.key.toLowerCase();
+		if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y') && !typing && !modal) {
 			e.preventDefault();
-			a.cancelMove();
+			const doc = documentRegistry.active;
+			if (!doc) return;
+			if (key === 'y' || e.shiftKey) {
+				if (isFloatStep(doc.history.peekRedo())) doc.history.redo();
+			} else if (isFloatStep(doc.history.peekUndo())) {
+				doc.history.undo();
+			} else {
+				a.cancelMove();
+			}
+			documentRegistry.notifyChange(doc);
 		}
 		return;
 	}

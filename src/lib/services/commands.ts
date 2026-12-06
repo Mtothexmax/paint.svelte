@@ -24,7 +24,7 @@ import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
-import { cancelFloatingMove, moveTransformFloating } from '../state/moveTransform';
+import { cancelFloatingMove, isFloatStep, moveTransformFloating } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
@@ -217,9 +217,9 @@ export function registerBuiltinCommands(): void {
 			run: () => {
 				const doc = documentRegistry.active;
 				if (!doc) return;
-				// An uncommitted (floating) transform is the newest change:
-				// undo discards just that one.
-				if (get(moveTransformFloating)) {
+				// While pixels float, undo steps back through the transform;
+				// past its first step it puts the pixels back.
+				if (get(moveTransformFloating) && !isFloatStep(doc.history.peekUndo())) {
 					cancelFloatingMove();
 					return;
 				}
@@ -234,11 +234,11 @@ export function registerBuiltinCommands(): void {
 			// Ctrl+Y / Ctrl+Shift+Z handled directly in EditorCanvas.
 			run: () => {
 				const doc = documentRegistry.active;
-				if (doc) {
-					cancelFloatingMove();
-					doc.history.redo();
-					documentRegistry.notifyChange(doc);
-				}
+				if (!doc) return;
+				// While pixels float only the transform's own steps redo.
+				if (get(moveTransformFloating) && !isFloatStep(doc.history.peekRedo())) return;
+				doc.history.redo();
+				documentRegistry.notifyChange(doc);
 			},
 			isEnabled: () => !!documentRegistry.active?.history.canRedo
 		}

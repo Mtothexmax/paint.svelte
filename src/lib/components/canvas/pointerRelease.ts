@@ -68,6 +68,7 @@ export interface ReleaseEngines {
 		floating: boolean;
 		cancel(): void;
 		drop(): void;
+		commitGesture(): void;
 		transformState: unknown;
 	} | null;
 	moveSelEngine(): { dragging: boolean; cancel(): void; commit(): void } | null;
@@ -237,6 +238,8 @@ export function handleEndPointer(e: PointerEvent, a: PointerApi): void {
 		a.setMovePointerId(-1);
 		a.clearTransformHandle();
 		a.release(e.pointerId);
+		// Each finished drag / handle gesture is one undo step.
+		a.moveEngine()?.commitGesture();
 		a.syncTransformUi();
 		logTransformDebug('canvas.pointerup', { transform: a.moveEngine()?.transformState });
 	}

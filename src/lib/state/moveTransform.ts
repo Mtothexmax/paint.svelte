@@ -26,6 +26,12 @@ export function requestMoveTransformCancel(): void {
 	moveTransformAction.set('cancel');
 }
 
+/** Whether a history entry is a step of the floating transform session
+ * (MoveEngine tags them; they only exist while that session floats). */
+export function isFloatStep(entry: { tag?: unknown } | null | undefined): boolean {
+	return !!entry && typeof (entry.tag as { floatSession?: unknown } | undefined)?.floatSession === 'number';
+}
+
 /** Reset rule: only Apply (button / Enter) and the place-on-click-away drop
  * keep a floating transform — every other doc/selection/layer mutation
  * first discards it, otherwise it would operate on the erased-hole layer or

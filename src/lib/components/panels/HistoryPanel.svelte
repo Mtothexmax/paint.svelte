@@ -7,6 +7,8 @@
 	import { commands } from '../../services/commandRegistry';
 	import { openDialog, type ConfirmPayload } from '../../services/dialogService';
 	import { showNotice } from '../../state/ui';
+	import { get } from 'svelte/store';
+	import { cancelFloatingMove, isFloatStep, moveTransformFloating } from '../../state/moveTransform';
 
 	let labels = $state<string[]>([]);
 	let cursor = $state(-1);
@@ -43,6 +45,11 @@
 		const doc = documentRegistry.active;
 		if (!doc) return;
 		const h = doc.history;
+		// Travelling outside a floating transform's own steps first puts the
+		// lifted pixels back (its steps sit at the top, so `i` stays valid).
+		if (get(moveTransformFloating) && !(isFloatStep(h.entryAt(i)) || (i < h.cursor && isFloatStep(h.entryAt(i + 1))))) {
+			cancelFloatingMove();
+		}
 		while (h.cursor > i) h.undo();
 		while (h.cursor < i) h.redo();
 		documentRegistry.notifyChange(doc);

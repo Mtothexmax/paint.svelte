@@ -29,6 +29,7 @@ import type { MoveToolMode } from '../core/toolMode';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import type { Layer, SurfaceId } from '../core/layers/Layer';
+import type { HistoryEntry } from '../core/history/HistoryStack';
 import type { EditorRenderer } from './EditorRenderer';
 import { affinePoint } from './affine';
 import { blitMaskedInto, boundsOfLoops, complementMaskSurface, eraseSelectionRegion } from './selection';
@@ -126,8 +127,97 @@ export class MoveEngine {
 	private transformGesture: TransformGesture | null = null;
 	private active = false;
 
+	/** Counts lift sessions; history steps of a session carry its number. */
+	private session = 0;
+	/** Transform state after the last recorded step of this session. */
+	private committed: FloatSnapshot | null = null;
+
 	constructor(renderer: EditorRenderer) {
 		this.renderer = renderer;
+	}
+
+	/** Tag of this session's per-gesture history steps (null when idle). */
+	get historyTag(): { floatSession: number } | null {
+		return this.active ? { floatSession: this.session } : null;
+	}
+
+	/** Whether `entry` is a step of the CURRENT floating session. */
+	ownsStep(entry: HistoryEntry | null): boolean {
+		const t = entry?.tag as { floatSession?: number } | undefined;
+		return this.active && !!t && t.floatSession === this.session;
+	}
+
+	private snapshot(): FloatSnapshot {
+		return {
+			offset: { ...this.offset },
+			pivot: { ...this.pivot },
+			scaleX: this.scaleX,
+			scaleY: this.scaleY,
+			rotation: this.rotation,
+			skewX: this.skewX,
+			skewY: this.skewY,
+			mode: this.mode,
+			warpQuad: this.warpQuad ? (JSON.parse(JSON.stringify(this.warpQuad)) as DistortQuad) : null,
+			rot3: this.rot3 === IDENTITY3 ? IDENTITY3 : ([...(this.rot3 as unknown as number[])] as unknown as Mat3)
+		};
+	}
+
+	private restore(s: FloatSnapshot): void {
+		this.offset = { ...s.offset };
+		this.pivot = { ...s.pivot };
+		this.scaleX = s.scaleX;
+		this.scaleY = s.scaleY;
+		this.rotation = s.rotation;
+		this.skewX = s.skewX;
+		this.skewY = s.skewY;
+		this.mode = s.mode;
+		this.warpQuad = s.warpQuad ? (JSON.parse(JSON.stringify(s.warpQuad)) as DistortQuad) : null;
+		this.rot3 = s.rot3;
+		this.committed = s;
+		const surfaces = this.renderer.surfaces;
+		if (this.bounds && this.floatingId && surfaces.has(this.floatingId)) {
+			this.renderer.setActiveFloating(
+				surfaces.getTexture(this.floatingId),
+				this.bounds.x + this.offset.x,
+				this.bounds.y + this.offset.y
+			);
+		}
+		this.refreshVisuals();
+	}
+
+	/**
+	 * Records the gesture that just ended (drag / handle / nudge) as one
+	 * undoable step of the floating session — Paint.NET style. Undo / redo
+	 * move between the recorded states while the pixels stay lifted; the
+	 * steps are folded into the single committed entry on drop (or removed
+	 * on cancel).
+	 */
+	commitGesture(): void {
+		if (!this.active || !this.doc || !this.committed) return;
+		const before = this.committed;
+		const after = this.snapshot();
+		if (JSON.stringify(before) === JSON.stringify(after)) return;
+		this.committed = after;
+		const session = this.session;
+		this.doc.history.push({
+			label: 'Transform',
+			memoryBytes: 0,
+			tag: { floatSession: session },
+			undo: () => {
+				if (this.active && this.session === session) this.restore(before);
+			},
+			redo: () => {
+				if (this.active && this.session === session) this.restore(after);
+			},
+			dispose: () => {}
+		});
+		documentRegistry.notifyChange(this.doc);
+	}
+
+	/** Removes this session's per-gesture steps (they end with the session). */
+	private dropSessionSteps(): void {
+		const session = this.session;
+		this.doc?.history.removeWhere((e) => (e.tag as { floatSession?: number } | undefined)?.floatSession === session);
 	}
 
 	/** True while a lifted (floating) selection exists — dropped only via drop(). */
@@ -511,6 +601,7 @@ export class MoveEngine {
 		this.transformGesture = null;
 		this.origin = null;
 		this.active = true;
+		this.session++;
 		logTransformDebug('engine.begin', { bounds, selectionBounds: sel.bounds ?? null });
 
 		layer.surfaceId = erasedId;
@@ -522,6 +613,7 @@ export class MoveEngine {
 			this.warpQuad = quadFromBounds(bounds);
 			this.bakeAffineIntoQuad();
 		}
+		this.committed = this.snapshot();
 		this.refreshVisuals();
 		return 'ok';
 	}
@@ -638,6 +730,7 @@ export class MoveEngine {
 		if (!this.floatingId || !surfaces.has(this.floatingId)) return;
 		this.renderer.setActiveFloating(surfaces.getTexture(this.floatingId), this.bounds.x + next.x, this.bounds.y + next.y);
 		this.refreshVisuals();
+		this.commitGesture();
 	}
 
 	private applyPreviewTransform(): void {
@@ -822,6 +915,8 @@ export class MoveEngine {
 			this.cancel();
 			return false;
 		}
+		// The per-gesture steps are replaced by the one committed entry.
+		this.dropSessionSteps();
 		const doc = this.doc;
 		const layer = this.layer;
 		const surfaces = this.renderer.surfaces;
@@ -1019,6 +1114,7 @@ export class MoveEngine {
 			this.reset();
 			return;
 		}
+		this.dropSessionSteps();
 		const surfaces = this.renderer.surfaces;
 		if (
 			this.doc &&
@@ -1061,6 +1157,20 @@ export class MoveEngine {
 		this.rotation = 0;
 		this.skewX = 0;
 		this.skewY = 0;
+		this.committed = null;
 		this.active = false;
 	}
+}
+
+interface FloatSnapshot {
+	offset: Point;
+	pivot: Point;
+	scaleX: number;
+	scaleY: number;
+	rotation: number;
+	skewX: number;
+	skewY: number;
+	mode: MoveToolMode;
+	warpQuad: DistortQuad | null;
+	rot3: Mat3;
 }
