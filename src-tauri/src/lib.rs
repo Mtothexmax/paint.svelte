@@ -121,6 +121,22 @@ mod files {
     }
   }
 
+  /// The image on the OS clipboard as `[width u32 LE][height u32 LE][RGBA…]`,
+  /// or an empty response when there is none. WebView2 often hands the page no
+  /// image for a picture copied in a browser (only its HTML / URL), so the
+  /// page asks for the pixels here (src/lib/platform/desktopClipboard.ts).
+  #[tauri::command]
+  pub fn read_clipboard_image() -> tauri::ipc::Response {
+    let Ok(img) = arboard::Clipboard::new().and_then(|mut c| c.get_image()) else {
+      return tauri::ipc::Response::new(Vec::new());
+    };
+    let mut out = Vec::with_capacity(8 + img.bytes.len());
+    out.extend_from_slice(&(img.width as u32).to_le_bytes());
+    out.extend_from_slice(&(img.height as u32).to_le_bytes());
+    out.extend_from_slice(&img.bytes);
+    tauri::ipc::Response::new(out)
+  }
+
   #[tauri::command]
   pub fn take_open_paths(queue: tauri::State<'_, OpenQueue>) -> Vec<String> {
     queue.0.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default()
@@ -256,7 +272,8 @@ pub fn run() {
       files::path_exists,
       files::write_file,
       files::pick_open_files,
-      files::pick_save_file
+      files::pick_save_file,
+      files::read_clipboard_image
     ]);
   let app = builder
     .setup(|app| {

@@ -162,3 +162,27 @@ export function listenForOpenRequests(open: (paths: string[]) => void): () => vo
 		delete w.__paintOpenPaths;
 	};
 }
+
+/**
+ * The image on the OS clipboard, read natively (desktop app). WebView2 often
+ * gives the page's paste event no image for a picture copied in a browser —
+ * only its HTML — so paste falls back to this. Null when there is no image.
+ */
+export async function readClipboardImage(): Promise<ImageBitmap | null> {
+	const t = tauri();
+	if (!t || !isDesktopApp()) return null;
+	let data: unknown;
+	try {
+		data = await t.invoke('read_clipboard_image');
+	} catch {
+		return null;
+	}
+	const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data as number[]);
+	if (bytes.length < 8) return null;
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const width = view.getUint32(0, true);
+	const height = view.getUint32(4, true);
+	if (!width || !height || bytes.length < 8 + width * height * 4) return null;
+	const pixels = new Uint8ClampedArray(bytes.buffer, bytes.byteOffset + 8, width * height * 4);
+	return await createImageBitmap(new ImageData(pixels, width, height), { premultiplyAlpha: 'premultiply' });
+}
