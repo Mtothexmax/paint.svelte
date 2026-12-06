@@ -14,6 +14,7 @@ const STATIC_ICONS: Record<string, string> = {
 	'file.saveJpg': '💾',
 	'file.saveAs': '💾',
 	'file.settings': '⚙️',
+	'file.copyPath': '📋',
 	'file.copyImage': '📋',
 	'file.close': '✖️',
 	'view.zoomIn': '🔍',

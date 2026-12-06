@@ -99,7 +99,8 @@ const FILE_MENU: MenuDef = {
 		...(isDesktopApp()
 			? ([
 					{ type: 'command', commandId: 'file.save' },
-					{ type: 'command', commandId: 'file.saveAs' }
+					{ type: 'command', commandId: 'file.saveAs' },
+					{ type: 'command', commandId: 'file.copyPath' }
 				] satisfies MenuEntry[])
 			: ([
 					{

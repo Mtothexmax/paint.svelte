@@ -103,6 +103,20 @@ export function registerBuiltinCommands(): void {
 			isEnabled: hasDoc
 		},
 		{
+			id: 'file.copyPath',
+			label: 'Copy Path',
+			run: () => {
+				const path = documentRegistry.active?.filePath;
+				if (!path) return;
+				void navigator.clipboard.writeText(path).then(
+					() => showNotice(`Copied: ${path}`),
+					() => showNotice('Could not copy the path.', 'error')
+				);
+			},
+			// Only images that belong to a file on disk (desktop app).
+			isEnabled: () => !!documentRegistry.active?.filePath
+		},
+		{
 			id: 'file.settings',
 			label: 'Settings…',
 			run: () => openDialog('settings')
