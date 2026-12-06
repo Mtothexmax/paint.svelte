@@ -5,6 +5,8 @@
 	import { onMount } from 'svelte';
 	import { documentRegistry, RegistryEvents } from '../../core/document/registry';
 	import { commands } from '../../services/commandRegistry';
+	import { openDialog, type ConfirmPayload } from '../../services/dialogService';
+	import { showNotice } from '../../state/ui';
 
 	let labels = $state<string[]>([]);
 	let cursor = $state(-1);
@@ -46,6 +48,27 @@
 		documentRegistry.notifyChange(doc);
 	}
 
+	/** Reset All: back to the state before the first listed step, and the
+	 * whole undo / redo history is dropped (asks first). */
+	function resetAll() {
+		const doc = documentRegistry.active;
+		if (!doc || doc.history.length === 0) return;
+		openDialog('confirm', {
+			title: 'Reset All',
+			message: `Undo every step of “${doc.name}” and clear its history?`,
+			detail: 'The image goes back to how it was before the first step in the list. This cannot be undone.',
+			confirmLabel: 'Reset All',
+			onConfirm: () => {
+				if (documentRegistry.getById(doc.id) !== doc) return;
+				const h = doc.history;
+				while (h.canUndo) h.undo();
+				h.clear();
+				documentRegistry.notifyChange(doc);
+				showNotice('History reset.');
+			}
+		} satisfies ConfirmPayload);
+	}
+
 	onMount(() => {
 		const unsubs = [
 			documentRegistry.events.on(RegistryEvents.opened, attach),
@@ -71,6 +94,11 @@
             <button class="mini-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!canRedo} onclick={() => commands.run('edit.redo')}>
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M10 3.5L13.5 7 10 10.5" /><path d="M13.5 7h-7a4 4 0 0 0 0 8H8" />
+                </svg>
+            </button>
+            <button class="mini-btn" title="Reset All: undo every step and clear the history" aria-label="Reset all" disabled={labels.length === 0} onclick={resetAll}>
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3v3.5h3.5" /><path d="M3.4 6.3A5.5 5.5 0 1 1 2.5 9" />
                 </svg>
             </button>
         </div>
