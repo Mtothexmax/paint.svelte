@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import './IconSplitButton.css';
 // Generic split button: [ icon + label | ▾ ]
 // - The main part (icon, plus the current option's label when
@@ -25,6 +26,8 @@ interface Option {
 	let menuEl = $state<HTMLDivElement>();
 	let open = $state(false);
 	let menuPos = $state({ x: 0, y: 0 });
+	/** False until the menu has been measured and placed (no jump on open). */
+	let placed = $state(false);
 
 	const current = $derived(options.find((o) => o.id === value) ?? options[0]);
 
@@ -42,7 +45,30 @@ interface Option {
 		const r = btn.getBoundingClientRect();
 		menuPos.x = r.left;
 		menuPos.y = r.bottom + 4;
+		placed = false;
 		open = true;
+		// Once the menu is laid out: keep it inside the window, and open it
+		// ABOVE the button when the button sits in the lower half (phone
+		// layout: the tool bar is at the bottom).
+		void tick().then(() => {
+			if (!menuEl) return;
+			const m = menuEl.getBoundingClientRect();
+			menuPos.x = Math.max(8, Math.min(r.left, window.innerWidth - m.width - 8));
+			const up = r.top + r.height / 2 > window.innerHeight / 2;
+			menuPos.y = up ? Math.max(8, r.top - m.height - 4) : r.bottom + 4;
+			placed = true;
+		});
+	}
+
+	/** Renders the menu at the end of <body>, above every other floating
+	 * control (no ancestor stacking context can cover it). */
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
 	}
 
 	function select(id: string) {
@@ -50,7 +76,7 @@ interface Option {
 		open = false;
 	}
 
-	function onDocDown(e: MouseEvent) {
+	function onDocDown(e: PointerEvent) {
 		if (open && btn && !btn.contains(e.target as Node) && menuEl && !menuEl.contains(e.target as Node)) open = false;
 	}
 	$effect(() => {
@@ -58,10 +84,10 @@ interface Option {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') open = false;
 		};
-		document.addEventListener('mousedown', onDocDown);
+		document.addEventListener('pointerdown', onDocDown);
 		window.addEventListener('keydown', onKey);
 		return () => {
-			document.removeEventListener('mousedown', onDocDown);
+			document.removeEventListener('pointerdown', onDocDown);
 			window.removeEventListener('keydown', onKey);
 		};
 	});
@@ -81,7 +107,7 @@ interface Option {
 </button>
 
 {#if open}
-	<div class="isp-menu" bind:this={menuEl} style="left:{menuPos.x}px; top:{menuPos.y}px;">
+	<div class="isp-menu" use:portal bind:this={menuEl} style="left:{menuPos.x}px; top:{menuPos.y}px; visibility:{placed ? 'visible' : 'hidden'};">
 		{#each options as opt (opt.id)}
 			<button class="isp-item" class:on={opt.id === value} onclick={() => select(opt.id)}>
 				<span class="isp-item-icon">{opt.icon}</span>
