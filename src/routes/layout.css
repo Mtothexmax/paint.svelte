@@ -967,6 +967,32 @@ background-size: 6px 6px;
 	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
+/* Clone / healing source: dashed ring with a crosshair (where pixels come from). */
+.clone-source-ring {
+	border: 1.5px dashed rgba(120, 200, 255, 0.95);
+	border-radius: 9999px;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.clone-source-ring::before,
+.clone-source-ring::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	background: rgba(120, 200, 255, 0.95);
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.clone-source-ring::before {
+	width: 11px;
+	height: 1.5px;
+	transform: translate(-50%, -50%);
+}
+.clone-source-ring::after {
+	width: 1.5px;
+	height: 11px;
+	transform: translate(-50%, -50%);
+}
+
 /* ---- text-tool draft editor (Paint.NET nub) ---- */
 .text-draft {
 	background: transparent;

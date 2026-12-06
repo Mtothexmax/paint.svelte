@@ -55,7 +55,7 @@
 	import { eyedropperSampleMode } from '../../state/eyedropper';
 	import { commitTextDraft as persistTextDraft } from '../../services/textService';
 	import type { TextContent } from '../../core/layers/Layer';
-	import { cloneSize } from '../../state/clone';
+	import { cloneMode, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 	import { recolorSize } from '../../state/recolor';
 	import {
 		textFontFamily,
@@ -459,6 +459,24 @@ let zoomRightHeld = $state(false);
 	const showRing = $derived(
 		(paintArmed || cloneArmed || recolorArmed) && !panning && !isPencil() && (pointerInside || painting || cloning || recoloring)
 	);
+
+	// Clone / healing source marker: a ring + crosshair where the pixels are
+	// copied from — at the Alt+click anchor between strokes, travelling with
+	// the brush (at the stroke's offset) while painting.
+	const sourceMarker = $derived.by(() => {
+		if (!cloneArmed || $cloneMode === 'spot' || panning) return null;
+		const src = $cloneSource;
+		const doc = documentRegistry.active;
+		if (!src || !doc || src.docId !== doc.id) return null;
+		if (!pointerInside && !cloning) return null;
+		void ringR; // re-evaluate on zoom (refreshRing)
+		const off = $cloneStrokeOffset;
+		if (cloning && off) {
+			return { x: pointerX - off.x * doc.view.zoom, y: pointerY - off.y * doc.view.zoom, r: Math.max(ringR, 6) };
+		}
+		const p = imageToScreen(doc.view, src.x, src.y);
+		return { x: p.x, y: p.y, r: Math.max(ringR, 6) };
+	});
 
 	// text-tool draft: click places an anchor, the overlay textarea edits.
 	// Clicking a text layer's box reopens it for editing (style controls
@@ -2593,6 +2611,12 @@ function onPointerDown(e: PointerEvent) {
 		<div
 			class="brush-preview-ring pointer-events-none absolute z-10"
 			style="left:{pointerX - ringR}px; top:{pointerY - ringR}px; width:{ringR * 2}px; height:{ringR * 2}px;"
+		></div>
+	{/if}
+	{#if sourceMarker}
+		<div
+			class="clone-source-ring pointer-events-none absolute z-10"
+			style="left:{sourceMarker.x - sourceMarker.r}px; top:{sourceMarker.y - sourceMarker.r}px; width:{sourceMarker.r * 2}px; height:{sourceMarker.r * 2}px;"
 		></div>
 	{/if}
 	<!-- Color Picker: live RGB / alpha readout of the pixel under the pointer -->

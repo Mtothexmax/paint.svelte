@@ -3,6 +3,16 @@
 // the active layer into a live working copy, then stamps source content with
 // an aligned offset through a soft dab mask. No CPU readbacks in the hot
 // path — everything is GPU-side. One undoable surface swap on finish.
+//
+// Modes (Photoshop's three stamp tools):
+// - clone: plain clone stamp.
+// - heal: Healing Brush — stamps the source live; on release the source
+//   texture is shifted in colour/brightness so it meets the pixels around
+//   the painted spot (edge-based smooth correction, contentAwareFill's
+//   matchSurroundings), weighted by how strongly each pixel was painted.
+// - spot: Spot Healing Brush — no source; the painted area is shown tinted
+//   and, on release, filled from its surroundings by Content-Aware Fill.
+// heal/spot read back only the painted region (plus context) on release.
 
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { Point } from '../core/geometry';
@@ -10,6 +20,9 @@ import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import type { Layer, SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
+import { extractStraightBytes } from './readback';
+
+export type StampMode = 'clone' | 'heal' | 'spot';
 
 export interface CloneSettings {
 	size: number; // dab diameter in image px
@@ -17,6 +30,7 @@ export interface CloneSettings {
 	hardness: number; // 0..1
 	/** paint spacing as a fraction of `size` (Paint.NET style). */
 	spacingRatio?: number;
+	mode?: StampMode;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -74,7 +88,7 @@ export function stampDabTexture(size: number, hardness: number): Texture {
 	return tex;
 }
 
-export type CloneBeginResult = 'ok' | 'no-source' | 'none';
+export type CloneBeginResult = 'ok' | 'no-source' | 'busy' | 'none';
 
 export class CloneEngine {
 	private renderer: EditorRenderer;
@@ -90,6 +104,12 @@ export class CloneEngine {
 	private active = false;
 	private lastDab: Point | null = null;
 	private acc = 0;
+	/** heal/spot: where (and how strongly) the stroke painted. */
+	private covId: SurfaceId | null = null;
+	/** Image-px box of all dabs (heal/spot post-processing region). */
+	private box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+	/** heal/spot release is being computed (async). */
+	private processing = false;
 
 	constructor(renderer: EditorRenderer) {
 		this.renderer = renderer;
@@ -103,6 +123,15 @@ export class CloneEngine {
 		return !!this.anchor;
 	}
 
+	/** Target − source of the running stroke (null between strokes). */
+	get strokeOffset(): Point | null {
+		return this.active && this.settings?.mode !== 'spot' ? { ...this.offset } : null;
+	}
+
+	get busy(): boolean {
+		return this.processing;
+	}
+
 	/** Sets the clone source anchor (stays put across strokes). */
 	setSource(p: Point): void {
 		this.anchor = { x: Math.round(p.x), y: Math.round(p.y) };
@@ -113,7 +142,9 @@ export class CloneEngine {
 		const doc = documentRegistry.active;
 		const layer = doc?.activeLayer;
 		if (!doc || !layer) return 'none';
-		if (!this.anchor) return 'no-source';
+		if (this.processing) return 'busy';
+		const mode = settings.mode ?? 'clone';
+		if (mode !== 'spot' && !this.anchor) return 'no-source';
 		const surfaces = this.renderer.surfaces;
 		if (!surfaces.has(layer.surfaceId)) return 'none';
 		this.doc = doc;
@@ -127,7 +158,9 @@ export class CloneEngine {
 		layer.surfaceId = workId;
 		this.renderer.rebuildActiveLayers();
 		// Aligned mode: the offset is fixed for the whole stroke.
-		this.offset = { x: start.x - this.anchor.x, y: start.y - this.anchor.y };
+		this.offset = this.anchor ? { x: start.x - this.anchor.x, y: start.y - this.anchor.y } : { x: 0, y: 0 };
+		this.covId = mode === 'clone' ? null : surfaces.create(doc.width, doc.height);
+		this.box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
 		this.active = true;
 		this.lastDab = null;
 		this.acc = 0;
@@ -166,46 +199,207 @@ export class CloneEngine {
 		if (!doc || !s || !this.workId || !this.sourceId) return;
 		const surfaces = this.renderer.surfaces;
 		if (!surfaces.has(this.workId) || !surfaces.has(this.sourceId)) return;
-		const srcPt = { x: dab.x - this.offset.x, y: dab.y - this.offset.y };
-		const src = new Sprite(surfaces.getTexture(this.sourceId));
-		src.position.set(dab.x - srcPt.x, dab.y - srcPt.y);
-		const mask = new Sprite(stampDabTexture(s.size, s.hardness));
-		mask.anchor.set(0.5, 0.5);
-		mask.position.set(dab.x, dab.y);
-		mask.alpha = s.opacity;
-		const inner = new Container();
-		inner.addChild(src);
-		inner.addChild(mask);
-		inner.mask = mask;
-		let root: Container = inner;
+		const r = s.size / 2 + 2;
+		this.box.x0 = Math.min(this.box.x0, dab.x - r);
+		this.box.y0 = Math.min(this.box.y0, dab.y - r);
+		this.box.x1 = Math.max(this.box.x1, dab.x + r);
+		this.box.y1 = Math.max(this.box.y1, dab.y + r);
+		if (s.mode === 'spot') {
+			// Preview only: a translucent tint where the spot will be healed.
+			const dabTint = new Sprite(stampDabTexture(s.size, s.hardness));
+			dabTint.anchor.set(0.5, 0.5);
+			dabTint.position.set(dab.x, dab.y);
+			dabTint.tint = 0xd04050;
+			dabTint.alpha = 0.35 * s.opacity;
+			this.renderClipped(this.workId, dabTint);
+		} else {
+			const src = new Sprite(surfaces.getTexture(this.sourceId));
+			src.position.set(this.offset.x, this.offset.y);
+			const mask = new Sprite(stampDabTexture(s.size, s.hardness));
+			mask.anchor.set(0.5, 0.5);
+			mask.position.set(dab.x, dab.y);
+			mask.alpha = s.opacity;
+			const inner = new Container();
+			inner.addChild(src);
+			inner.addChild(mask);
+			inner.mask = mask;
+			this.renderClipped(this.workId, inner);
+		}
+		if (this.covId && surfaces.has(this.covId)) {
+			const cov = new Sprite(stampDabTexture(s.size, s.hardness));
+			cov.anchor.set(0.5, 0.5);
+			cov.position.set(dab.x, dab.y);
+			cov.alpha = s.opacity;
+			this.renderClipped(this.covId, cov);
+		}
+		this.lastDab = { x: dab.x, y: dab.y };
+	}
+
+	/** Renders `content` into surface `target`, clipped to the selection. */
+	private renderClipped(target: SurfaceId, content: Container): void {
+		const surfaces = this.renderer.surfaces;
+		let root: Container = content;
 		let outer: Container | null = null;
 		if (this.selMaskId && surfaces.has(this.selMaskId)) {
 			outer = new Container();
 			const sel = new Sprite(surfaces.getTexture(this.selMaskId));
-			outer.addChild(inner);
+			outer.addChild(content);
 			outer.addChild(sel);
 			outer.mask = sel;
 			root = outer;
 		}
-		surfaces.renderInto(surfaces.getTexture(this.workId), root, false);
-		inner.destroy({ children: true });
-		outer?.destroy({ children: true });
-		this.lastDab = { x: dab.x, y: dab.y };
+		surfaces.renderInto(surfaces.getTexture(target), root, false);
+		if (outer) outer.destroy({ children: true });
+		else content.destroy({ children: true });
 	}
 
-	/** Commits the stroke as one history entry. */
+	/** Commits the stroke as one history entry. heal/spot first compute
+	 * their result (async); the stroke preview stays on screen meanwhile. */
 	finish(): boolean {
 		if (!this.active || !this.doc || !this.layer || !this.workId || !this.beforeId) {
 			this.reset();
 			return false;
 		}
-		const doc = this.doc;
-		const layer = this.layer;
-		const { workId, beforeId } = this;
+		const mode = this.settings?.mode ?? 'clone';
+		if (mode === 'clone') {
+			this.commit(this.doc, this.layer, this.beforeId, this.workId, 'Clone Stamp');
+			this.reset();
+			return true;
+		}
+		const job = {
+			doc: this.doc,
+			layer: this.layer,
+			beforeId: this.beforeId,
+			workId: this.workId,
+			covId: this.covId!,
+			sourceId: this.sourceId!,
+			offset: { ...this.offset },
+			box: { ...this.box },
+			size: this.settings!.size,
+			mode
+		};
+		this.covId = null; // owned by the job now
+		this.reset();
+		this.processing = true;
+		void this.heal(job).finally(() => {
+			this.processing = false;
+		});
+		return true;
+	}
+
+	/** heal / spot release: computes the healed region and commits it. */
+	private async heal(job: {
+		doc: ImageDocument;
+		layer: Layer;
+		beforeId: SurfaceId;
+		workId: SurfaceId;
+		covId: SurfaceId;
+		sourceId: SurfaceId;
+		offset: Point;
+		box: { x0: number; y0: number; x1: number; y1: number };
+		size: number;
+		mode: StampMode;
+	}): Promise<void> {
+		const { doc, layer, beforeId, workId, covId } = job;
+		const renderer = this.renderer;
+		const surfaces = renderer.surfaces;
+		const W = doc.width;
+		const H = doc.height;
+		const temps: SurfaceId[] = [covId];
+		const cleanup = () => {
+			for (const id of temps) if (surfaces.has(id)) surfaces.dispose(id);
+		};
+		try {
+			// Region: the painted box plus context to sample from.
+			const margin = job.mode === 'spot' ? Math.max(48, Math.round(job.size * 3)) : 6;
+			const rx = Math.max(0, Math.floor(job.box.x0) - margin);
+			const ry = Math.max(0, Math.floor(job.box.y0) - margin);
+			const rw = Math.min(W, Math.ceil(job.box.x1) + margin) - rx;
+			const rh = Math.min(H, Math.ceil(job.box.y1) + margin) - ry;
+			if (rw <= 0 || rh <= 0) throw new Error('empty stroke');
+			const rect = { x: rx, y: ry, width: rw, height: rh };
+			const read = (id: SurfaceId) => {
+				const sub = surfaces.copyRegion(id, rect);
+				temps.push(sub);
+				return extractStraightBytes(renderer, surfaces.getTexture(sub), rw, rh).pixels;
+			};
+			const before = read(beforeId);
+			const cov = read(covId);
+			const n = rw * rh;
+			const mask = new Uint8Array(n);
+			let any = false;
+			for (let i = 0; i < n; i++) {
+				if (cov[i * 4 + 3] > 0) {
+					mask[i] = 255;
+					any = true;
+				}
+			}
+			if (!any) throw new Error('empty stroke');
+
+			const caf = await import('../effects/photo/contentAwareFill');
+			let healed: Uint8ClampedArray;
+			if (job.mode === 'heal') {
+				// The source as it lands on the target (no dab blending).
+				const shifted = surfaces.create(W, H);
+				temps.push(shifted);
+				const spr = new Sprite(surfaces.getTexture(job.sourceId));
+				spr.position.set(job.offset.x, job.offset.y);
+				surfaces.renderInto(surfaces.getTexture(shifted), spr, true);
+				spr.destroy();
+				healed = caf.matchSurroundings(before, read(shifted), mask, rw, rh);
+			} else {
+				healed = await caf.default.compute!(
+					{ pixels: before.slice(), width: rw, height: rh, mask },
+					{ patchSize: 7, expand: 2, feather: 0, match: 1, sampleRadius: 0, seed: 0, gpu: 1 },
+					new AbortController().signal
+				);
+			}
+			// Blend by how strongly each pixel was painted.
+			const out = new Uint8ClampedArray(before.length);
+			for (let i = 0; i < n; i++) {
+				const a = cov[i * 4 + 3] / 255;
+				for (let c = 0; c < 4; c++) {
+					const o = i * 4 + c;
+					out[o] = before[o] + (healed[o] - before[o]) * a;
+				}
+			}
+			const bitmap = await createImageBitmap(new ImageData(out, rw, rh), { premultiplyAlpha: 'none' });
+			const patch = surfaces.createFromBitmap(bitmap);
+			bitmap.close();
+			temps.push(patch);
+			// Undone / switched away meanwhile: drop the result.
+			if (layer.surfaceId !== workId || !surfaces.has(beforeId)) {
+				if (surfaces.has(workId) && layer.surfaceId !== workId) surfaces.dispose(workId);
+				return;
+			}
+			const resultId = surfaces.copyRegion(beforeId, { x: 0, y: 0, width: W, height: H });
+			surfaces.blitRegion(patch, resultId, rx, ry, 'none');
+			layer.surfaceId = resultId;
+			surfaces.dispose(workId);
+			renderer.rebuildActiveLayers();
+			this.commit(doc, layer, beforeId, resultId, job.mode === 'heal' ? 'Healing Brush' : 'Spot Healing Brush');
+		} catch (err) {
+			if (!(err instanceof Error && err.message === 'empty stroke')) console.error('[stamp] healing failed:', err);
+			// Fall back to the plain stroke (clone) or nothing (spot).
+			if (layer.surfaceId === workId) {
+				if (job.mode === 'spot') {
+					layer.surfaceId = beforeId;
+					surfaces.dispose(workId);
+					renderer.rebuildActiveLayers();
+				} else {
+					this.commit(doc, layer, beforeId, workId, 'Clone Stamp');
+				}
+			}
+		} finally {
+			cleanup();
+		}
+	}
+
+	private commit(doc: ImageDocument, layer: Layer, beforeId: SurfaceId, workId: SurfaceId, label: string): void {
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
 		doc.history.push({
-			label: 'Clone Stamp',
+			label,
 			memoryBytes: doc.width * doc.height * 4 * 2,
 			undo: () => {
 				if (layer.surfaceId === workId) {
@@ -226,8 +420,6 @@ export class CloneEngine {
 		});
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
-		this.reset();
-		return true;
 	}
 
 	/** Aborts the stroke and restores the pristine layer. */
@@ -239,6 +431,7 @@ export class CloneEngine {
 		if (this.active && this.workId && this.renderer.surfaces.has(this.workId)) {
 			this.renderer.surfaces.dispose(this.workId);
 		}
+		if (this.covId && this.renderer.surfaces.has(this.covId)) this.renderer.surfaces.dispose(this.covId);
 		this.reset();
 	}
 
@@ -250,6 +443,7 @@ export class CloneEngine {
 		this.workId = null;
 		this.sourceId = null;
 		this.selMaskId = null;
+		this.covId = null;
 		this.active = false;
 		this.lastDab = null;
 		this.acc = 0;

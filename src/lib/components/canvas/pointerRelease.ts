@@ -2,6 +2,7 @@
 // Pure functions over a caller-supplied API object (the component provides
 // closures over its reactive state). The pieces of state these handlers mutate
 // are passed through get/set closures; engines expose their methods directly.
+import { cloneStrokeOffset } from '../../state/clone';
 import { get } from 'svelte/store';
 import type { Point, Rect } from '../../core/geometry';
 import { squareCornerFromDrag } from '../../core/geometry';
@@ -191,6 +192,7 @@ export function handleEndPointer(e: PointerEvent, a: PointerApi): void {
 	a.setZoomRightHeld(false);
 	if (a.cloning() && e.pointerId === a.clonePointerId()) {
 		a.cloneEngine()?.finish();
+		cloneStrokeOffset.set(null);
 		a.setCloning(false);
 		a.setClonePointerId(-1);
 		a.release(e.pointerId);
@@ -262,6 +264,7 @@ export function handleCancelPointer(e: PointerEvent, a: PointerApi): void {
 	a.setZoomRightHeld(false);
 	if (a.cloning() && e.pointerId === a.clonePointerId()) {
 		a.cloneEngine()?.cancel();
+		cloneStrokeOffset.set(null);
 		a.setCloning(false);
 		a.setClonePointerId(-1);
 	}

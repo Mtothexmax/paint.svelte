@@ -30,7 +30,7 @@ import {
 	selectionMode,
 	showNotice
 } from '../../state/ui';
-import { cloneHardness, cloneOpacity, cloneSize } from '../../state/clone';
+import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
 import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 import { toolCodeOrLoad } from './toolEngines';
@@ -419,9 +419,16 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		}
 		const cloneEngine = a.cloneEngine()!;
 		const img = a.toImage(e);
+		const mode = get(cloneMode);
 		if (e.altKey) {
+			if (mode === 'spot') {
+				showNotice('Spot healing needs no source — just paint over the spot.');
+				return;
+			}
 			cloneEngine.setSource(img);
-			showNotice('Clone source set.');
+			const doc = documentRegistry.active;
+			if (doc) cloneSource.set({ docId: doc.id, x: Math.round(img.x), y: Math.round(img.y) });
+			showNotice('Source set.');
 			return;
 		}
 		const started = cloneEngine.begin(
@@ -429,15 +436,21 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 				size: get(cloneSize),
 				opacity: get(cloneOpacity) / 100,
 				hardness: get(cloneHardness) / 100,
-				spacingRatio: get(brushSpacing) / 100
+				spacingRatio: get(brushSpacing) / 100,
+				mode
 			},
 			img
 		);
 		if (started === 'no-source') {
-			showNotice('Alt+click to set the clone source.', 'error');
+			showNotice('Alt+click to set the source first.', 'error');
+			return;
+		}
+		if (started === 'busy') {
+			showNotice('Still healing the last stroke…');
 			return;
 		}
 		if (started === 'none') return;
+		cloneStrokeOffset.set(cloneEngine.strokeOffset);
 		a.setCloning(true);
 		a.setClonePointerId(e.pointerId);
 		a.capture(e);

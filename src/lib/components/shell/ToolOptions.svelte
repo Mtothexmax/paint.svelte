@@ -41,6 +41,9 @@
 	} from '../../state/moveTransform';
 	// Tool sliders: regular FilterSlider on desktop, compact chip + popover on phones.
 	import FilterSlider from '../common/ToolSlider.svelte';
+	import CloneModeIcon from '@material-symbols/svg-400/rounded/content_copy.svg';
+	import HealModeIcon from '@material-symbols/svg-400/rounded/healing.svg';
+	import SpotHealModeIcon from '@material-symbols/svg-400/rounded/healing-fill.svg';
 	import SegButton from '../common/SegButton.svelte';
 	import IconSplitButton from '../common/IconSplitButton.svelte';
 	import FontDropdown from '../common/FontDropdown.svelte';
@@ -82,7 +85,7 @@
 		requestGradientCommit,
 		requestGradientCancel
 	} from '../../state/gradients';
-	import { cloneSize, cloneOpacity, cloneHardness } from '../../state/clone';
+	import { cloneSize, cloneOpacity, cloneHardness, cloneMode } from '../../state/clone';
 	import { recolorSize, recolorOpacity, recolorHardness } from '../../state/recolor';
 	import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 	import { commands } from '../../services/commandRegistry';
@@ -891,13 +894,46 @@
 		<button class="tb-btn primary" onclick={requestGradientCommit} title="Render the gradient into the layer"> ✓ Finish </button>
 		<button class="tb-btn" onclick={requestGradientCancel} title="Discard the gradient draft"> ✕ </button>
 	{:else if isClone}
+		<div class="seg" role="group" aria-label="Stamp mode" style="flex: 0 0 auto">
+			<SegButton
+				on={$cloneMode === 'clone'}
+				title="Clone Stamp: copies the source exactly (Alt+click sets the source)"
+				ariaLabel="Clone Stamp"
+				onclick={() => cloneMode.set('clone')}
+				img={CloneModeIcon}
+				imgClass="shape-kind-ic"
+			/>
+			<SegButton
+				on={$cloneMode === 'heal'}
+				title="Healing Brush: copies the source's texture, then matches colour and brightness to the painted spot (Alt+click sets the source)"
+				ariaLabel="Healing Brush"
+				onclick={() => cloneMode.set('heal')}
+				img={HealModeIcon}
+				imgClass="shape-kind-ic"
+			/>
+			<SegButton
+				on={$cloneMode === 'spot'}
+				title="Spot Healing Brush: no source needed — paint over a blemish and it is filled from its surroundings"
+				ariaLabel="Spot Healing Brush"
+				onclick={() => cloneMode.set('spot')}
+				img={SpotHealModeIcon}
+				imgClass="shape-kind-ic"
+			/>
+		</div>
+		<span class="tb-divider" aria-hidden="true"></span>
 		<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$cloneSize} />
 		<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$cloneOpacity} />
 		<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$cloneHardness} />
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="hint" title="Hold Alt and click to set the clone source">
-			Alt+click sets the source.
-		</span>
+		{#if $cloneMode === 'spot'}
+			<span class="hint" title="Paint over the spot; it is filled from its surroundings when you release">
+				Paint over the spot.
+			</span>
+		{:else}
+			<span class="hint" title="Hold Alt and click to set the source (shown as a dashed ring)">
+				Alt+click sets the source.
+			</span>
+		{/if}
 	{:else if isRecolor}
 		<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$recolorSize} />
 		<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$recolorOpacity} />
