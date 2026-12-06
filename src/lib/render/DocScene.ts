@@ -20,7 +20,11 @@ const ANT_HALO_SCREEN = 2.6; // outer (white) pass width on screen
 const ANT_CORE_SCREEN = 1.2; // inner (dark) pass width on screen
 const ANT_DASH_ON_SCREEN = 6;
 const ANT_DASH_OFF_SCREEN = 4;
-const ANT_ANIM_SPEED = 0.15; // dash scroll speed in image px per frame
+const ANT_ANIM_SPEED = 0.25; // dash scroll speed in SCREEN px per frame (~15 px/s)
+// Selection outline, Paint.NET style: a 1 px line of alternating white and
+// black dashes that marches along the border.
+const SEL_LINE_SCREEN = 1;
+const SEL_DASH_SCREEN = 4;
 
 /** Adds a closed polyline (all loop points + back to the first). */
 function addClosedLoop(g: Graphics, pts: Point[]): void {
@@ -130,11 +134,11 @@ export class DocScene {
 	 * through the layer's enabled effects off-screen; the sprite shows this cache
 	 * instead of the raw surface so effects are live and non-destructive. */
 	private layerEffectTextures = new Map<string, RenderTexture>();
-	/** Marching ants animation offset (image px). */
+	/** Marching ants animation offset (screen px). */
 	private antsOffset = 0;
 	/** Bound ticker callback — stored so it can be removed on destroy. */
-	private readonly antsTick = (dt: number) => {
-		this.antsOffset += ANT_ANIM_SPEED * dt;
+	private readonly antsTick = (ticker: Ticker) => {
+		this.antsOffset = (this.antsOffset + ANT_ANIM_SPEED * ticker.deltaTime) % (SEL_DASH_SCREEN * 2);
 		if (this.outlineLoops && this.outlineDashed) this.strokeOutline();
 		this.updateTextBox();
 	};
@@ -682,23 +686,20 @@ this.root.addChild(this.checker);
 		const loops = this.outlineLoops;
 		if (!loops) return;
 		const z = Math.max(this.zoom, 1e-4);
-		const pass = (color: number, widthScreen: number) => {
-			for (const loop of loops) {
-				if (!loop || loop.length < 2) continue;
-				if (this.outlineDashed) addDashedLoop(this.ants, loop, ANT_DASH_ON_SCREEN / z, ANT_DASH_OFF_SCREEN / z);
-				else addClosedLoop(this.ants, loop);
+		const width = SEL_LINE_SCREEN / z;
+		const style = { width, alpha: 1, cap: 'butt' as const, join: 'miter' as const };
+		// Solid white line, then black dashes on it → white/black alternating.
+		for (const loop of loops) if (loop && loop.length >= 2) addClosedLoop(this.ants, loop);
+		this.ants.stroke({ ...style, color: 0xffffff });
+		for (const loop of loops) {
+			if (!loop || loop.length < 2) continue;
+			if (this.outlineDashed) {
+				addDashedLoop(this.ants, loop, SEL_DASH_SCREEN / z, SEL_DASH_SCREEN / z, this.antsOffset / z);
+			} else {
+				addClosedLoop(this.ants, loop);
 			}
-
-			this.ants.stroke({
-				width: widthScreen / z,
-				color,
-				alpha: 1,
-				cap: 'butt',
-				join: 'miter'
-			});
-		};
-		pass(0xffffff, ANT_HALO_SCREEN); // white halo underneath
-		pass(0x111111, ANT_CORE_SCREEN); // dark core on top
+		}
+		this.ants.stroke({ ...style, color: 0x000000 });
 	}
 
 	/** Hides/shows the text-layer frame (e.g. while the text editor is open). */
