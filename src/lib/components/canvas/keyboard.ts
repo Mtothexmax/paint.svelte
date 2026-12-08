@@ -12,6 +12,7 @@ import {
 	cutSelection,
 	hasClipboardImage,
 	pasteAsNewLayer,
+	setNextPasteTarget,
 	systemClipboardHasImage
 } from '../../services/clipboardService';
 import { focusPasteCatcher, isPasteCatcher } from './pasteCatcher';
@@ -156,7 +157,19 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 	// hidden catcher first — synchronously, so it is in place by the time the
 	// browser runs the paste command as the default action of this event.
 	if (!typing && !modal && (e.ctrlKey || e.metaKey) && !e.altKey) {
-		if (e.key.toLowerCase() === 'v' || (e.shiftKey && e.key === 'Insert')) focusPasteCatcher();
+		const isV = e.key.toLowerCase() === 'v';
+		if (isV || (e.shiftKey && e.key === 'Insert')) {
+			// Holding the keys down must paste ONCE, not on every key repeat
+			// (cancelling the keydown also cancels the browser's paste).
+			if (e.repeat) {
+				e.preventDefault();
+				e.stopPropagation();
+				return;
+			}
+			// Ctrl+V floats into the active layer, Ctrl+Shift+V adds a layer.
+			setNextPasteTarget(isV && e.shiftKey ? 'newLayer' : 'layer');
+			focusPasteCatcher();
+		}
 	}
 	// Escape cancels an in-progress selection drag AND clears an active
 	// selection (Paint.NET behaviour). Guarded against typing inputs and open

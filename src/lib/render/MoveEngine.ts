@@ -24,7 +24,7 @@
 
 import { Rectangle, Sprite } from 'pixi.js';
 import type { Point, Rect } from '../core/geometry';
-import { framePointsFromLoops, type FramePoints } from '../core/geometry';
+import { framePointsFromLoops, framePointsFromRect, type FramePoints } from '../core/geometry';
 import type { MoveToolMode } from '../core/toolMode';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
@@ -50,7 +50,6 @@ import {
 	quadConvexWinding,
 	quadFromBounds,
 	quadPoints,
-	translateQuad,
 	withCorner,
 	type DistortCorner,
 	type DistortQuad
@@ -132,6 +131,10 @@ export class MoveEngine {
 	private moveGesture: MoveGesture | null = null;
 	private transformGesture: TransformGesture | null = null;
 	private active = false;
+	/** The floating pixels came from a paste: committed even when unmoved. */
+	private pasted = false;
+	/** `pasted` of the session drop() just committed (read after reset()). */
+	private pastedAtDrop = false;
 
 	/** Counts lift sessions; history steps of a session carry its number. */
 	private session = 0;
@@ -236,7 +239,7 @@ export class MoveEngine {
 	get transformState(): { bounds: Rect; pivot: Point; offset: Point; scaleX: number; scaleY: number; rotation: number; skewX: number; skewY: number } | null {
 		if (!this.bounds) return null;
 		return {
-			bounds: { ...this.bounds },
+			bounds: this.quadFrameRect() ?? { ...this.bounds },
 			pivot: { ...this.pivot },
 			offset: { ...this.offset },
 			scaleX: this.scaleX,
@@ -255,6 +258,27 @@ export class MoveEngine {
 		const changed = v !== this.mode;
 		this.mode = v;
 		if (!changed || !this.active || !this.bounds) return;
+		if (v === 'move') {
+			// A 3D-rotated / distorted shape stays as it is: the rotation is
+			// baked into the quad, and the move grips then scale / rotate that
+			// quad (see quadFrameRect) instead of the original selection box.
+			if (this.warpQuad && !this.warpNet) {
+				const q = this.currentQuad();
+				if (q) {
+					this.warpQuad = q;
+					this.rot3 = IDENTITY3;
+					this.bakeAffineIntoQuad();
+				}
+			}
+		} else if (this.warpQuad && !this.warpNet && isIdentity3(this.rot3)) {
+			// Coming from the move grips: fold their scale / rotation into
+			// the quad before a projective sub-mode takes over.
+			const q = this.currentQuad();
+			if (q) {
+				this.warpQuad = q;
+				this.bakeAffineIntoQuad();
+			}
+		}
 		if (v === 'warp') {
 			// The current shape (affine / quad) becomes the flat starting net.
 			if (!this.warpNet) {
@@ -437,7 +461,12 @@ export class MoveEngine {
 	private quadForRotation(rot: Mat3): DistortQuad | null {
 		const base = this.warpQuad;
 		if (!base) return null;
-		if (rot === IDENTITY3 || isIdentity3(rot)) return translateQuad(base, this.offset.x, this.offset.y);
+		if (rot === IDENTITY3 || isIdentity3(rot)) {
+			// Plain translation in the projective sub-modes (their affine state
+			// is baked); in the move sub-mode the grips' scale / rotation too.
+			const s = this.currentState();
+			return { nw: affinePoint(s, base.nw), ne: affinePoint(s, base.ne), se: affinePoint(s, base.se), sw: affinePoint(s, base.sw) };
+		}
 		const distance = this.cameraDistance();
 		const out = cloneQuad(base);
 		for (const key of ['nw', 'ne', 'se', 'sw'] as const) {
@@ -455,6 +484,19 @@ export class MoveEngine {
 		const b = this.bounds;
 		if (!b) return 1000;
 		return Math.max(b.width, b.height) * 3 || 1000;
+	}
+
+	/** Move sub-mode on a rotated / distorted float: the grips frame the
+	 * quad's bounding box (pre-affine, like the selection box otherwise), so
+	 * they sit on the visible pixels. Null when the classic frame applies. */
+	private quadFrameRect(): Rect | null {
+		if (this.mode !== 'move' || !this.active || !this.warpQuad || this.warpNet) return null;
+		const q = this.warpQuad;
+		const xs = [q.nw.x, q.ne.x, q.se.x, q.sw.x];
+		const ys = [q.nw.y, q.ne.y, q.se.y, q.sw.y];
+		const x = Math.min(...xs);
+		const y = Math.min(...ys);
+		return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 	}
 
 	private gizmoCenter(): Point {
@@ -619,6 +661,37 @@ export class MoveEngine {
 		blitMaskedInto(surfaces, keepId, layer.surfaceId, erasedId, 'normal', w, h);
 		surfaces.dispose(keepId);
 
+		this.startSession(doc, layer, erasedId, floatingId, bounds, false);
+		logTransformDebug('engine.begin', { bounds, selectionBounds: sel.bounds ?? null });
+		return 'ok';
+	}
+
+	/**
+	 * Paint.NET paste: `floatingId` (owned by the engine from now on) floats
+	 * over the active layer at `bounds` — the layer underneath stays intact —
+	 * ready to be moved / transformed. The selection must already be the
+	 * pasted rectangle. The pixels are committed as 'Paste' on drop, even when
+	 * they were not moved. Returns false (disposing `floatingId`) when there
+	 * is no layer / selection to paste into.
+	 */
+	beginPaste(floatingId: SurfaceId, bounds: Rect): boolean {
+		const surfaces = this.renderer.surfaces;
+		if (this.active) this.drop();
+		const doc = documentRegistry.active;
+		const layer = doc?.activeLayer;
+		if (!doc || !layer || !doc.selection.active || !doc.selection.maskId || !surfaces.has(layer.surfaceId)) {
+			if (surfaces.has(floatingId)) surfaces.dispose(floatingId);
+			return false;
+		}
+		const erasedId = surfaces.copyRegion(layer.surfaceId, { x: 0, y: 0, width: doc.width, height: doc.height });
+		this.startSession(doc, layer, erasedId, floatingId, { ...bounds }, true);
+		return true;
+	}
+
+	/** Shared tail of begin() / beginPaste(): installs the floating session. */
+	private startSession(doc: ImageDocument, layer: Layer, erasedId: SurfaceId, floatingId: SurfaceId, bounds: Rect, pasted: boolean): void {
+		const surfaces = this.renderer.surfaces;
+		this.pasted = pasted;
 		this.doc = doc;
 		this.layer = layer;
 		this.beforeId = layer.surfaceId;
@@ -640,7 +713,6 @@ export class MoveEngine {
 		this.origin = null;
 		this.active = true;
 		this.session++;
-		logTransformDebug('engine.begin', { bounds, selectionBounds: sel.bounds ?? null });
 
 		layer.surfaceId = erasedId;
 		this.renderer.rebuildActiveLayers();
@@ -654,7 +726,6 @@ export class MoveEngine {
 		this.warpNet = this.mode === 'warp' ? netFromQuad(quadPoints(quadFromBounds(bounds))) : null;
 		this.committed = this.snapshot();
 		this.refreshVisuals();
-		return 'ok';
 	}
 
 	/** Starts a drag gesture at image point `p` (offsets are relative to it). */
@@ -837,6 +908,8 @@ export class MoveEngine {
 	 * the bounds rect). */
 	get dragFrame(): FramePoints | null {
 		if (this.transformGesture?.frame) return this.transformGesture.frame;
+		const quadRect = this.quadFrameRect();
+		if (quadRect) return framePointsFromRect(quadRect);
 		const doc = this.doc ?? documentRegistry.active;
 		const loops = doc ? this.renderer.committedShapeLoops(doc) : null;
 		return loops?.length ? framePointsFromLoops(loops) : null;
@@ -866,7 +939,10 @@ export class MoveEngine {
 		// classic bounds frame.
 		const doc = this.doc ?? documentRegistry.active;
 		const loops = doc ? this.renderer.committedShapeLoops(doc) : null;
-		if (this.transformGesture && loops?.length) {
+		const quadRect = this.quadFrameRect();
+		if (this.transformGesture && quadRect) {
+			this.transformGesture.frame = framePointsFromRect(quadRect);
+		} else if (this.transformGesture && loops?.length) {
 			this.transformGesture.frame = framePointsFromLoops(loops);
 		}
 		logTransformDebug('engine.beginTransform', {
@@ -1032,7 +1108,7 @@ export class MoveEngine {
 		const warp = this.warpHomography;
 		const quad = this.currentQuad();
 		const warped = (!!warp && !!quad) || !!meshNet;
-		if (!warped && dx === 0 && dy === 0 && this.scaleX === 1 && this.scaleY === 1 && this.rotation === 0 && this.skewX === 0 && this.skewY === 0) {
+		if (!this.pasted && !warped && dx === 0 && dy === 0 && this.scaleX === 1 && this.scaleY === 1 && this.rotation === 0 && this.skewX === 0 && this.skewY === 0) {
 			this.cancel();
 			return false;
 		}
@@ -1132,6 +1208,7 @@ export class MoveEngine {
 		surfaces.dispose(erasedId);
 		surfaces.dispose(floatingId);
 		const layerId = layer.id;
+		this.pastedAtDrop = this.pasted;
 		logTransformDebug('engine.drop.complete', {
 			offset: { ...this.offset },
 			scaleX: this.scaleX,
@@ -1141,7 +1218,7 @@ export class MoveEngine {
 		});
 		this.reset();
 
-		const label = warped ? (this.mode === 'rotate' ? 'Rotate Selection' : 'Distort Selection') : 'Move Selection';
+		const label = this.pastedAtDrop ? 'Paste' : warped ? (this.mode === 'rotate' ? 'Rotate Selection' : 'Distort Selection') : 'Move Selection';
 		doc.setDirty(true);
 		doc.history.push({
 			label,
@@ -1253,6 +1330,7 @@ export class MoveEngine {
 		this.skewX = 0;
 		this.skewY = 0;
 		this.committed = null;
+		this.pasted = false;
 		this.warpNet = null;
 		this.netStart = null;
 		this.active = false;

@@ -148,6 +148,7 @@ function editMenu(c: EffectCatalog | null): MenuDef {
 			{ type: 'command', commandId: 'edit.cut' },
 			{ type: 'command', commandId: 'edit.copy' },
 			{ type: 'command', commandId: 'edit.paste' },
+			{ type: 'command', commandId: 'edit.pasteNewLayer' },
 			{ type: 'separator' },
 			{ type: 'command', commandId: 'edit.selectAll' },
 			{ type: 'command', commandId: 'edit.deselect' },

@@ -10,11 +10,11 @@ import { blitMaskedInto } from '../render/selection';
 import { surfaceToPngThumbnailUrl, writeSurfaceToSystemClipboard, documentToPngBlob } from '../render/export';
 import { resizeCanvas } from '../render/resize';
 import { openDialog, type PasteDialogPayload, type PasteOversizeChoice } from './dialogService';
-import { deleteSelection } from './selectionService';
+import { deleteSelection, setRectSelection } from './selectionService';
 import { openSurfaceAsDocument } from './fileService';
 import { showNotice, statusBar } from '../state/ui';
 import { fitView } from '../render/Viewport';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { applyFloatingMove, cancelFloatingMove, pasteAsFloat, pasteFloatAvailable } from '../state/moveTransform';
 
 interface ClipboardContent {
 	surfaceId: SurfaceId;
@@ -26,6 +26,25 @@ interface ClipboardContent {
 }
 
 let content: ClipboardContent | null = null;
+
+/**
+ * Where the next paste goes. 'layer' (Ctrl+V) floats the image over the
+ * ACTIVE layer with Move Selected Pixels, like Paint.NET; 'newLayer'
+ * (Ctrl+Shift+V) adds a 'Pasted Layer'. Reset to 'layer' by every paste.
+ */
+export type PasteTarget = 'layer' | 'newLayer';
+let nextPasteTarget: PasteTarget = 'layer';
+
+/** Sets the target of the next paste (the keyboard handler knows Shift). */
+export function setNextPasteTarget(t: PasteTarget): void {
+	nextPasteTarget = t;
+}
+
+function takePasteTarget(): PasteTarget {
+	const t = nextPasteTarget;
+	nextPasteTarget = 'layer';
+	return t;
+}
 
 /**
  * Origin and size of the last copy made in this app. Ctrl+V usually pastes
@@ -241,7 +260,8 @@ export function pasteAsNewLayer(): boolean {
 		return false;
 	}
 	if (!hasEditorRenderer()) return false;
-	cancelFloatingMove();
+	// A floating paste / move is committed first (Paint.NET).
+	applyFloatingMove();
 	const surfaces = getEditorRenderer().surfaces;
 	if (!surfaces.has(content.surfaceId)) {
 		content = null;
@@ -275,14 +295,15 @@ function placePastedImage(
 		if (ownsSource) disposeSource(srcId);
 		return false;
 	}
+	const target = takePasteTarget();
 	const fits = w <= doc.width && h <= doc.height;
 	if (!fits) {
-		askOversize(srcId, w, h, ownsSource);
+		askOversize(srcId, w, h, ownsSource, target);
 		return true;
 	}
 	const x = origin ? Math.max(0, Math.min(Math.round(origin.x), doc.width - w)) : 0;
 	const y = origin ? Math.max(0, Math.min(Math.round(origin.y), doc.height - h)) : 0;
-	pasteAt(srcId, x, y);
+	pasteAt(srcId, w, h, target, x, y);
 	if (ownsSource) disposeSource(srcId);
 	return true;
 }
@@ -292,12 +313,21 @@ function disposeSource(srcId: SurfaceId): void {
 	if (renderer.surfaces.has(srcId)) renderer.surfaces.dispose(srcId);
 }
 
-/** Blits `srcId` at (`x`, `y`) (default: top-left) of a fresh doc-sized
- * surface and commits it as the new 'Pasted Layer'. */
-function pasteAt(srcId: SurfaceId, x = 0, y = 0): void {
+/** Pastes `srcId` (`w`×`h`) at (`x`, `y`) (default: top-left): floating
+ * over the active layer for target 'layer' (Paint.NET), else as the new
+ * 'Pasted Layer'. */
+function pasteAt(srcId: SurfaceId, w: number, h: number, target: PasteTarget, x = 0, y = 0): void {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return;
 	const surfaces = getEditorRenderer().surfaces;
+	const layer = doc.activeLayer;
+	if (target === 'layer' && layer && layer.kind === 'raster' && pasteFloatAvailable()) {
+		const floatId = surfaces.copyRegion(srcId, { x: 0, y: 0, width: w, height: h });
+		const rect = { x, y, width: w, height: h };
+		setRectSelection('rect', { x, y }, { x: x + w, y: y + h });
+		if (pasteAsFloat(floatId, rect)) return;
+		// No float possible (e.g. the selection could not be made): new layer.
+	}
 	const surfaceId = surfaces.create(doc.width, doc.height);
 	// Not centred. Anything that does not fit is clipped by the surface (that
 	// is the "keep canvas size" behaviour).
@@ -315,7 +345,7 @@ let pendingOversize: (() => void) | null = null;
  * preview thumbnail is generated synchronously from the GPU surface; the
  * actual paste waits for the answer.
  */
-function askOversize(srcId: SurfaceId, w: number, h: number, ownsSource: boolean): void {
+function askOversize(srcId: SurfaceId, w: number, h: number, ownsSource: boolean, target: PasteTarget): void {
 	const doc = documentRegistry.active!;
 	const renderer = getEditorRenderer();
 	pendingOversize?.();
@@ -333,12 +363,12 @@ function askOversize(srcId: SurfaceId, w: number, h: number, ownsSource: boolean
 				pasteIntoNewImage(srcId, w, h);
 			} else if (choice === 'expand') {
 				growCanvasFor(w, h);
-				pasteAt(srcId);
+				pasteAt(srcId, w, h, target);
 				// The canvas just outgrew the viewport — frame it all
 				// (same as View > Fit to Window).
 				fitActiveView();
 			} else {
-				pasteAt(srcId);
+				pasteAt(srcId, w, h, target);
 			}
 		}
 		if (ownsSource) disposeSource(srcId);
@@ -433,7 +463,8 @@ export function pasteBitmapAsLayer(bitmap: ImageBitmap): boolean {
 		bitmap.close();
 		return false;
 	}
-	cancelFloatingMove();
+	// A floating paste / move is committed first (Paint.NET).
+	applyFloatingMove();
 	const surfaces = getEditorRenderer().surfaces;
 	const srcId = surfaces.createFromBitmap(bitmap);
 	const w = bitmap.width;

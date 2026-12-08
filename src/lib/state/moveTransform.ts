@@ -42,3 +42,29 @@ export function isFloatStep(entry: { tag?: unknown } | null | undefined): boolea
 export function cancelFloatingMove(): void {
 	if (get(moveTransformFloating)) requestMoveTransformCancel();
 }
+
+/** Commit a floating transform (if any) — synchronous, like cancelFloatingMove. */
+export function applyFloatingMove(): void {
+	if (get(moveTransformFloating)) requestMoveTransformApply();
+}
+
+/**
+ * Paint.NET paste into the active layer: the canvas (which owns the move
+ * engine) registers how to float `surfaceId` (owned by the receiver) at
+ * `rect`. Returns false when it could not — the caller then falls back to a
+ * new layer (surface already disposed).
+ */
+type PasteFloatHandler = (surfaceId: string, rect: { x: number; y: number; width: number; height: number }) => boolean;
+let pasteFloatHandler: PasteFloatHandler | null = null;
+
+export function registerPasteFloat(handler: PasteFloatHandler | null): void {
+	pasteFloatHandler = handler;
+}
+
+export function pasteFloatAvailable(): boolean {
+	return !!pasteFloatHandler;
+}
+
+export function pasteAsFloat(surfaceId: string, rect: { x: number; y: number; width: number; height: number }): boolean {
+	return pasteFloatHandler ? pasteFloatHandler(surfaceId, rect) : false;
+}

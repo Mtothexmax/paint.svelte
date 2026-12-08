@@ -36,7 +36,7 @@
 		focusPasteCatcher,
 		registerPasteCatcher
 	} from './pasteCatcher';
-	import { moveTransformAction, moveTransformFloating } from '../../state/moveTransform';
+	import { moveTransformAction, moveTransformFloating, registerPasteFloat } from '../../state/moveTransform';
 	import { dialog } from '../../services/dialogService';
 	import { applyCheckerTheme } from '../../services/commands';
 	import { restoreSession, startSessionPersistence, type SessionPersistence } from '../../services/sessionService';
@@ -2244,7 +2244,7 @@ function onPointerDown(e: PointerEvent) {
 	function watchNativePaste(e: KeyboardEvent): void {
 		if (!isDesktopApp() || e.defaultPrevented) return;
 		const isPaste =
-			((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'v') ||
+			((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v') ||
 			(e.shiftKey && e.key === 'Insert');
 		if (!isPaste || isTextTarget(e.target) || get(dialog).kind) return;
 		// The keyboard handler pasted the internal clipboard itself.
@@ -2480,6 +2480,26 @@ function onPointerDown(e: PointerEvent) {
 				})
 			);
 			// Options strip → Apply / Cancel the floating transform.
+			// Paint.NET paste: Ctrl+V floats the image over the active layer
+			// with Move Selected Pixels (see clipboardService.pasteAt).
+			registerPasteFloat((surfaceId, rect) => {
+				const code = toolCodeOrLoad();
+				if (!code) {
+					getEditorRenderer().surfaces.dispose(surfaceId);
+					return false;
+				}
+				if (moveEngine?.floating) moveEngine.drop();
+				if (!moveEngine) moveEngine = new code.MoveEngine(getEditorRenderer());
+				activeToolId.set('move-pixels');
+				moveEngine.setMode(get(moveToolMode));
+				const ok = moveEngine.beginPaste(surfaceId, rect);
+				syncTransformUi();
+				return ok;
+			});
+			disposers.push(() => registerPasteFloat(null));
+			// The move engine lives in the lazily loaded tool code — have it
+			// ready before the first paste.
+			void loadToolCode().catch(() => {});
 			const unMoveAction = moveTransformAction.subscribe((a) => {
 				if (!a) return;
 				if (a === 'apply') dropMoveTransform();
