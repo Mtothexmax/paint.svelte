@@ -234,6 +234,13 @@ let zoomRightHeld = $state(false);
 		// know about a floating transform even when no selection bounds exist.
 		moveTransformFloating.set(!!moveEngine?.floating);
 		const doc = documentRegistry.active;
+		// No selection (Escape, Deselect) → no grips. The selection keeps its
+		// last geometry after a deselect, so it must not be read below.
+		if (doc && !doc.selection.active && !moveEngine?.floating) {
+			transformUi = null;
+			handleBounds = null;
+			return;
+		}
 		const selectionBounds =
 			(ready ? getEditorRenderer().getActiveSelectionBounds() : null) ??
 			doc?.selection.bounds ??
