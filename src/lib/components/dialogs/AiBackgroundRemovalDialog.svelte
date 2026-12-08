@@ -189,6 +189,13 @@
 		persistSettings();
 	}
 
+	/** Quality and engine back to their defaults (download consent is kept). */
+	function resetAll(): void {
+		if (status === 'working') return;
+		setBackend(DEFAULT_SETTINGS.backend);
+		setQuality(DEFAULT_SETTINGS.quality);
+	}
+
 	async function start(): Promise<void> {
 		if (status === 'working') return;
 		// First run per model: the primary button IS the consent — recording
@@ -356,7 +363,7 @@
 	</div>
 
 	{#snippet footerLeft()}
-		<DialogViewToggles />
+		<DialogViewToggles onReset={resetAll} resetDisabled={status === 'working' || (quality === DEFAULT_SETTINGS.quality && settings.backend === DEFAULT_SETTINGS.backend)} />
 	{/snippet}
 
 	{#snippet actions()}

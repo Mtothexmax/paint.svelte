@@ -2,12 +2,14 @@
 	// Layer: components/common. Two small icon toggles for filter /
 	// adjustment dialogs: live preview on/off, and hiding the selection
 	// marker (blue veil and dashed outline) while the dialog is open. The
-	// marker always comes back when the dialog closes.
+	// marker always comes back when the dialog closes. With `onReset`, a
+	// third button puts every setting of the dialog back to its default.
 	import { onDestroy } from 'svelte';
 	import VisibilityIcon from '@material-symbols/svg-400/rounded/visibility.svg';
 	import VisibilityOffIcon from '@material-symbols/svg-400/rounded/visibility_off.svg';
 	import SelectIcon from '@material-symbols/svg-400/rounded/select.svg';
 	import DeselectIcon from '@material-symbols/svg-400/rounded/deselect.svg';
+	import ResetIcon from '@material-symbols/svg-400/rounded/settings_backup_restore.svg';
 	import { getEditorRenderer, hasEditorRenderer } from '../../render/EditorRenderer';
 	import { documentRegistry } from '../../core/document/registry';
 
@@ -15,8 +17,12 @@
 		/** Live preview state; omit `previewOn` for dialogs without a preview switch. */
 		previewOn?: boolean;
 		onPreviewChange?: () => void;
+		/** Resets every setting of the dialog to its default (shows the button). */
+		onReset?: () => void;
+		/** True while everything already is at its default. */
+		resetDisabled?: boolean;
 	}
-	let { previewOn = $bindable(), onPreviewChange }: Props = $props();
+	let { previewOn = $bindable(), onPreviewChange, onReset, resetDisabled = false }: Props = $props();
 
 	let markerHidden = $state(false);
 	const hasSelection = documentRegistry.active?.selection.active ?? false;
@@ -59,6 +65,16 @@
 			onclick={() => setMarker(!markerHidden)}
 		><img src={markerHidden ? DeselectIcon : SelectIcon} alt="" draggable="false" /></button>
 	{/if}
+	{#if onReset}
+		<button
+			type="button"
+			class="dvt-btn"
+			disabled={resetDisabled}
+			title={resetDisabled ? 'All settings are at their defaults.' : 'Reset all settings to their defaults.'}
+			aria-label="Reset all settings"
+			onclick={() => onReset?.()}
+		><img src={ResetIcon} alt="" draggable="false" /></button>
+	{/if}
 </span>
 
 <style>
@@ -79,8 +95,14 @@
 		background: linear-gradient(180deg, #3a3e45, #272a2f);
 		cursor: pointer;
 	}
-	.dvt-btn:hover {
+	.dvt-btn:hover:not(:disabled) {
 		filter: brightness(1.18);
+	}
+	.dvt-btn:disabled {
+		cursor: default;
+	}
+	.dvt-btn:disabled img {
+		opacity: 0.35;
 	}
 	.dvt-btn.off {
 		background: linear-gradient(180deg, #202327, #2b2f35);

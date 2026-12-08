@@ -47,6 +47,14 @@
 		preview();
 	}
 
+	/** Every setting back to the effect's defaults (the reset button). */
+	function resetAll() {
+		if (!def) return;
+		settings = structuredClone($state.snapshot(def.defaults)) as EffectSettings;
+		preview();
+	}
+	const atDefaults = $derived(!!def && JSON.stringify(settings) === JSON.stringify(def.defaults));
+
 	$effect(() => {
 		if (def) saveSettings(`effects.${def.id}`, settings);
 	});
@@ -138,7 +146,7 @@
 		{/if}
 	{/each}
 		{#snippet footerLeft()}
-			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
+			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} onReset={resetAll} resetDisabled={atDefaults} />
 		{/snippet}
 
 		{#snippet actions()}

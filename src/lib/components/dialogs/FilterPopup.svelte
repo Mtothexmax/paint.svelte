@@ -59,6 +59,14 @@
 	let previewOn = $state(true);
 	let switcherOpen = $state(false);
 
+	/** Every setting back to the effect's defaults (the reset button). */
+	function resetAll() {
+		if (!def) return;
+		settings = structuredClone($state.snapshot(def.defaults)) as EffectSettings;
+		preview();
+	}
+	const atDefaults = $derived(!!def && JSON.stringify(settings) === JSON.stringify(def.defaults));
+
 	const noop = $derived(!!def && !!def.isNoop && def.isNoop(settings));
 
 	// An adjustment window browses ONLY dialog-based adjustments (same ▾ + ‹ ›
@@ -326,7 +334,7 @@
 		{/each}
 
 		{#snippet footerLeft()}
-			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
+			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} onReset={resetAll} resetDisabled={atDefaults} />
 			{#if busy}<span class="filter-busy" aria-live="polite">Computing…</span>{/if}
 		{/snippet}
 

@@ -267,7 +267,7 @@
 	</div>
 
 	{#snippet footerLeft()}
-		<DialogViewToggles />
+		<DialogViewToggles onReset={() => choose({ model: DEFAULTS.model, factor: DEFAULTS.factor })} resetDisabled={status === 'working' || (settings.model === DEFAULTS.model && settings.factor === DEFAULTS.factor)} />
 	{/snippet}
 
 	{#snippet actions()}

@@ -101,6 +101,13 @@
 		persist();
 	}
 
+	/** Quality and paper whitening back to their defaults (consent is kept). */
+	function resetAll(): void {
+		if (status === 'working') return;
+		settings = { ...settings, quality: DEFAULT_SETTINGS.quality, whitenPaper: DEFAULT_SETTINGS.whitenPaper };
+		persist();
+	}
+
 	async function start(): Promise<void> {
 		if (status === 'working') return;
 		if (needsConsent) {
@@ -237,7 +244,7 @@
 	</div>
 
 	{#snippet footerLeft()}
-		<DialogViewToggles />
+		<DialogViewToggles onReset={resetAll} resetDisabled={status === 'working' || (settings.quality === DEFAULT_SETTINGS.quality && settings.whitenPaper === DEFAULT_SETTINGS.whitenPaper)} />
 	{/snippet}
 
 	{#snippet actions()}

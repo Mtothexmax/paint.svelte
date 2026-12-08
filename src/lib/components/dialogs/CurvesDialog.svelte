@@ -83,6 +83,13 @@
 		preview();
 	}
 
+	/** All channels back to the straight line (the reset button). */
+	function resetAll() {
+		curve = structuredClone(defaultCurveSet);
+		preview();
+	}
+	const curvesAtDefault = $derived(JSON.stringify(curve) === JSON.stringify(defaultCurveSet));
+
 	function apply() {
 		const r = getEditorRenderer();
 		r.setActiveLayerFilterPreview(null);
@@ -332,7 +339,7 @@
 	</div>
 
 	{#snippet footerLeft()}
-		<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} />
+		<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} onReset={resetAll} resetDisabled={curvesAtDefault} />
 	{/snippet}
 
 	{#snippet actions()}

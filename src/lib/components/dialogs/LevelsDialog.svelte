@@ -85,6 +85,20 @@
 
 	const noop = $derived(!def || (def.isNoop?.(toSettings()) ?? false));
 
+	/** Every level back to the identity (the reset button). */
+	function resetAll(): void {
+		inBlack = 0;
+		inWhite = 255;
+		gamma = 1;
+		outBlack = 0;
+		outWhite = 255;
+		chR = chG = chB = true;
+		preview();
+	}
+	const levelsAtDefault = $derived(
+		inBlack === 0 && inWhite === 255 && gamma === 1 && outBlack === 0 && outWhite === 255 && chR && chG && chB
+	);
+
 	function preview(): void {
 		if (!def) return;
 		const r = getEditorRenderer();
@@ -533,7 +547,7 @@
 		</div>
 
 		{#snippet footerLeft()}
-			<DialogViewToggles />
+			<DialogViewToggles onReset={resetAll} resetDisabled={levelsAtDefault} />
 		{/snippet}
 
 		{#snippet actions()}
