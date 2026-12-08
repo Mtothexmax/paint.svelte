@@ -29,7 +29,7 @@
 	import { convertTextToRaster } from '../../services/textService';
 	import TextLayerIcon from '@material-symbols/svg-400/rounded/text_fields.svg?raw';
 	import AddIcon from '@material-symbols/svg-400/rounded/add.svg?raw';
-	import DeleteIcon from '@material-symbols/svg-400/rounded/delete.svg?raw';
+	import DeleteIcon from '@material-symbols/svg-400/rounded/close.svg?raw';
 	import DuplicateIcon from '@material-symbols/svg-400/rounded/content_copy.svg?raw';
 	import MergeIcon from '@material-symbols/svg-400/rounded/merge.svg?raw';
 	import UpIcon from '@material-symbols/svg-400/rounded/arrow_upward.svg?raw';
