@@ -7,7 +7,7 @@
 import { Sprite } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import { documentRegistry } from '../core/document/registry';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 import { emptySelection } from '../core/selection/SelectionModel';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { SurfaceId } from '../core/layers/Layer';
@@ -144,7 +144,7 @@ export function resizeImage(renderer: EditorRenderer, width: number, height: num
 	const w = snap(width, doc.width);
 	const h = snap(height, doc.height);
 	if (w === doc.width && h === doc.height) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const swaps: LayerSwap[] = [];
 	for (const layer of doc.layers) {
@@ -182,7 +182,7 @@ export function resizeImageWithSurfaces(
 	if (!doc) return false;
 	const w = snap(width, doc.width);
 	const h = snap(height, doc.height);
-	cancelFloatingMove();
+	finishFloatingMove();
 	const swaps: LayerSwap[] = [];
 	for (const layer of doc.layers) {
 		const after = surfaceFor(layer.id) ?? scaleSurface(renderer, layer.surfaceId, w, h);
@@ -218,7 +218,7 @@ export function resizeCanvas(
 	const w = snap(width, doc.width);
 	const h = snap(height, doc.height);
 	if (w === doc.width && h === doc.height) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const dx = anchorOffset(ax, w - doc.width);
 	const dy = anchorOffset(ay, h - doc.height);

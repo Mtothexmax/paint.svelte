@@ -6,7 +6,7 @@ import { documentRegistry } from '../core/document/registry';
 import { createRasterLayer, isLayerBlendMode, LAYER_BLEND_MODES, type Layer } from '../core/layers/Layer';
 import { getEditorRenderer } from '../render/EditorRenderer';
 import { documentToPngBlob } from '../render/export';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 import { showNotice } from '../state/ui';
 
 function touch(doc: import('../core/document/ImageDocument').ImageDocument) {
@@ -33,7 +33,7 @@ function ensureActive(doc: import('../core/document/ImageDocument').ImageDocumen
 export function addLayer(): void {
 	const doc = activeDoc();
 	if (!doc) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaceId = renderer.surfaces.create(doc.width, doc.height);
 	const name = `Layer ${doc.layers.length + 1}`;
@@ -72,7 +72,7 @@ export function addLayer(): void {
 export function addLayerFromBitmap(bitmap: ImageBitmap, name: string): void {
 	const doc = activeDoc();
 	if (!doc) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 	const layer = createRasterLayer(surfaceId, name);
@@ -111,7 +111,7 @@ export function deleteLayer(id?: string): void {
 	const target = id ?? doc.activeLayerId ?? '';
 	const index = doc.indexOfLayer(target);
 	if (index < 0) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const layer = doc.layers[index];
 	const renderer = getEditorRenderer();
 	const surfaceId = layer.surfaceId;
@@ -159,7 +159,7 @@ export function reorderLayer(id: string, to: number): void {
 	if (from < 0) return;
 	to = Math.max(0, Math.min(doc.layers.length - 1, to));
 	if (to === from) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	doc.moveLayer(id, to);
 	rebuild();
@@ -294,7 +294,7 @@ export function commitLayerOpacity(id: string, from: number, to: number): void {
 export function selectLayer(id: string): void {
 	const doc = activeDoc();
 	if (!doc) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	doc.setActiveLayer(id);
 	documentRegistry.notifyChange(doc);
 }
@@ -306,7 +306,7 @@ export function mergeDown(): void {
 	if (!doc) return;
 	const index = doc.indexOfLayer(doc.activeLayerId ?? '');
 	if (index <= 0) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
 	const active = doc.layers[index];
@@ -358,7 +358,7 @@ export function mergeDown(): void {
 export async function flattenImage(): Promise<void> {
 	const doc = activeDoc();
 	if (!doc || doc.layers.length <= 1) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
 	let blob: Blob;
@@ -420,7 +420,7 @@ export function duplicateLayer(id: string): void {
 	if (!doc) return;
 	const src = doc.layers.find((l) => l.id === id);
 	if (!src) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const copyId = renderer.surfaces.copyRegion(src.surfaceId, {
 		x: 0,

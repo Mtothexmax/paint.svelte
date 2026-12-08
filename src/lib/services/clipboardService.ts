@@ -14,7 +14,7 @@ import { deleteSelection, setRectSelection } from './selectionService';
 import { openSurfaceAsDocument } from './fileService';
 import { showNotice, statusBar } from '../state/ui';
 import { fitView } from '../render/Viewport';
-import { applyFloatingMove, cancelFloatingMove, pasteAsFloat, pasteFloatAvailable } from '../state/moveTransform';
+import { finishFloatingMove, pasteAsFloat, pasteFloatAvailable } from '../state/moveTransform';
 
 interface ClipboardContent {
 	surfaceId: SurfaceId;
@@ -190,7 +190,7 @@ export function copySelection(): boolean {
 export function cutSelection(): boolean {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 	if (!copySelection()) return false;
 	return deleteSelection('Cut');
 }
@@ -261,7 +261,7 @@ export function pasteAsNewLayer(): boolean {
 	}
 	if (!hasEditorRenderer()) return false;
 	// A floating paste / move is committed first (Paint.NET).
-	applyFloatingMove();
+	finishFloatingMove();
 	const surfaces = getEditorRenderer().surfaces;
 	if (!surfaces.has(content.surfaceId)) {
 		content = null;
@@ -464,7 +464,7 @@ export function pasteBitmapAsLayer(bitmap: ImageBitmap): boolean {
 		return false;
 	}
 	// A floating paste / move is committed first (Paint.NET).
-	applyFloatingMove();
+	finishFloatingMove();
 	const surfaces = getEditorRenderer().surfaces;
 	const srcId = surfaces.createFromBitmap(bitmap);
 	const w = bitmap.width;

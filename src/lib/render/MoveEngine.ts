@@ -33,6 +33,7 @@ import type { HistoryEntry } from '../core/history/HistoryStack';
 import { evalNet, netFromQuad, translateNet, type WarpNet } from './move/warpMesh';
 import type { EditorRenderer } from './EditorRenderer';
 import { affinePoint } from './affine';
+import { setFloatPreviewSource, type FloatLayerPreview } from './floatPreview';
 import { blitMaskedInto, boundsOfLoops, complementMaskSurface, eraseSelectionRegion } from './selection';
 import { logTransformDebug } from './transformDebug';
 // Sub-mode modules (todo3): pure gesture maths, one file per mode.
@@ -142,6 +143,7 @@ export class MoveEngine {
 	private committed: FloatSnapshot | null = null;
 
 	constructor(renderer: EditorRenderer) {
+		setFloatPreviewSource(() => this.composeLayerPreview());
 		this.renderer = renderer;
 	}
 
@@ -686,6 +688,38 @@ export class MoveEngine {
 		const erasedId = surfaces.copyRegion(layer.surfaceId, { x: 0, y: 0, width: doc.width, height: doc.height });
 		this.startSession(doc, layer, erasedId, floatingId, { ...bounds }, true);
 		return true;
+	}
+
+	/** The floating layer as it will look after drop() — for thumbnails
+	 * (a temporary surface the caller disposes). Null when nothing floats. */
+	composeLayerPreview(): FloatLayerPreview | null {
+		if (!this.active || !this.doc || !this.layer || !this.floatingId || !this.erasedId || !this.bounds) return null;
+		const surfaces = this.renderer.surfaces;
+		const base = this.previewId && surfaces.has(this.previewId) ? this.previewId : this.erasedId;
+		if (!surfaces.has(base) || !surfaces.has(this.floatingId)) return null;
+		const out = surfaces.copyRegion(base, { x: 0, y: 0, width: this.doc.width, height: this.doc.height });
+		const net = this.currentNet();
+		const corners = this.warpedBoundsCorners(this.warpHomography);
+		if (net) surfaces.blitNet(this.floatingId, out, net, 'normal');
+		else if (this.currentQuad() && corners) surfaces.blitPerspective(this.floatingId, out, corners, 'normal');
+		else
+			surfaces.blitTransformed(
+				this.floatingId,
+				out,
+				this.pivot.x - this.bounds.x,
+				this.pivot.y - this.bounds.y,
+				this.pivot.x,
+				this.pivot.y,
+				this.offset.x,
+				this.offset.y,
+				this.scaleX,
+				this.scaleY,
+				this.rotation,
+				'normal',
+				this.skewX,
+				this.skewY
+			);
+		return { docId: this.doc.id, layerId: this.layer.id, surfaceId: out };
 	}
 
 	/** Shared tail of begin() / beginPaste(): installs the floating session. */

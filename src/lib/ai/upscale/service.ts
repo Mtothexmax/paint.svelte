@@ -11,7 +11,7 @@ import type { SurfaceId } from '../../core/layers/Layer';
 import { getEditorRenderer } from '../../render/EditorRenderer';
 import { extractStraightCanvas } from '../../render/readback';
 import { resizeImageWithSurfaces } from '../../render/resize';
-import { cancelFloatingMove } from '../../state/moveTransform';
+import { finishFloatingMove } from '../../state/moveTransform';
 import { showNotice } from '../../state/ui';
 import { configureWasm, detectBackend, downloadModelBytes } from '../background-removal/model-loader';
 import { BackgroundRemovalError, type InferenceBackend } from '../background-removal/types';
@@ -169,7 +169,7 @@ export async function upscaleDocument(opts: UpscaleOptions): Promise<void> {
 	report('loading', detected, fromCache);
 
 	const renderer = getEditorRenderer();
-	cancelFloatingMove();
+	finishFloatingMove();
 	const docId = doc.id;
 	const layers = doc.layers.filter((l) => l.kind === 'raster' && renderer.surfaces.has(l.surfaceId));
 	const created = new Map<string, SurfaceId>();

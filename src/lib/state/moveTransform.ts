@@ -32,20 +32,18 @@ export function isFloatStep(entry: { tag?: unknown } | null | undefined): boolea
 	return !!entry && typeof (entry.tag as { floatSession?: unknown } | undefined)?.floatSession === 'number';
 }
 
-/** Reset rule: only Apply (button / Enter) and the place-on-click-away drop
- * keep a floating transform — every other doc/selection/layer mutation
- * first discards it, otherwise it would operate on the erased-hole layer or
- * stale selection underneath. Menu paths bypass the keyboard guard (which
- * already blocks them while floating), so the services call this
- * themselves. Synchronous: the canvas performs the cancel before this
- * returns. No-op when nothing floats. */
-export function cancelFloatingMove(): void {
-	if (get(moveTransformFloating)) requestMoveTransformCancel();
+/** Paint.NET rule ("Finish Pixels"): any other doc / selection / layer
+ * action first COMMITS a floating move — switching layers, applying an
+ * effect, a new selection, another tab … Only undo / history travel and
+ * Escape discard it (discardFloatingMove). Synchronous: the canvas performs
+ * the drop before this returns. No-op when nothing floats. */
+export function finishFloatingMove(): void {
+	if (get(moveTransformFloating)) requestMoveTransformApply();
 }
 
-/** Commit a floating transform (if any) — synchronous, like cancelFloatingMove. */
-export function applyFloatingMove(): void {
-	if (get(moveTransformFloating)) requestMoveTransformApply();
+/** Puts floating pixels back where they came from (undo past the float). */
+export function discardFloatingMove(): void {
+	if (get(moveTransformFloating)) requestMoveTransformCancel();
 }
 
 /**

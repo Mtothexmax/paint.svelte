@@ -10,7 +10,7 @@ import { documentRegistry } from '../core/document/registry';
 import type { Layer, LayerEffect } from '../core/layers/Layer';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { asFilterChain, effectById } from '../effects';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 import type { EffectSettings } from '../effects';
 
 function getDocAndLayer(layerId: string): { doc: import('../core/document/ImageDocument').ImageDocument; layer: Layer } | null {
@@ -157,7 +157,7 @@ export function bakeLayerEffects(layerId: string): boolean {
 	if (!r) return false;
 	const { doc, layer } = r;
 	if (!hasEditorRenderer()) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 
 	const effs = layer.effects?.filter((e) => e.enabled) ?? [];

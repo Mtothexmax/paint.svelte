@@ -8,6 +8,7 @@ import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry, RegistryEvents } from '../core/document/registry';
 import { rendererReady } from '../render/EditorRenderer';
 import { renderLayerThumbnail } from '../render/thumbnail';
+import { floatLayerPreview } from '../render/floatPreview';
 
 type LayerThumbMap = Record<string, string | undefined>;
 export const layerThumbnails = writable<LayerThumbMap>({});
@@ -17,10 +18,14 @@ async function refreshDoc(doc: ImageDocument): Promise<void> {
 		const renderer = await rendererReady;
 		if (!documentRegistry.all.some((d) => d.id === doc.id)) return;
 		const updates: LayerThumbMap = {};
+		// A floating move: that layer shows the pixels where they float.
+		const float = floatLayerPreview(doc.id);
 		for (const layer of doc.layers) {
-			const canvas = renderLayerThumbnail(renderer, doc, layer.surfaceId, 44);
+			const src = float && float.layerId === layer.id ? float.surfaceId : layer.surfaceId;
+			const canvas = renderLayerThumbnail(renderer, doc, src, 44);
 			if (canvas) updates[layer.id] = canvas.toDataURL('image/png');
 		}
+		if (float) renderer.surfaces.dispose(float.surfaceId);
 		layerThumbnails.update((m) => {
 			const next = { ...m, ...updates };
 			// Prune entries whose layer no longer exists in any open document.

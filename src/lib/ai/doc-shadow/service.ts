@@ -10,7 +10,7 @@ import { documentRegistry } from '../../core/document/registry';
 import { createRasterLayer } from '../../core/layers/Layer';
 import { getEditorRenderer } from '../../render/EditorRenderer';
 import { extractStraightCanvas } from '../../render/readback';
-import { cancelFloatingMove } from '../../state/moveTransform';
+import { finishFloatingMove } from '../../state/moveTransform';
 import { showNotice } from '../../state/ui';
 import { configureWasm, detectBackend, downloadModelBytes } from '../background-removal/model-loader';
 import { BackgroundRemovalError, type InferenceBackend } from '../background-removal/types';
@@ -119,7 +119,7 @@ function commitResultLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 		bitmap.close();
 		return;
 	}
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 	bitmap.close();

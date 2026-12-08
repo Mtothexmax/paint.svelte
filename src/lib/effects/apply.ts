@@ -9,7 +9,7 @@ import type { EditorRenderer } from '../render/EditorRenderer';
 import { blitMaskedInto, eraseSelectionRegion } from '../render/selection';
 import type { SurfaceId } from '../core/layers/Layer';
 import { asFilterChain, runsCompute, type EffectContext, type EffectSettings, type ResolvedEffect } from './types';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 
 /**
  * Renders `src` through a chain of filters into `target`. A single pass is
@@ -62,7 +62,7 @@ export function applyFilterSwap(
 	const doc = documentRegistry.active;
 	const layer = doc?.activeLayer;
 	if (!doc || !layer) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const surfaces = renderer.surfaces;
 	const w = doc.width;
@@ -124,7 +124,7 @@ export function applyEffect(
 	settings: EffectSettings
 ): boolean {
 	if (def.isNoop?.(settings)) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 	if (runsCompute(def, settings)) {
 		// Asynchronous (worker); reported via notices. Imported lazily to keep
 		// this module free of the worker plumbing.

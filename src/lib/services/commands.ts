@@ -24,7 +24,7 @@ import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
-import { cancelFloatingMove, isFloatStep, moveTransformFloating } from '../state/moveTransform';
+import { discardFloatingMove, finishFloatingMove, isFloatStep, moveTransformFloating } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer, setNextPasteTarget } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
@@ -220,7 +220,7 @@ export function registerBuiltinCommands(): void {
 				// While pixels float, undo steps back through the transform;
 				// past its first step it puts the pixels back.
 				if (get(moveTransformFloating) && !isFloatStep(doc.history.peekUndo())) {
-					cancelFloatingMove();
+					discardFloatingMove();
 					return;
 				}
 				doc.history.undo();
@@ -285,7 +285,7 @@ export function registerBuiltinCommands(): void {
 			id: 'edit.updateSelection',
 			label: 'Update Selection…',
 			run: () => {
-				cancelFloatingMove();
+				finishFloatingMove();
 				openDialog('updateSelection');
 			},
 			isEnabled: () => !!documentRegistry.active?.selection.active
@@ -294,7 +294,7 @@ export function registerBuiltinCommands(): void {
 			id: 'image.cropToSelection',
 			label: 'Crop to Selection',
 			run: () => {
-				cancelFloatingMove();
+				finishFloatingMove();
 				const renderer = getEditorRenderer();
 				if (cropToSelection(renderer)) {
 					showNotice('Cropped to selection.');

@@ -27,7 +27,7 @@ import { fitView } from '../render/Viewport';
 import { deviceMaxTextureSize } from './device';
 import { showNotice, showToast } from '../state/ui';
 import { makeThumbnail, rememberRecent } from '../state/recent';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 
 export interface NewCanvasRequest {
 	name?: string;
@@ -395,7 +395,7 @@ export function closeActiveDocument(): void {
 
 /** Switches the active tab to the given document. */
 export function switchToDocument(id: string): void {
-	cancelFloatingMove();
+	finishFloatingMove();
 	documentRegistry.setActive(id);
 }
 
@@ -406,7 +406,7 @@ export function switchToDocument(id: string): void {
 export function closeDocument(id: string): void {
 	const doc = documentRegistry.getById(id);
 	if (!doc) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	if (!doc.modified) {
 		documentRegistry.close(id);
 		return;

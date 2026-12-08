@@ -8,6 +8,7 @@ import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from './EditorRenderer';
 import { extractStraightCanvas } from './readback';
 import { SPRITE_BLENDS } from './SurfaceStore';
+import { floatLayerPreview } from './floatPreview';
 
 /**
  * Renders the whole document (every visible layer, with opacity, blend mode
@@ -28,9 +29,14 @@ export function renderThumbnail(
 	const rt = createU8Texture(cw, ch);
 
 	const holder = new Container();
+	// A floating move shows its pixels where they float (see floatPreview).
+	const float = floatLayerPreview(doc.id);
 	for (const layer of doc.layers) {
 		if (!layer.visible || !renderer.surfaces.has(layer.surfaceId)) continue;
-		const tex = renderer.exportTextureFor(layer) ?? renderer.surfaces.getTexture(layer.surfaceId);
+		const tex =
+			float && float.layerId === layer.id
+				? renderer.surfaces.getTexture(float.surfaceId)
+				: (renderer.exportTextureFor(layer) ?? renderer.surfaces.getTexture(layer.surfaceId));
 		const sprite = new Sprite(tex);
 		sprite.alpha = layer.opacity;
 		sprite.blendMode = SPRITE_BLENDS[layer.blendMode] ?? 'normal';
@@ -45,6 +51,7 @@ export function renderThumbnail(
 
 	rt.destroy(true);
 	holder.destroy({ children: true });
+	if (float) renderer.surfaces.dispose(float.surfaceId);
 	return canvas;
 }
 

@@ -17,7 +17,7 @@ import type { BrushEngine } from '../../render/BrushEngine';
 import type { ToneWarpEngine } from '../../render/ToneWarpEngine';
 import type { CloneEngine } from '../../render/CloneEngine';
 import type { RecolorEngine } from '../../render/RecolorEngine';
-import { cancelFloatingMove } from '../../state/moveTransform';
+import { finishFloatingMove } from '../../state/moveTransform';
 import {
 	activeToolId,
 	antiAliasMode,
@@ -189,7 +189,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	if ((e.button === 0 || e.button === 2) && SELECT_TOOLS.has(tool) && hasDoc && selectionToolKind()) {
 		// A new marquee replaces the selection — a floating transform cannot
 		// survive that (reset rule: only Apply keeps it).
-		cancelFloatingMove();
+		finishFloatingMove();
 		a.setDragMode(e.button === 2 || e.altKey ? 'subtract' : e.ctrlKey || e.shiftKey ? 'add' : get(selectionMode));
 		console.log('[editor] pointerdown: selection tool', tool, 'kind', selectionToolKind(), 'mode', get(selectionMode));
 		e.preventDefault();
@@ -272,7 +272,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		const moveSelEngine = a.moveSelEngine()!;
 		const img = a.toImage(e);
 		// A pixels float cannot survive a selection drag — reset it first.
-		cancelFloatingMove();
+		finishFloatingMove();
 		if (moveSelEngine.begin(img)) {
 			a.syncTransformUi();
 			const handle = a.transformHandleAt(img);

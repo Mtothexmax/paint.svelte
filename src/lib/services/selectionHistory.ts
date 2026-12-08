@@ -14,7 +14,7 @@ import type { SelectionModel } from '../core/selection/SelectionModel';
 import type { SurfaceId } from '../core/layers/Layer';
 import { documentRegistry } from '../core/document/registry';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 
 interface SelectionSnapshot {
 	model: SelectionModel;
@@ -86,7 +86,7 @@ export function recordSelection<T>(label: string, run: () => T, changed: (result
 	const doc = documentRegistry.active;
 	if (!doc) return run();
 	// A floating move is dropped first, so "before" is a settled state.
-	cancelFloatingMove();
+	finishFloatingMove();
 	depth++;
 	const before = snapshot(doc);
 	let result: T;

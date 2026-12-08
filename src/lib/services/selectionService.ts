@@ -23,7 +23,7 @@ import {
 } from '../render/selection';
 import { clamp } from '../core/geometry';
 import { showNotice } from '../state/ui';
-import { cancelFloatingMove } from '../state/moveTransform';
+import { finishFloatingMove } from '../state/moveTransform';
 import { recordSelection } from './selectionHistory';
 
 function activeDoc(): ImageDocument | null {
@@ -74,7 +74,7 @@ function setRectSelectionImpl(kind: 'rect' | 'ellipse', a: Point, b: Point): boo
 	if (!doc || !hasEditorRenderer()) return false;
 	const rect = normalizedRect(a, b);
 	if (rect.width < 1 || rect.height < 1) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const renderer = getEditorRenderer();
 	const maskId = renderer.ensureSelectionMask(doc);
@@ -97,7 +97,7 @@ function setRectSelectionImpl(kind: 'rect' | 'ellipse', a: Point, b: Point): boo
 function setLassoSelectionImpl(points: Point[]): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer() || points.length < 2) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const snapped = clampedPoints(points, doc);
 
 	const renderer = getEditorRenderer();
@@ -121,7 +121,7 @@ function setLassoSelectionImpl(points: Point[]): boolean {
 function selectAllImpl(): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const maskId = renderer.ensureSelectionMask(doc);
 	maskAll(renderer.surfaces, maskId, doc.width, doc.height);
@@ -142,7 +142,7 @@ function deselectImpl(): void {
 	const doc = activeDoc();
 	if (!doc) return;
 	if (!doc.selection.active) return;
-	cancelFloatingMove();
+	finishFloatingMove();
 	doc.selection.active = false;
 	touch(doc);
 }
@@ -160,7 +160,7 @@ function invertSelectionImpl(): boolean {
 	if (!doc || !hasEditorRenderer()) return false;
 	const sel = doc.selection;
 	if (!sel.active || !sel.maskId) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
@@ -306,7 +306,7 @@ function applySelectionRectImpl(mode: 'replace' | 'add' | 'subtract', kind: 'rec
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
 	if (!rect || rect.width < 1 || rect.height < 1) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
 
@@ -381,7 +381,7 @@ export function deleteSelection(label = 'Delete'): boolean {
 	const sel = doc.selection;
 	const layer = doc.activeLayer;
 	if (!doc || !sel.active || !sel.maskId || !layer) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
@@ -439,7 +439,7 @@ export function fillSelection(color: RGBA): boolean {
 	if (!doc || !hasEditorRenderer()) return false;
 	const layer = doc.activeLayer;
 	if (!layer) return false;
-	cancelFloatingMove();
+	finishFloatingMove();
 
 	const colorInt =
 		((Math.round(color.r) & 0xff) << 16) | ((Math.round(color.g) & 0xff) << 8) | (Math.round(color.b) & 0xff);
