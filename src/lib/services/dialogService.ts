@@ -98,11 +98,15 @@ export interface SvgSizePayload {
 
 /** Payload for the 'closeConfirm' dialog: closing an image with unsaved changes. */
 export interface CloseConfirmPayload {
+	/** The image being closed (shown large; the other tabs beside it). */
+	docId: string;
 	docName: string;
 	/** Save, then close (only if saving worked). */
 	onSave: () => void | Promise<void>;
 	/** Close without saving. */
 	onDiscard: () => void;
+	/** Close EVERY open image without saving. */
+	onDiscardAll: () => void;
 }
 
 /** Payload for the 'aiBackgroundRemoval' dialog: source layer snapshot. */

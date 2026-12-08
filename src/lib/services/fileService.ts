@@ -414,6 +414,7 @@ export function closeDocument(id: string): void {
 	// Show which image is meant.
 	documentRegistry.setActive(id);
 	openDialog('closeConfirm', {
+		docId: id,
 		docName: doc.name,
 		onSave: async () => {
 			if (documentRegistry.getById(id) !== doc) return;
@@ -422,6 +423,9 @@ export function closeDocument(id: string): void {
 		},
 		onDiscard: () => {
 			if (documentRegistry.getById(id) === doc) documentRegistry.close(id);
+		},
+		onDiscardAll: () => {
+			for (const d of [...documentRegistry.all]) documentRegistry.close(d.id);
 		}
 	} satisfies CloseConfirmPayload);
 }

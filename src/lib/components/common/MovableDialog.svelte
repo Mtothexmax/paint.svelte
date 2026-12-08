@@ -12,7 +12,7 @@
 	// Reusable MOVABLE popup (Paint.NET style): drag by the title bar, close
 	// button, optional close via Esc. Non-modal → the canvas stays interactive.
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import CloseIcon from '@material-symbols/svg-400/rounded/close.svg';
 
 	interface Props {
@@ -34,6 +34,7 @@
 	let { title, onClose, width = 380, children, actions, titleLeft, titleRight, footerLeft }: Props = $props();
 
 	let pos = $state(savedPos ?? { x: 120, y: 80 });
+	let dialogEl: HTMLDivElement | undefined = $state();
 	let dragging = false;
 	let dragOff = { x: 0, y: 0 };
 
@@ -82,6 +83,16 @@
 			pos.y = Math.max(0, Math.min(savedPos.y, window.innerHeight - 40));
 		}
 	});
+	// Tall dialogs: keep the footer buttons on screen (the default spot
+	// assumes ~420 px of height). Runs once the element exists.
+	$effect(() => {
+		const el = dialogEl;
+		if (!el || typeof window === 'undefined') return;
+		untrack(() => {
+			const h = el.offsetHeight;
+			if (h && pos.y + h > window.innerHeight - 8) pos.y = Math.max(8, window.innerHeight - h - 8);
+		});
+	});
 	$effect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') onClose();
@@ -92,6 +103,7 @@
 </script>
 
 <div
+	bind:this={dialogEl}
 	class="m-dialog"
 	style="left:{pos.x}px; top:{pos.y}px; width:{width}px;"
 	role="dialog"
