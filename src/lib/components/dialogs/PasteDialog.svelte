@@ -16,7 +16,10 @@
 	import NewImageIcon from '@fluentui-emoji/svg/icons/flat/new-button.svg';
 	import CancelIcon from '@fluentui-emoji/svg/icons/flat/cross-mark.svg';
 
-	const payload = $dialog.payload as PasteDialogPayload | undefined;
+	// Reactive: a second paste while this dialog is open replaces the payload
+	// (the first one is answered 'cancel'); a captured copy would leave the
+	// buttons wired to that cancelled paste, so they did nothing.
+	const payload = $derived($dialog.payload as PasteDialogPayload | undefined);
 
 	const imgW = $derived(payload?.imageWidth ?? 0);
 	const imgH = $derived(payload?.imageHeight ?? 0);

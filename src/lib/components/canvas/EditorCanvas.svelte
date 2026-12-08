@@ -2262,8 +2262,19 @@ function onPointerDown(e: PointerEvent) {
 		}, 250);
 	}
 
+	/** One Ctrl+V = one paste: the late paste event and the native fallback
+	 * (or a second event) arriving for the same key press are dropped. */
+	let pasteClaimedAt = -Infinity;
+	function claimPaste(): boolean {
+		const now = performance.now();
+		if (now - pasteClaimedAt < 700) return false;
+		pasteClaimedAt = now;
+		return true;
+	}
+
 	/** Pastes the OS clipboard image read natively (desktop app). */
 	async function pasteNativeClipboard(): Promise<void> {
+		if (!claimPaste()) return;
 		const bitmap = await readClipboardImage();
 		if (!bitmap) return;
 		if (documentRegistry.active) {
@@ -2314,6 +2325,7 @@ function onPointerDown(e: PointerEvent) {
 	}
 
 	async function pasteClipboardFile(file: File): Promise<void> {
+		if (!claimPaste()) return;
 		if (!documentRegistry.active) {
 			await openFiles([file]);
 			return;
