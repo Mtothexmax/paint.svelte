@@ -14,6 +14,7 @@
 		brushWarpMode,
 		WARP_MODES,
 		foregroundColor,
+		backgroundColor,
 		antiAliasMode,
 		moveToolMode,
 		selectionMode,
@@ -102,7 +103,7 @@
 		requestGradientCancel
 	} from '../../state/gradients';
 	import { cloneSize, cloneOpacity, cloneHardness, cloneMode } from '../../state/clone';
-	import { recolorSize, recolorOpacity, recolorHardness } from '../../state/recolor';
+	import { recolorSize, recolorOpacity, recolorHardness, recolorTolerance } from '../../state/recolor';
 	import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 	import { commands } from '../../services/commandRegistry';
 	import { selectionActive, activeLayerIsText } from '../../state/documents';
@@ -484,6 +485,18 @@
 {/snippet}
 
 <style>
+	.rc-swap {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.rc-chip {
+		width: 14px;
+		height: 14px;
+		border-radius: 3px;
+		border: 1px solid var(--border);
+		flex: 0 0 auto;
+	}
 	.brush-preview-anchor {
 		position: relative;
 		display: inline-flex;
@@ -1050,10 +1063,17 @@
 		<span class="brush-preview-anchor" bind:this={anchorRecolorHardness}>
 			<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$recolorHardness} ondragchange={(d) => previewDrag(anchorRecolorHardness, d)} />
 		</span>
+		<FilterSlider label="Tolerance" min={0} max={100} step={1} unit="%" bind:value={$recolorTolerance} />
 		{@render dabPreview()}
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="hint" title="Paints the foreground colour, destination alpha is preserved">
-			Alpha is preserved.
+		<span
+			class="hint rc-swap"
+			title="Left button: the background colour becomes the foreground colour. Right button: the other way round. Shading and alpha are kept."
+		>
+			<span class="rc-chip" style="background:{rgbaToCss({ ...$backgroundColor, a: 255 })}"></span>
+			<span aria-hidden="true">→</span>
+			<span class="rc-chip" style="background:{rgbaToCss({ ...$foregroundColor, a: 255 })}"></span>
+			<span>Right-click reverses</span>
 		</span>
 	{:else if isEyedropper}
 		<label class="radio" title="Also copy the sampled colour to the system clipboard as a hex string">

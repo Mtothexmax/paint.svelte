@@ -41,7 +41,7 @@ import {
 	brushWarpMode
 } from '../../state/ui';
 import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
-import { recolorHardness, recolorOpacity, recolorSize } from '../../state/recolor';
+import { recolorHardness, recolorOpacity, recolorSize, recolorTolerance } from '../../state/recolor';
 import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 import { toolCodeOrLoad } from './toolEngines';
 import { deselect } from '../../services/selectionService';
@@ -496,7 +496,8 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		a.capture(e);
 		return;
 	}
-	// Recolor brush: paints the foreground colour, destination alpha kept.
+	// Recolor brush (Paint.NET): left button turns the background colour into
+	// the foreground colour, right button the other way round; alpha kept.
 	if (tool === 'recolor' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
 		if (!a.recolorEngine()) {
@@ -512,7 +513,9 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 				opacity: get(recolorOpacity) / 100,
 				hardness: get(recolorHardness) / 100,
 				spacingRatio: get(brushSpacing) / 100,
-				color: get(foregroundColor)
+				tolerance: get(recolorTolerance) / 100,
+				from: e.button === 2 ? get(foregroundColor) : get(backgroundColor),
+				color: e.button === 2 ? get(backgroundColor) : get(foregroundColor)
 			},
 			img
 		);
