@@ -28,6 +28,12 @@
 	import { layerEffectsPanelOpen, toggleLayerEffectsPanel } from '../../state/ui';
 	import { convertTextToRaster } from '../../services/textService';
 	import TextLayerIcon from '@material-symbols/svg-400/rounded/text_fields.svg?raw';
+	import AddIcon from '@material-symbols/svg-400/rounded/add.svg?raw';
+	import DeleteIcon from '@material-symbols/svg-400/rounded/delete.svg?raw';
+	import DuplicateIcon from '@material-symbols/svg-400/rounded/content_copy.svg?raw';
+	import MergeIcon from '@material-symbols/svg-400/rounded/merge.svg?raw';
+	import UpIcon from '@material-symbols/svg-400/rounded/arrow_upward.svg?raw';
+	import DownIcon from '@material-symbols/svg-400/rounded/arrow_downward.svg?raw';
 	// Touch has no hover: on phones the blend dropdown shows for the active row.
 	import { isMobile } from '../../state/mobile';
 	import {
@@ -449,37 +455,44 @@
 	<div class="panel-head flex items-center justify-between">
 		<div class="panel-title">Layers</div>
 		<div class="flex gap-0.5">
-			<button class="mini-btn" title="Add layer" onclick={() => addLayer()}>＋</button>
+			<!-- Paint.NET order, colour-coded so each is found at a glance:
+			     add green, delete red, copy / move blue, merge purple. -->
+			<button class="mini-btn lp-act lp-add" title="Add layer" aria-label="Add layer" onclick={() => addLayer()}>{@html AddIcon}</button>
 			<button
-				class="mini-btn"
-				title="Merge layer down"
-				disabled={!canMergeDown()}
-				onclick={() => mergeDown()}
-			>⇩</button>
-			<button
-				class="mini-btn"
-				title={selectedIds.length > 1 ? 'Duplicate selected layers' : 'Duplicate active layer'}
-				disabled={!activeRow()}
-				onclick={duplicateSelected}
-			>⧉</button>
-			<button
-				class="mini-btn"
-				title="Move active layer up"
-				disabled={!canMoveUp()}
-				onclick={() => moveActive(1)}
-			>↑</button>
-			<button
-				class="mini-btn"
-				title="Move active layer down"
-				disabled={!canMoveDown()}
-				onclick={() => moveActive(-1)}
-			>↓</button>
-			<button
-				class="mini-btn"
+				class="mini-btn lp-act lp-del"
 				title={selectedIds.length > 1 ? 'Delete selected layers' : 'Delete layer'}
+				aria-label="Delete layer"
 				disabled={rows.length <= 1}
 				onclick={deleteSelected}
-			>🗑</button>
+			>{@html DeleteIcon}</button>
+			<button
+				class="mini-btn lp-act lp-blue"
+				title={selectedIds.length > 1 ? 'Duplicate selected layers' : 'Duplicate active layer'}
+				aria-label="Duplicate layer"
+				disabled={!activeRow()}
+				onclick={duplicateSelected}
+			>{@html DuplicateIcon}</button>
+			<button
+				class="mini-btn lp-act lp-merge"
+				title="Merge layer down"
+				aria-label="Merge layer down"
+				disabled={!canMergeDown()}
+				onclick={() => mergeDown()}
+			>{@html MergeIcon}</button>
+			<button
+				class="mini-btn lp-act lp-blue"
+				title="Move active layer up"
+				aria-label="Move layer up"
+				disabled={!canMoveUp()}
+				onclick={() => moveActive(1)}
+			>{@html UpIcon}</button>
+			<button
+				class="mini-btn lp-act lp-blue"
+				title="Move active layer down"
+				aria-label="Move layer down"
+				disabled={!canMoveDown()}
+				onclick={() => moveActive(-1)}
+			>{@html DownIcon}</button>
 		</div>
 	</div>
 

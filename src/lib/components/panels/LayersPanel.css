@@ -267,3 +267,35 @@ img.layer-thumb {
 	align-items: center;
 	gap: 6px;
 }
+/* Layer action buttons: Material icons, colour-coded (Paint.NET-like). */
+.panel-head .lp-act {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2px 4px;
+}
+.panel-head .lp-act svg {
+	width: 18px;
+	height: 18px;
+	fill: currentColor;
+	display: block;
+}
+.panel-head .mini-btn.lp-add {
+	color: #4cc46a;
+}
+.panel-head .mini-btn.lp-del {
+	color: #ef5350;
+}
+.panel-head .mini-btn.lp-blue {
+	color: #4f9cf0;
+}
+.panel-head .mini-btn.lp-merge {
+	color: #b37ff0;
+}
+/* Merge: the arrows join downwards. */
+.panel-head .lp-merge svg {
+	transform: rotate(180deg);
+}
+.panel-head .lp-act:hover:not(:disabled) {
+	filter: brightness(1.2);
+}
