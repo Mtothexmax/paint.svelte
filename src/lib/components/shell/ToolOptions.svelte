@@ -491,6 +491,13 @@
 {/snippet}
 
 <style>
+	.tb-icon-only {
+		min-width: 30px;
+		padding-left: 6px;
+		padding-right: 6px;
+		justify-content: center;
+		font-size: 14px;
+	}
 	.rc-swap {
 		display: inline-flex;
 		align-items: center;
@@ -739,19 +746,22 @@
 			>
 				✂ Crop to Selection
 			</button>
+			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
-				class="tb-btn"
-				title="Expand or shrink the selection by a number of pixels"
+				class="tb-btn tb-icon-only"
+				title="Update Selection — expand or shrink the selection by a number of pixels"
+				aria-label="Update Selection"
 				onclick={() => commands.run('edit.updateSelection')}
 			>
-				⬚ Update Selection
+				⬚
 			</button>
 			<button
-				class="tb-btn"
-				title="Fill the selection with structure and texture from its surroundings"
+				class="tb-btn tb-icon-only"
+				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
+				aria-label="Content-Aware Fill"
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
-				🩹 Content-Aware Fill
+				🩹
 			</button>
 		{/if}
 	{:else if isText}
@@ -896,19 +906,22 @@
 			>
 				✂ Crop to Selection
 			</button>
+			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
-				class="tb-btn"
-				title="Expand or shrink the selection by a number of pixels"
+				class="tb-btn tb-icon-only"
+				title="Update Selection — expand or shrink the selection by a number of pixels"
+				aria-label="Update Selection"
 				onclick={() => commands.run('edit.updateSelection')}
 			>
-				⬚ Update Selection
+				⬚
 			</button>
 			<button
-				class="tb-btn"
-				title="Fill the selection with structure and texture from its surroundings"
+				class="tb-btn tb-icon-only"
+				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
+				aria-label="Content-Aware Fill"
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
-				🩹 Content-Aware Fill
+				🩹
 			</button>
 		{/if}
 	{:else if isShape}
@@ -1151,19 +1164,22 @@
 			>
 				✂ Crop to Selection
 			</button>
+			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
-				class="tb-btn"
-				title="Expand or shrink the selection by a number of pixels"
+				class="tb-btn tb-icon-only"
+				title="Update Selection — expand or shrink the selection by a number of pixels"
+				aria-label="Update Selection"
 				onclick={() => commands.run('edit.updateSelection')}
 			>
-				⬚ Update Selection
+				⬚
 			</button>
 			<button
-				class="tb-btn"
-				title="Fill the selection with structure and texture from its surroundings"
+				class="tb-btn tb-icon-only"
+				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
+				aria-label="Content-Aware Fill"
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
-				🩹 Content-Aware Fill
+				🩹
 			</button>
 		{/if}
 	{:else if isMoveSelection}
@@ -1176,19 +1192,22 @@
 			>
 				✂ Crop to Selection
 			</button>
+			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
-				class="tb-btn"
-				title="Expand or shrink the selection by a number of pixels"
+				class="tb-btn tb-icon-only"
+				title="Update Selection — expand or shrink the selection by a number of pixels"
+				aria-label="Update Selection"
 				onclick={() => commands.run('edit.updateSelection')}
 			>
-				⬚ Update Selection
+				⬚
 			</button>
 			<button
-				class="tb-btn"
-				title="Fill the selection with structure and texture from its surroundings"
+				class="tb-btn tb-icon-only"
+				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
+				aria-label="Content-Aware Fill"
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
-				🩹 Content-Aware Fill
+				🩹
 			</button>
 		{/if}
 	{:else}
