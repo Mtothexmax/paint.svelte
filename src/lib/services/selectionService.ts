@@ -21,7 +21,6 @@ import {
 	subtractSelection,
 	unionSelection
 } from '../render/selection';
-import { clamp } from '../core/geometry';
 import { showNotice } from '../state/ui';
 import { finishFloatingMove } from '../state/moveTransform';
 import { recordSelection } from './selectionHistory';
@@ -57,11 +56,47 @@ function normalizedRect(a: Point, b: Point): Rect {
 }
 
 /** Clamps every lasso point into the document (pixel-snapped). */
+/**
+ * The lasso / polygon as drawn, cut off at the canvas edges. Points are NOT
+ * snapped one by one onto the edge (that bent every edge leading off-canvas,
+ * so the selection no longer matched the drawn figure): the polygon is
+ * clipped against the canvas rectangle (Sutherland–Hodgman), so the part on
+ * the canvas is exactly the drawn shape, with new corners where it crosses
+ * the edge. A polygon entirely on the canvas is returned unchanged.
+ */
 function clampedPoints(points: Point[], doc: ImageDocument): Point[] {
-	return points.map((p) => ({
-		x: clamp(Math.round(p.x), 0, doc.width),
-		y: clamp(Math.round(p.y), 0, doc.height)
-	}));
+	const W = doc.width;
+	const H = doc.height;
+	if (points.every((p) => p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H)) return points.map((p) => ({ x: p.x, y: p.y }));
+	type Edge = { inside: (p: Point) => boolean; cross: (a: Point, b: Point) => Point };
+	const at = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+	const edges: Edge[] = [
+		{ inside: (p) => p.x >= 0, cross: (a, b) => ({ ...at(a, b, (0 - a.x) / (b.x - a.x)), x: 0 }) },
+		{ inside: (p) => p.x <= W, cross: (a, b) => ({ ...at(a, b, (W - a.x) / (b.x - a.x)), x: W }) },
+		{ inside: (p) => p.y >= 0, cross: (a, b) => ({ ...at(a, b, (0 - a.y) / (b.y - a.y)), y: 0 }) },
+		{ inside: (p) => p.y <= H, cross: (a, b) => ({ ...at(a, b, (H - a.y) / (b.y - a.y)), y: H }) }
+	];
+	let poly = points.map((p) => ({ x: p.x, y: p.y }));
+	for (const e of edges) {
+		if (poly.length === 0) break;
+		const out: Point[] = [];
+		for (let i = 0; i < poly.length; i++) {
+			const cur = poly[i];
+			const prev = poly[(i + poly.length - 1) % poly.length];
+			const ci = e.inside(cur);
+			const pi = e.inside(prev);
+			if (ci) {
+				if (!pi) out.push(e.cross(prev, cur));
+				out.push(cur);
+			} else if (pi) out.push(e.cross(prev, cur));
+		}
+		poly = out;
+	}
+	// Drop repeated points the clipping can produce.
+	return poly.filter((p, i) => {
+		const q = poly[(i + poly.length - 1) % poly.length];
+		return poly.length < 2 || Math.abs(p.x - q.x) > 1e-6 || Math.abs(p.y - q.y) > 1e-6;
+	});
 }
 
 /**

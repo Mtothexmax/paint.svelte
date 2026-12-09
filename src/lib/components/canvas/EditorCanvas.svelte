@@ -1726,7 +1726,9 @@ let zoomRightHeld = $state(false);
 		const boundedCur = clampSelectionPoint(cur);
 		if (!kind || !start) return;
 		if (kind === 'lasso') {
-			const boundedPoints = lassoPts.map(clampSelectionPoint);
+			// Shown as drawn (also off the canvas): the committed selection is
+			// this shape cut at the canvas edge, not points pushed onto it.
+			const boundedPoints = lassoPts.slice();
 			if (boundedPoints.length >= 2) {
 				const xs = boundedPoints.map((p) => p.x);
 				const ys = boundedPoints.map((p) => p.y);

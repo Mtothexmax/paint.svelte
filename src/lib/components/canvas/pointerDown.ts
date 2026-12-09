@@ -197,7 +197,9 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		a.setSelectPointerId(e.pointerId);
 		a.setSelDownClient({ x: e.clientX, y: e.clientY });
 		a.setSelStart(clampImage(a.toImage(e)));
-		a.setLassoPts([a.selStart()!]);
+		// The lasso keeps its real start point (off-canvas too); the selection
+		// service cuts the finished shape at the canvas edge.
+		a.setLassoPts([a.toImage(e)]);
 		a.capture(e);
 		getEditorRenderer().previewSelectionOutline(null, false);
 		return;
