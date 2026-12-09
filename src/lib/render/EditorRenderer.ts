@@ -15,6 +15,7 @@ import { selectionOutlinePoints, traceSelectionOutline } from './selection';
 import { extractStraightBytes } from './readback';
 import { checkerTheme } from '../state/view';
 import { get } from 'svelte/store';
+import { finishFloatingMove } from '../state/moveTransform';
 
 type DocId = string;
 
@@ -498,14 +499,19 @@ export class EditorRenderer {
 	 * not shift with zoom/pan. `null` removes the preview.
 	 */
 	setActiveLayerFilterPreview(filter: import('pixi.js').Filter | import('pixi.js').Filter[] | null): void {
+		// Floating pixels (Move tool / paste) are not in the layer surface yet:
+		// place them first, like Apply does (Paint.NET "Finish Pixels").
+		if (filter) finishFloatingMove();
 		this.activeScene?.setActiveLayerFilter(filter);
 	}
 
 	/** Shows a finished doc-sized result (CPU effects) as the active layer's
 	 * preview. The texture is copied — the caller keeps ownership. */
 	setActiveLayerTexturePreview(texture: import('pixi.js').Texture | null): void {
-		if (texture) this.activeScene?.setActiveLayerFilter(null, texture);
-		else this.activeScene?.setActiveLayerFilter(null);
+		if (texture) {
+			finishFloatingMove();
+			this.activeScene?.setActiveLayerFilter(null, texture);
+		} else this.activeScene?.setActiveLayerFilter(null);
 	}
 
 	/** True while an effect/adjustment dialog shows its live preview. */

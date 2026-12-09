@@ -557,6 +557,12 @@ this.root.addChild(this.checker);
 			// a) the untouched layer …
 			const base = new Container();
 			base.addChild(new Sprite(original));
+			// … with the selected region erased (as applyFilterSwap does):
+			// drawing the result normally over the original could only add
+			// alpha, so effects that lower it (Feather, …) would not show.
+			const eraser = new Sprite(mask);
+			eraser.blendMode = 'erase';
+			base.addChild(eraser);
 			surfaces.renderInto(composed, base, true);
 			base.destroy({ children: true });
 			// b) … with the filtered result painted on top, clipped to the mask

@@ -7,11 +7,14 @@ import { extractStraightBytes } from '../../render/readback';
 import type { SurfaceId } from '../../core/layers/Layer';
 import { showNotice } from '../../state/ui';
 import { applyFilterSwap } from '../apply';
+import { finishFloatingMove } from '../../state/moveTransform';
 import type { CpuImage, EffectSettings, ResolvedEffect } from '../types';
 
 /** The active layer's own pixels (no live layer effects) as straight RGBA8
  * at document size, or null without a document/layer. */
 export function readActiveLayerPixels(renderer: EditorRenderer): CpuImage | null {
+	// Floating pixels are not in the layer yet: place them first.
+	finishFloatingMove();
 	const doc = documentRegistry.active;
 	const layer = doc?.activeLayer;
 	if (!doc || !layer || !renderer.surfaces.has(layer.surfaceId)) return null;
