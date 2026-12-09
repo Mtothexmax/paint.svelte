@@ -61,6 +61,7 @@
 	import type { TextContent } from '../../core/layers/Layer';
 	import { cloneMode, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
 	import { recolorSize } from '../../state/recolor';
+	import { eraserMode } from '../../state/eraser';
 	import {
 		textFontFamily,
 		textFontSize,
@@ -2761,6 +2762,22 @@ function onPointerDown(e: PointerEvent) {
 			class="brush-preview-ring pointer-events-none absolute z-10"
 			style="left:{pointerX - ringR}px; top:{pointerY - ringR}px; width:{ringR * 2}px; height:{ringR * 2}px;"
 		></div>
+		{#if $activeToolId === 'eraser' && $eraserMode === 'smart'}
+			<!-- Smart eraser: the centre is where the colour to remove is sampled
+			     (what is surely background), so it is marked with a plus — also
+			     while erasing. -->
+			<svg
+				class="pointer-events-none absolute z-10"
+				style="left:{pointerX - 7}px; top:{pointerY - 7}px;"
+				width="14"
+				height="14"
+				viewBox="0 0 14 14"
+				aria-hidden="true"
+			>
+				<path d="M7 1v12M1 7h12" stroke="#000" stroke-opacity="0.7" stroke-width="3" stroke-linecap="square" />
+				<path d="M7 1.5v11M1.5 7h11" stroke="#fff" stroke-width="1" />
+			</svg>
+		{/if}
 	{/if}
 	{#if sourceMarker}
 		<div
