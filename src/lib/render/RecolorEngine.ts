@@ -359,7 +359,7 @@ export class RecolorEngine {
 }
 
 /** The dab's alpha (0..1), quantised to 8 bits like the GPU dab texture. */
-function makeDab(size: number, hardness: number): { dim: number; alpha: Float32Array } {
+export function makeDab(size: number, hardness: number): { dim: number; alpha: Float32Array } {
 	const r = Math.max(0.5, size / 2);
 	const dim = Math.max(2, Math.ceil(size) + 4);
 	const c = dim / 2;

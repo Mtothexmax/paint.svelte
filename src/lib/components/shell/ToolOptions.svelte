@@ -102,6 +102,7 @@
 	} from '../../state/gradients';
 	import { cloneSize, cloneOpacity, cloneHardness, cloneMode } from '../../state/clone';
 	import { recolorSize, recolorOpacity, recolorHardness, recolorTolerance } from '../../state/recolor';
+	import { eraserMode, eraserTolerance } from '../../state/eraser';
 	import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 	import { commands } from '../../services/commandRegistry';
 	import { selectionActive, activeLayerIsText } from '../../state/documents';
@@ -598,6 +599,35 @@
 					<p class="tmb-hint">{WARP_HINTS[$brushWarpMode]}</p>
 					<FilterSlider label="Strength" min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
 				</ToolMenuButton>
+			{/if}
+			<span class="tb-divider" aria-hidden="true"></span>
+		{:else if $activeToolId === 'eraser'}
+			<div class="seg" role="group" aria-label="Eraser mode" style="flex: 0 0 auto">
+				<SegButton
+					on={$eraserMode === 'normal'}
+					title="Eraser: removes everything under the brush"
+					onclick={() => eraserMode.set('normal')}
+					icon="🧽"
+					label="Normal"
+				/>
+				<SegButton
+					on={$eraserMode === 'smart'}
+					title="Smart Eraser: removes only the colour under the brush centre and keeps everything else; edges (hair, anti-aliasing) are decided with a Random Walker, so they come out soft. Run along an object's edge to remove its background."
+					onclick={() => eraserMode.set('smart')}
+					icon="✨"
+					label="Smart"
+				/>
+			</div>
+			{#if $eraserMode === 'smart'}
+				<FilterSlider
+					label="Tolerance"
+					min={0}
+					max={100}
+					step={1}
+					unit="%"
+					default={35}
+					bind:value={$eraserTolerance}
+				/>
 			{/if}
 			<span class="tb-divider" aria-hidden="true"></span>
 		{/if}

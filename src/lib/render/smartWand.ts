@@ -42,7 +42,7 @@ function labF(t: number): number {
 }
 
 /** sRGB bytes → CIE Lab (D65), written to out[0..2]. */
-function toLab(r8: number, g8: number, b8: number, out: Float64Array): void {
+export function toLab(r8: number, g8: number, b8: number, out: Float64Array): void {
 	const r = SRGB_TO_LINEAR[r8];
 	const g = SRGB_TO_LINEAR[g8];
 	const b = SRGB_TO_LINEAR[b8];

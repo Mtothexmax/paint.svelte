@@ -6,6 +6,7 @@
 export { BrushEngine } from '../../render/BrushEngine';
 export { CloneEngine } from '../../render/CloneEngine';
 export { RecolorEngine } from '../../render/RecolorEngine';
+export { SmartEraserEngine } from '../../render/SmartEraserEngine';
 export { ToneWarpEngine } from '../../render/ToneWarpEngine';
 export { MoveEngine } from '../../render/MoveEngine';
 export { MoveSelectionEngine } from '../../render/MoveSelectionEngine';

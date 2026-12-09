@@ -41,6 +41,8 @@ import {
 	brushWarpMode
 } from '../../state/ui';
 import { cloneHardness, cloneMode, cloneOpacity, cloneSize, cloneSource, cloneStrokeOffset } from '../../state/clone';
+import { eraserMode, eraserTolerance } from '../../state/eraser';
+import type { SmartEraserEngine } from '../../render/SmartEraserEngine';
 import { recolorHardness, recolorOpacity, recolorSize, recolorTolerance } from '../../state/recolor';
 import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 import { toolCodeOrLoad } from './toolEngines';
@@ -578,10 +580,33 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
  * finish / cancel surface). */
 let paintEngine: BrushEngine | null = null;
 let toneWarpEngine: ToneWarpEngine | null = null;
+let smartEraserEngine: SmartEraserEngine | null = null;
 
 function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): void {
 	const code = toolCodeOrLoad();
 	if (!code) return;
+	// Smart eraser (background eraser with a Random Walker at the edges): a
+	// CPU stroke engine driven through the same begin / lineTo / finish /
+	// cancel surface as the brush.
+	if (tool === 'eraser' && get(eraserMode) === 'smart') {
+		smartEraserEngine ??= new code.SmartEraserEngine(getEditorRenderer());
+		const started = smartEraserEngine.begin(
+			{
+				size: get(brushSize),
+				opacity: get(brushOpacity) / 100,
+				hardness: get(brushHardness) / 100,
+				spacingRatio: get(brushSpacing) / 100,
+				tolerance: get(eraserTolerance)
+			},
+			a.toImage(e)
+		);
+		if (!started) return;
+		a.setBrushEngine(smartEraserEngine as unknown as BrushEngine);
+		a.setPainting(true);
+		a.setPaintPointerId(e.pointerId);
+		a.capture(e);
+		return;
+	}
 	const mode = tool === 'brush' ? get(brushMode) : 'paint';
 	if (mode !== 'paint') {
 		toneWarpEngine ??= new code.ToneWarpEngine(getEditorRenderer());
@@ -609,7 +634,7 @@ function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): voi
 		);
 		return;
 	}
-	if (!a.brushEngine() || a.brushEngine() === (toneWarpEngine as unknown as BrushEngine)) {
+	if (!a.brushEngine() || a.brushEngine() !== paintEngine) {
 		paintEngine ??= new code.BrushEngine(getEditorRenderer());
 		a.setBrushEngine(paintEngine);
 	}
