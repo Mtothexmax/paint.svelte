@@ -918,6 +918,13 @@
 				icon="✨"
 				label="Smart"
 			/>
+			<SegButton
+				on={$wandAlgorithm === 'supersmart'}
+				title="Super Smart — selects the clicked MATERIAL: groups the image into superpixels, learns the clicked colours (textures count as one), follows smooth gradients, decides with a random walker and gives soft, matted edges"
+				onclick={() => wandAlgorithm.set('supersmart')}
+				icon="🧠"
+				label="Super"
+			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		<FilterSlider

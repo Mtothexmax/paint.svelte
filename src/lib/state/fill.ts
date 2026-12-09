@@ -57,7 +57,7 @@ if (typeof window !== 'undefined') {
  * 'smart' = structure-aware region growing (render/smartWand) that follows
  * gradients, ignores texture/noise and stops at real edges.
  */
-export type WandAlgorithm = 'classic' | 'smart';
+export type WandAlgorithm = 'classic' | 'smart' | 'supersmart';
 
 export const wandAlgorithm = writable<WandAlgorithm>('classic');
 
@@ -66,7 +66,7 @@ const WAND_KEY = 'paint.svelte.wandAlgorithm.v1';
 if (typeof window !== 'undefined') {
 	try {
 		const raw = localStorage.getItem(WAND_KEY);
-		if (raw === 'classic' || raw === 'smart') wandAlgorithm.set(raw);
+		if (raw === 'classic' || raw === 'smart' || raw === 'supersmart') wandAlgorithm.set(raw);
 	} catch {
 		/* storage unavailable — ignore */
 	}

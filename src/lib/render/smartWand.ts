@@ -43,9 +43,14 @@ function labF(t: number): number {
 
 /** sRGB bytes → CIE Lab (D65), written to out[0..2]. */
 export function toLab(r8: number, g8: number, b8: number, out: Float64Array): void {
-	const r = SRGB_TO_LINEAR[r8];
-	const g = SRGB_TO_LINEAR[g8];
-	const b = SRGB_TO_LINEAR[b8];
+	linearToLab(SRGB_TO_LINEAR[r8], SRGB_TO_LINEAR[g8], SRGB_TO_LINEAR[b8], out);
+}
+
+/** sRGB byte → linear-light value 0..1. */
+export const srgbToLinear: Float32Array = SRGB_TO_LINEAR;
+
+/** Linear-light RGB (0..1) → CIE Lab (D65), written to out[0..2]. */
+export function linearToLab(r: number, g: number, b: number, out: Float64Array): void {
 	const fx = labF((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047);
 	const fy = labF(0.2126729 * r + 0.7151522 * g + 0.072175 * b);
 	const fz = labF((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);

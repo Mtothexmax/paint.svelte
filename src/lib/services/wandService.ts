@@ -15,6 +15,13 @@ import { documentRegistry } from '../core/document/registry';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { buildFillMaskSurface, maskHasContent, readLayerStraight, uploadMaskSurface } from '../render/fill';
 import { smartWandMask } from '../render/smartWand';
+import {
+	prepareSuperSmart,
+	prepareSuperSmartClick,
+	superSmartMask,
+	type SuperSmartClick,
+	type SuperSmartLayer
+} from '../render/superSmartWand';
 import { boundsOfLoops, subtractMasks, unionMasks } from '../render/selection';
 import type { SelectionMode } from '../state/ui';
 import { fillTolerance, fillFloodMode, wandAlgorithm, type FloodMode, type WandAlgorithm } from '../state/fill';
@@ -139,6 +146,7 @@ function buildWandMask(
 	const doc = documentRegistry.active!;
 	const renderer = getEditorRenderer();
 	if (algorithm === 'smart') return buildSmartMask(layerSurfaceId, x, y, tolerance, floodMode);
+	if (algorithm === 'supersmart') return buildSuperSmartMask(layerSurfaceId, x, y, tolerance, floodMode);
 	const wandMask = buildFillMaskSurface(renderer, layerSurfaceId, doc.width, doc.height, {
 		x,
 		y,
@@ -168,6 +176,76 @@ function buildSmartMask(
 	const mask = smartWandMask(data, doc.width, doc.height, x, y, tolerance, floodMode);
 	const up = uploadMaskSurface(renderer.surfaces, mask, doc.width, doc.height);
 	console.info('[wand]', `smart (Lab ΔE00) ${Math.round(performance.now() - t0)}ms pixels=${up.count}`);
+	if (up.count === 0) {
+		renderer.surfaces.dispose(up.id);
+		return 'empty';
+	}
+	return up.id;
+}
+
+/** Super Smart caches: the per-layer analysis (superpixels, graph, palette)
+ * keyed by a pixel hash, and the per-click model — so tolerance drags and
+ * repeat clicks only redo the cheap parts. Released after 30 s idle. */
+let ssLayer: { hash: number; prep: SuperSmartLayer } | null = null;
+let ssClick: { key: string; click: SuperSmartClick } | null = null;
+let ssTimer: ReturnType<typeof setTimeout> | null = null;
+
+function touchSuperSmart(): void {
+	if (ssTimer) clearTimeout(ssTimer);
+	ssTimer = setTimeout(() => {
+		ssLayer = null;
+		ssClick = null;
+		ssTimer = null;
+	}, 30_000);
+}
+
+/** FNV-1a over the pixels as 32-bit words. */
+function hashPixels(data: Uint8ClampedArray): number {
+	const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2);
+	let h = 0x811c9dc5;
+	for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words[i], 0x01000193);
+	return h >>> 0;
+}
+
+function buildSuperSmartMask(
+	layerSurfaceId: SurfaceId,
+	x: number,
+	y: number,
+	tolerance: number,
+	floodMode: FloodMode
+): SurfaceId | 'failed' | 'empty' {
+	const doc = documentRegistry.active!;
+	const renderer = getEditorRenderer();
+	const t0 = performance.now();
+	const data = readLayerStraight(renderer, layerSurfaceId, doc.width, doc.height);
+	if (!data) return 'failed';
+	const hash = hashPixels(data);
+	const t1 = performance.now();
+	let layer =
+		ssLayer && ssLayer.hash === hash && ssLayer.prep.W === doc.width && ssLayer.prep.H === doc.height ? ssLayer.prep : null;
+	if (!layer) {
+		layer = prepareSuperSmart(data, doc.width, doc.height);
+		ssLayer = { hash, prep: layer };
+		ssClick = null;
+	}
+	const t2 = performance.now();
+	const key = `${Math.floor(x)},${Math.floor(y)},${floodMode}`;
+	let click = ssClick && ssClick.key === key && ssClick.click.layer === layer ? ssClick.click : null;
+	if (!click) {
+		click = prepareSuperSmartClick(layer, data, x, y, floodMode);
+		ssClick = { key, click };
+	}
+	const t3 = performance.now();
+	touchSuperSmart();
+	const mask = superSmartMask(click, data, tolerance);
+	const t4 = performance.now();
+	const up = uploadMaskSurface(renderer.surfaces, mask, doc.width, doc.height);
+	console.info(
+		'[wand]',
+		`super smart read=${Math.round(t1 - t0)}ms layer=${Math.round(t2 - t1)}ms click=${Math.round(t3 - t2)}ms ` +
+			`solve+band=${Math.round(t4 - t3)}ms total=${Math.round(performance.now() - t0)}ms ` +
+			`superpixels=${layer.nsp} fallback=${click.fallback} pixels=${up.count}`
+	);
 	if (up.count === 0) {
 		renderer.surfaces.dispose(up.id);
 		return 'empty';
