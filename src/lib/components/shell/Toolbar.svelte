@@ -23,7 +23,8 @@
 	import panSvg from '@fluentui-emoji/svg/icons/flat/hand-with-fingers-splayed-default.svg';
 	import curlySvg from '../../assets/Line.svg';
 
-	import { activeToolId, showNotice } from '../../state/ui';
+	import { get } from 'svelte/store';
+	import { activeToolId, lassoVariant, showNotice } from '../../state/ui';
 	import ToolbarColorPicker from './ToolbarColorPicker.svelte';
 	import SelectRectIcon from '../../assets/SelectRect.svg';
 	import SelectEllipseIcon from '../../assets/SelectEllipse.svg';
@@ -83,7 +84,8 @@
 		if (placeholder) {
 			showNotice(`${label} is not implemented yet.`, 'info');
 		}
-		activeToolId.set(id);
+		// The Lasso button opens the lasso variant used last (freehand / polygon).
+		activeToolId.set(id === 'lasso' ? get(lassoVariant) : id);
 	}
 </script>
 
@@ -97,7 +99,7 @@
 				type="button"
 				tabindex="-1"
 				class="tool-btn"
-				class:active={$activeToolId === tool.id}
+				class:active={$activeToolId === tool.id || (tool.id === 'lasso' && $activeToolId === 'select-poly')}
 				class:placeholder={tool.placeholder}
 				class:wide={tool.wide}
 				title={tool.placeholder ? `${tool.label} (placeholder)` : tool.label}

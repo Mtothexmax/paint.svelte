@@ -8,6 +8,30 @@ import type { MoveToolMode } from '../core/toolMode';
 
 export const activeToolId = writable<string>('brush');
 
+/** Which lasso the Lasso button picks: the freehand lasso or the polygon
+ * lasso. Follows the Freehand / Polygon switch and survives a restart. */
+export type LassoVariant = 'lasso' | 'select-poly';
+export const lassoVariant = writable<LassoVariant>('lasso');
+if (typeof window !== 'undefined') {
+	const LASSO_KEY = 'paint.svelte.lassoVariant.v1';
+	try {
+		const v = localStorage.getItem(LASSO_KEY);
+		if (v === 'lasso' || v === 'select-poly') lassoVariant.set(v);
+	} catch {
+		/* storage unavailable */
+	}
+	activeToolId.subscribe((id) => {
+		if ((id === 'lasso' || id === 'select-poly') && get(lassoVariant) !== id) lassoVariant.set(id);
+	});
+	lassoVariant.subscribe((v) => {
+		try {
+			localStorage.setItem(LASSO_KEY, v);
+		} catch {
+			/* ignore */
+		}
+	});
+}
+
 /** Foreground/background colours with alpha (0..255). */
 export const foregroundColor = writable<RGBA>({ r: 0, g: 0, b: 0, a: 255 });
 export const backgroundColor = writable<RGBA>({ r: 255, g: 255, b: 255, a: 255 });
