@@ -885,19 +885,47 @@ export class MoveEngine {
 	}
 
 	/**
-	 * While floating, the layer shows exactly what was there before the float
-	 * (a lift leaves its hole, a paste leaves the layer untouched) and the
-	 * floating pixels are drawn OVER it. Nothing at the destination is punched
-	 * out yet — that happens once, on drop(), where the float replaces the
-	 * pixels under it (transparent float pixels clear them). So moving never
-	 * leaves holes or traces at intermediate positions.
+	 * While floating, the layer preview is the layer as it was before the
+	 * float (a lift leaves its hole, a paste leaves it untouched) with the
+	 * float's CURRENT footprint punched out — so transparent float pixels
+	 * show through to the canvas right away, exactly as drop() will commit
+	 * it. The preview is rebuilt from that untouched base on every change,
+	 * so moving on never leaves holes or traces behind; the layer itself is
+	 * only written on drop (tool switch, deselect, Enter, …).
 	 */
 	private updateLivePreview(): void {
-		if (!this.active || !this.erasedId) return;
+		if (!this.active || !this.erasedId || !this.doc || !this.bounds) return;
 		const surfaces = this.renderer.surfaces;
-		if (this.previewId && surfaces.has(this.previewId)) surfaces.dispose(this.previewId);
+		const old = this.previewId;
 		this.previewId = null;
-		if (surfaces.has(this.erasedId)) this.renderer.setActiveLayerPreview(null, surfaces.getTexture(this.erasedId));
+		const maskId = this.doc.selection.maskId;
+		if (surfaces.has(this.erasedId)) {
+			const w = this.doc.width;
+			const h = this.doc.height;
+			const previewId = surfaces.copyRegion(this.erasedId, { x: 0, y: 0, width: w, height: h });
+			const warped = (!!this.warpHomography && !!this.currentQuad()) || !!this.currentNet();
+			if (!(warped && this.warpMask(previewId, 'erase')) && maskId && surfaces.has(maskId)) {
+				surfaces.blitTransformed(
+					maskId,
+					previewId,
+					this.pivot.x,
+					this.pivot.y,
+					this.pivot.x,
+					this.pivot.y,
+					this.offset.x,
+					this.offset.y,
+					this.scaleX,
+					this.scaleY,
+					this.rotation,
+					'erase',
+					this.skewX,
+					this.skewY
+				);
+			}
+			this.previewId = previewId;
+			this.renderer.setActiveLayerPreview(null, surfaces.getTexture(previewId));
+		}
+		if (old && surfaces.has(old)) surfaces.dispose(old);
 	}
 
 	/** Nudges the floating selection by whole image pixels (arrow keys). Lifts

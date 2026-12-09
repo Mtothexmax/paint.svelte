@@ -46,7 +46,7 @@ import type { SmartEraserEngine } from '../../render/SmartEraserEngine';
 import { recolorHardness, recolorOpacity, recolorSize, recolorTolerance } from '../../state/recolor';
 import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 import { toolCodeOrLoad } from './toolEngines';
-import { deselect } from '../../services/selectionService';
+import { deselect, selectAll } from '../../services/selectionService';
 import { convertTextToRaster } from '../../services/textService';
 import { openDialog } from '../../services/dialogService';
 import { isTextTarget } from './keyboard';
@@ -246,10 +246,8 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		}
 		const mdoc = documentRegistry.active;
 		if (!mdoc) return;
-		if (!mdoc.selection.active) {
-			showNotice('Draw a selection first.');
-			return;
-		}
+		// Nothing selected: move the whole layer (Paint.NET) — select all, lift.
+		if (!mdoc.selection.active && !selectAll()) return;
 		if (moveEngine.begin() === 'ok') a.beginTransformDrag(e, img, handle ?? 'move');
 		return;
 	}
