@@ -1,12 +1,15 @@
 // Layer: render (pixi). Move-tool engine, Paint.NET style: the first drag
-// INSIDE the selection lifts the selected pixels into a floating preview
-// (through the mask) and erases them from the layer; the floating content can
-// then be re-dragged any number of times. NOTHING is written to the document
-// until the selection is DROPPED — click outside the selection, Enter, or a
-// tool switch — which commits pixels + selection (mask + geometry) as ONE
-// undoable step. Escape cancels and restores the original state. Works for
-// any selection the mask can express: simple shapes, complements (donuts) and
-// combined add/subtract regions.
+// lifts the selected pixels into a floating preview (through the mask) and
+// erases them from the layer; a paste floats over the untouched layer. The
+// floating content can then be moved / rotated / distorted / warped any number
+// of times — every gesture is an undoable step of the session, and pressing
+// anywhere on the canvas keeps moving it. NOTHING is written to the layer
+// until the float is DROPPED (deselect, Enter, Escape, a new selection, a tool
+// switch or any other document action): then the float REPLACES the pixels
+// under it — transparent float pixels punch through — and pixels + selection
+// are committed as ONE undoable step. Undo past the first gesture puts the
+// pixels back. Works for any selection the mask can express: simple shapes,
+// complements (donuts) and combined add/subtract regions.
 //
 // Sub-modes (todo3): this class owns the SESSION (lift → float → drop/commit,
 // hit-testing, previews). The gesture maths lives in ./move, one file per
@@ -881,23 +884,20 @@ export class MoveEngine {
 		return [map(b.x, b.y), map(b.x + b.width, b.y), map(b.x + b.width, b.y + b.height), map(b.x, b.y + b.height)];
 	}
 
+	/**
+	 * While floating, the layer shows exactly what was there before the float
+	 * (a lift leaves its hole, a paste leaves the layer untouched) and the
+	 * floating pixels are drawn OVER it. Nothing at the destination is punched
+	 * out yet — that happens once, on drop(), where the float replaces the
+	 * pixels under it (transparent float pixels clear them). So moving never
+	 * leaves holes or traces at intermediate positions.
+	 */
 	private updateLivePreview(): void {
-		if (!this.active || !this.erasedId || !this.floatingId || !this.bounds) return;
+		if (!this.active || !this.erasedId) return;
 		const surfaces = this.renderer.surfaces;
-		const w = this.doc?.width ?? 0;
-		const h = this.doc?.height ?? 0;
-		const previewId = surfaces.copyRegion(this.erasedId, { x: 0, y: 0, width: w, height: h });
-		const maskId = this.doc?.selection.maskId;
-		if (maskId && surfaces.has(maskId)) {
-			const movedMaskId = surfaces.create(w, h);
-			if (!this.warped || !this.warpMask(movedMaskId, 'normal'))
-				surfaces.blitTransformed(maskId, movedMaskId, this.pivot.x, this.pivot.y, this.pivot.x, this.pivot.y, this.offset.x, this.offset.y, this.scaleX, this.scaleY, this.rotation, 'normal', this.skewX, this.skewY);
-			eraseSelectionRegion(surfaces, movedMaskId, previewId, w, h);
-			surfaces.dispose(movedMaskId);
-		}
-		this.renderer.setActiveLayerPreview(surfaces.getTexture(previewId));
 		if (this.previewId && surfaces.has(this.previewId)) surfaces.dispose(this.previewId);
-		this.previewId = previewId;
+		this.previewId = null;
+		if (surfaces.has(this.erasedId)) this.renderer.setActiveLayerPreview(null, surfaces.getTexture(this.erasedId));
 	}
 
 	/** Nudges the floating selection by whole image pixels (arrow keys). Lifts

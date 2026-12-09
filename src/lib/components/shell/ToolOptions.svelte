@@ -40,9 +40,7 @@
 	import { MOVE_TOOL_MODES, MOVE_TOOL_MODE_LABELS, type MoveToolMode } from '../../core/toolMode';
 	import { requestPolygonFinish } from '../../state/polygon';
 	import {
-		moveTransformFloating,
-		requestMoveTransformApply,
-		requestMoveTransformCancel
+		moveTransformFloating
 	} from '../../state/moveTransform';
 	// Tool sliders: regular FilterSlider on desktop, compact chip + popover on phones.
 	import FilterSlider from '../common/ToolSlider.svelte';
@@ -1137,29 +1135,13 @@
 			{/each}
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
-		{#if $moveToolMode !== 'move'}
-			<!-- Rotate / Distort build up a floating transform; these commit or
-			     discard it (Enter and Escape do the same). -->
-			<button
-				class="tb-btn primary"
-				disabled={!$moveTransformFloating}
-				title={$moveTransformFloating
-					? 'Apply the transform to the layer (Enter)'
-					: 'Nothing floating yet — drag the rings or corner handles first'}
-				onclick={requestMoveTransformApply}
-			>
-				✓ Apply
-			</button>
-			<button
-				class="tb-btn"
-				disabled={!$moveTransformFloating}
-				title={$moveTransformFloating
-					? 'Discard the transform — the pixels go back (Escape)'
-					: 'Nothing floating yet'}
-				onclick={requestMoveTransformCancel}
-			>
-				✕ Cancel
-			</button>
+		{#if $moveTransformFloating}
+			<!-- No Apply / Cancel: the float stays until it is finished by
+			     Deselect / Enter / Escape / any other action; Undo steps back. -->
+			<span class="hint" title="Enter, Escape, Ctrl+D or any other action places the pixels; Ctrl+Z steps back">
+				Floating — Enter places it, Ctrl+Z undoes.
+			</span>
+			<span class="tb-divider" aria-hidden="true"></span>
 		{/if}
 		{#if $selectionActive}
 			<button

@@ -102,9 +102,10 @@ function escapeKey(a: KeyApi): void {
 		return;
 	}
 	if (a.selecting()) a.cancelSelectDrag();
-	// Escape always ends with NO selection: a floating move is first cancelled
-	// (content returns to its source), then the selection — if any — is dropped.
-	if (a.moveFloating()) a.cancelMove();
+	// Escape always ends with NO selection. A floating move is committed
+	// first, exactly like Deselect (Paint.NET "Finish") — to throw it away,
+	// use Undo.
+	if (a.moveFloating()) a.dropMove();
 	// A move-selection drag is also interrupted: the selection reverts to its
 	// original position before the selection itself is dropped.
 	if (a.moveSelDragging()) a.cancelMoveSelection();
@@ -197,7 +198,7 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 		return;
 	}
 	// While a floating selection exists the document is in a transient state —
-	// no other keyboard action may interleave. Escape cancels and Enter drops;
+	// no other keyboard action may interleave. Escape and Enter drop it;
 	// everything else waits until the selection is dropped.
 	if (a.moveFloating()) {
 		if (e.key === 'Enter' && !typing && !modal) {

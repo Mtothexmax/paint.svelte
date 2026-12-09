@@ -204,9 +204,11 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		getEditorRenderer().previewSelectionOutline(null, false);
 		return;
 	}
-	// Move tool, Paint.NET style: the FIRST press inside the selection lifts
-	// the content into a floating preview; further presses inside re-drag it; a
-	// press OUTSIDE the selection drops (applies) it and is consumed.
+	// Move tool, Paint.NET style: the first press lifts the selection content
+	// into a floating preview; every further press — inside or outside the
+	// selection — drags it on. The float is only committed by deselect /
+	// Enter / Escape / another action (a press outside used to commit it, and
+	// the next drag then cut a hole where it had been stamped).
 	if (e.button === 0 && tool === 'move-pixels' && hasDoc) {
 		e.preventDefault();
 		const img = a.toImage(e);
@@ -237,8 +239,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		a.setLastTransformClick({ handle, time: now });
 		if (moveEngine.floating) {
 			if (handle) a.beginTransformDrag(e, img, handle);
-			else if (moveEngine.pointInSelection(img)) a.startMoveDrag(e, img);
-			else moveEngine.drop();
+			else a.startMoveDrag(e, img);
 			return;
 		}
 		const mdoc = documentRegistry.active;
@@ -247,12 +248,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			showNotice('Draw a selection first.');
 			return;
 		}
-		if (moveEngine.begin() === 'ok') {
-			const activeHandle = handle ?? 'move';
-			if (activeHandle === 'move' && !moveEngine.pointInSelection(img)) {
-				moveEngine.cancel();
-			} else a.beginTransformDrag(e, img, activeHandle);
-		}
+		if (moveEngine.begin() === 'ok') a.beginTransformDrag(e, img, handle ?? 'move');
 		return;
 	}
 	// Move-Selection tool: drags the SELECTION (mask + outline), NOT the

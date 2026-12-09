@@ -1033,7 +1033,8 @@ let zoomRightHeld = $state(false);
 			if (transformHandleAt(img) === 'rotate') {
 				return rotateCursor(moveEngine?.transformState?.pivot ?? transformUi?.pivot, img);
 			}
-			return moveEngine?.floating && moveEngine.pointInSelection(img) ? 'cursor: default;' : 'cursor: move;';
+			// A press anywhere moves the selection (see pointerDown).
+			return 'cursor: move;';
 		}
 		if (moveSelArmed) {
 			if (!pointerInside) return '';
@@ -1134,8 +1135,7 @@ let zoomRightHeld = $state(false);
 		// Switching away from the move tool APPLIES the floating transform
 		// (move / rotate / scale / distort), like Paint.NET finishing the move.
 		// Throwing it away here lost every rotation the moment the user picked
-		// the select tool again. Escape / Cancel in the options strip still
-		// discard it explicitly.
+		// the select tool again. Undo is the way to throw it away.
 		if (moveEngine?.floating && !moveArmed) dropMoveTransform();
 		// Switching away from the move-selection tool cancels an in-progress drag.
 		if (moveSelEngine?.dragging && !moveSelArmed) moveSelEngine.cancel();
@@ -1223,7 +1223,7 @@ let zoomRightHeld = $state(false);
 	}
 
 	/** Commits the floating Move-Selected-Pixels transform into the layer.
-	 * Shared by Enter, the options-strip Apply button and click-away. */
+	 * Shared by Enter, Escape, Deselect and every other finishing action. */
 	function dropMoveTransform(): void {
 		moveEngine?.drop();
 		moving = false;
@@ -1232,7 +1232,7 @@ let zoomRightHeld = $state(false);
 	}
 
 	/** Throws the floating transform away — the pixels go back to the layer
-	 * they were lifted from. Shared by Escape and the options strip. */
+	 * they were lifted from (undo past the float, history travel). */
 	function cancelMoveTransform(): void {
 		moveEngine?.cancel();
 		moving = false;
