@@ -883,7 +883,7 @@
 			/>
 			<SegButton
 				on={$wandAlgorithm === 'smart'}
-				title="Smart — grows the region the click belongs to: follows gradients, ignores noise and texture, stops at edges and fills small specks"
+				title="Smart — like Classic, but compares colours as the eye sees them (CIELAB, ΔE 2000) instead of in RGB"
 				onclick={() => wandAlgorithm.set('smart')}
 				icon="✨"
 				label="Smart"

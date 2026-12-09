@@ -14,7 +14,7 @@ import { get } from 'svelte/store';
 import { documentRegistry } from '../core/document/registry';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { buildFillMaskSurface, maskHasContent, readLayerStraight, uploadMaskSurface } from '../render/fill';
-import { prepareSmartWand, smartWandMask, type SmartWandPrep } from '../render/smartWand';
+import { smartWandMask } from '../render/smartWand';
 import { boundsOfLoops, subtractMasks, unionMasks } from '../render/selection';
 import type { SelectionMode } from '../state/ui';
 import { fillTolerance, fillFloodMode, wandAlgorithm, type FloodMode, type WandAlgorithm } from '../state/fill';
@@ -127,28 +127,6 @@ function applyWandSelectionImpl(seedX: number, seedY: number, mode: SelectionMod
 	return 'ok';
 }
 
-/** Smart-wand features of the pixels the last smart click sampled, keyed by
- * a content hash (tolerance changes and repeat clicks skip the smoothing). */
-let smartPrep: { hash: number; prep: SmartWandPrep } | null = null;
-let smartPrepTimer: ReturnType<typeof setTimeout> | null = null;
-
-/** The cache is 16 bytes per pixel: release it once the wand is idle. */
-function touchSmartPrep(): void {
-	if (smartPrepTimer) clearTimeout(smartPrepTimer);
-	smartPrepTimer = setTimeout(() => {
-		smartPrep = null;
-		smartPrepTimer = null;
-	}, 30_000);
-}
-
-/** FNV-1a over the pixels as 32-bit words. */
-function hashPixels(data: Uint8ClampedArray): number {
-	const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2);
-	let h = 0x811c9dc5;
-	for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words[i], 0x01000193);
-	return h >>> 0;
-}
-
 /** The wand region at (x, y) of `layerSurfaceId` as a mask surface. */
 function buildWandMask(
 	layerSurfaceId: SurfaceId,
@@ -185,24 +163,11 @@ function buildSmartMask(
 	const doc = documentRegistry.active!;
 	const renderer = getEditorRenderer();
 	const t0 = performance.now();
-	// The layer is always read back (cheap); the expensive smoothing is reused
-	// while the pixels are byte-identical (same hash) — e.g. several add-clicks.
 	const data = readLayerStraight(renderer, layerSurfaceId, doc.width, doc.height);
 	if (!data) return 'failed';
-	const hash = hashPixels(data);
-	let prep =
-		smartPrep && smartPrep.hash === hash && smartPrep.prep.width === doc.width && smartPrep.prep.height === doc.height
-			? smartPrep.prep
-			: null;
-	if (!prep) {
-		prep = prepareSmartWand(data, doc.width, doc.height);
-		smartPrep = { hash, prep };
-	}
-	touchSmartPrep();
-	const t1 = performance.now();
-	const mask = smartWandMask(prep, x, y, tolerance, floodMode);
+	const mask = smartWandMask(data, doc.width, doc.height, x, y, tolerance, floodMode);
 	const up = uploadMaskSurface(renderer.surfaces, mask, doc.width, doc.height);
-	console.info('[wand]', `smart prep=${Math.round(t1 - t0)}ms grow=${Math.round(performance.now() - t1)}ms pixels=${up.count}`);
+	console.info('[wand]', `smart (Lab ΔE00) ${Math.round(performance.now() - t0)}ms pixels=${up.count}`);
 	if (up.count === 0) {
 		renderer.surfaces.dispose(up.id);
 		return 'empty';
