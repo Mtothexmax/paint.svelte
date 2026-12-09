@@ -9,7 +9,7 @@
 </script>
 
 <svelte:head>
-	<title>Paint — Image Editor</title>
+	<title>paint.svelte — Image Editor</title>
 </svelte:head>
 
 <App />
