@@ -452,8 +452,15 @@
 	 * to h%, then smoothstep falloff to 0 at the dab edge. `circle
 	 * closest-side` puts the 100% stop exactly on the visible rim — the default
 	 * farthest-corner would cut the fade at ~71%, leaving a hard rim. */
+	/** Colour the preview dab is drawn in: the eraser has none of its own, so
+	 * it shows black (a white foreground made it invisible on the white popup). */
+	const previewColor = $derived($activeToolId === 'eraser' ? { r: 0, g: 0, b: 0, a: 255 } : $foregroundColor);
+	/** A very light dab gets a dark popup so it stays visible. */
+	const previewOnDark = $derived(
+		(0.2126 * previewColor.r + 0.7152 * previewColor.g + 0.0722 * previewColor.b) / 255 > 0.8
+	);
 	const brushPreviewBg = $derived.by(() => {
-		const fg = $foregroundColor;
+		const fg = previewColor;
 		const css = (a: number) => rgbaToCss({ r: fg.r, g: fg.g, b: fg.b, a });
 		const h = Math.max(0, Math.min(100, dab.hardness));
 		const stops = [`${css(255)} 0%`, `${css(255)} ${h}%`];
@@ -472,6 +479,7 @@
 	{#if showBrushPreview}
 		<span
 			class="brush-preview-pop"
+			class:on-dark={previewOnDark}
 			role="presentation"
 			title="Brush preview"
 			style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px; width:{previewPopSize}px; height:{previewPopSize}px;"
@@ -515,6 +523,9 @@
 		align-items: center;
 		justify-content: center;
 		pointer-events: none;
+	}
+	.brush-preview-pop.on-dark {
+		background: #2a2d31;
 	}
 	.brush-preview-circle {
 		flex-shrink: 0;
