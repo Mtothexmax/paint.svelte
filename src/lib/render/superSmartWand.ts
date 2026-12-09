@@ -31,7 +31,7 @@
 // Design: side-session research note "super-smart-wand-design.md" (Fable
 // review of a GMM + random walker + matting plan, 2026-12-09).
 
-import { deltaE00, linearToLab, smartWandMask, srgbToLinear, toleranceToDeltaE } from './smartWand';
+import { deltaE00, linearToLab, smartWandMask, srgbToLinear, toLab, toleranceToDeltaE } from './smartWand';
 
 /** Milliseconds of the last run's stages (diagnostics). */
 export const superSmartTimings: Record<string, number> = {};
@@ -84,7 +84,7 @@ export interface SuperSmartLayer {
 }
 
 const SLIC_S = 8;
-const SLIC_M = 10;
+const SLIC_M = 6; // lower compactness: superpixels hug edges more closely
 const SLIC_ITERS = 5;
 const PALETTE_K = 16;
 
@@ -622,6 +622,10 @@ export interface SuperSmartClick {
 	dFpal: Float32Array;
 	/** Warm start of the walker (last tolerance's solution). */
 	x: Float64Array | null;
+	/** The last result and the superpixel selection it came from: a
+	 * tolerance step that selects the same superpixels reuses the mask. */
+	lastSel: Uint8Array | null;
+	lastMask: Uint8Array | null;
 	/** null: clicked detail smaller than a superpixel → plain Smart flood. */
 	fallback: boolean;
 	sx: number;
@@ -647,6 +651,8 @@ export function prepareSuperSmartClick(
 		d: new Float32Array(0),
 		dFpal: new Float32Array(0),
 		x: null,
+		lastSel: null,
+		lastMask: null,
 		fallback: true,
 		sx,
 		sy
@@ -830,10 +836,25 @@ export function superSmartMask(C: SuperSmartClick, straight: Uint8ClampedArray, 
 	}
 
 	superSmartTimings.solve = performance.now() - Ts;
+	if (C.lastSel && C.lastMask) {
+		let same = true;
+		for (let k = 0; k < n; k++) {
+			if (C.lastSel[k] !== selSp[k]) {
+				same = false;
+				break;
+			}
+		}
+		if (same) {
+			superSmartTimings.band = 0;
+			return C.lastMask;
+		}
+	}
 	// 8. Full-res mask with band refinement.
 	const Tb = performance.now();
 	const out = refineBand(L, straight, selSp, x);
 	superSmartTimings.band = performance.now() - Tb;
+	C.lastSel = selSp;
+	C.lastMask = out;
 	return out;
 }
 
@@ -912,155 +933,157 @@ function solveRW(L: SuperSmartLayer, s0: number, lam: Float64Array, warm: Float6
 	return x;
 }
 
-/** Upsamples the superpixel decision; the band around its boundary gets
- * matted alpha, interiors stay exactly 0 / 255. */
+/** Superpixels with a colour spread above this are "mixed" (they straddle
+ * an edge) — their own mean is no reference for their pixels. */
+const MIXED_SIGMA = 6;
+
+/**
+ * Full-resolution mask. Superpixels away from the decision boundary are
+ * filled solid (exactly 0 / 255). Every pixel of a boundary superpixel — and
+ * of mixed superpixels next to one — is decided on its own: it goes to the
+ * side whose nearby superpixel colour it is closest to (the selected or the
+ * unselected neighbours, local references so gradients still work), with
+ * fractional alpha from projecting it between those two colours. A light
+ * guided filter then only removes projection noise. So edges follow the real
+ * outline (leaf serrations, thin gaps) instead of superpixel shapes.
+ */
 function refineBand(L: SuperSmartLayer, straight: Uint8ClampedArray, selSp: Uint8Array, x: Float64Array): Uint8Array {
-	const { W, H, s, ww, wh, labels } = L;
-	const nw = ww * wh;
-	const selW = new Uint8Array(nw);
-	for (let i = 0; i < nw; i++) selW[i] = selSp[labels[i]];
-	// Band cells: within 2 working px of a working-res boundary.
-	const edge = new Uint8Array(nw);
-	for (let y = 0; y < wh; y++) {
-		for (let xw = 0; xw < ww; xw++) {
-			const i = y * ww + xw;
-			const v = selW[i];
-			if (
-				(xw > 0 && selW[i - 1] !== v) ||
-				(xw < ww - 1 && selW[i + 1] !== v) ||
-				(y > 0 && selW[i - ww] !== v) ||
-				(y < wh - 1 && selW[i + ww] !== v)
-			)
-				edge[i] = 1;
-		}
-	}
-	const R = 1;
-	const band = new Uint8Array(nw);
-	// Per band cell: superpixel ids of the nearest selected / unselected cell.
-	const fSp = new Int32Array(nw).fill(-1);
-	const bSp = new Int32Array(nw).fill(-1);
-	for (let y = 0; y < wh; y++) {
-		for (let xw = 0; xw < ww; xw++) {
-			const i = y * ww + xw;
-			if (!edge[i]) continue;
-			for (let dy = -R; dy <= R; dy++) {
-				const yy = y + dy;
-				if (yy < 0 || yy >= wh) continue;
-				for (let dx = -R; dx <= R; dx++) {
-					const xx = xw + dx;
-					if (xx < 0 || xx >= ww) continue;
-					band[yy * ww + xx] = 1;
-				}
+	const { W, H, s, ww, wh, labels, nsp, rowPtr, col } = L;
+	void x;
+	// 1. Which superpixels are refined per pixel.
+	const refine = new Uint8Array(nsp);
+	for (let k = 0; k < nsp; k++) {
+		for (let e = rowPtr[k]; e < rowPtr[k + 1]; e++) {
+			if (selSp[col[e]] !== selSp[k]) {
+				refine[k] = 1;
+				break;
 			}
 		}
 	}
-	const SR = 4;
-	for (let y = 0; y < wh; y++) {
-		for (let xw = 0; xw < ww; xw++) {
-			const i = y * ww + xw;
-			if (!band[i]) continue;
-			let bfD = Infinity;
-			let bbD = Infinity;
-			for (let dy = -SR; dy <= SR; dy++) {
-				const yy = y + dy;
-				if (yy < 0 || yy >= wh) continue;
-				for (let dx = -SR; dx <= SR; dx++) {
-					const xx = xw + dx;
-					if (xx < 0 || xx >= ww) continue;
-					const j = yy * ww + xx;
-					const dd = dx * dx + dy * dy;
-					if (selW[j]) {
-						if (dd < bfD) {
-							bfD = dd;
-							fSp[i] = labels[j];
-						}
-					} else if (dd < bbD) {
-						bbD = dd;
-						bSp[i] = labels[j];
-					}
-				}
-			}
+	// Mixed superpixels touching a boundary superpixel (thin wedges / tips).
+	const ring = refine.slice();
+	for (let k = 0; k < nsp; k++) {
+		if (!ring[k]) continue;
+		for (let e = rowPtr[k]; e < rowPtr[k + 1]; e++) {
+			const t = col[e];
+			if (!refine[t] && L.sigma[t] > MIXED_SIGMA) refine[t] = 1;
 		}
 	}
 
-	const Tg0 = performance.now();
-	// Coarse decision everywhere (filled per working cell), α0 in the band.
-	const mask = new Uint8Array(W * H);
-	for (let wy = 0; wy < wh; wy++) {
-		const y0 = wy * s;
-		const y1 = Math.min(H, y0 + s);
-		let run = 0;
-		while (run < ww) {
-			// A run of non-band cells with the same decision → one fill per row.
-			const wi = wy * ww + run;
-			if (band[wi]) {
-				run++;
-				continue;
+	// 2. Candidate references per refined superpixel: itself (unless mixed)
+	// and its neighbours, split by decision.
+	const candF: Int32Array[] = new Array(nsp);
+	const candB: Int32Array[] = new Array(nsp);
+	for (let k = 0; k < nsp; k++) {
+		if (!refine[k]) continue;
+		const f: number[] = [];
+		const b: number[] = [];
+		const consider = (t: number) => {
+			if (L.sigma[t] > MIXED_SIGMA * 2 && t !== k) return;
+			(selSp[t] ? f : b).push(t);
+		};
+		if (L.sigma[k] <= MIXED_SIGMA) consider(k);
+		for (let e = rowPtr[k]; e < rowPtr[k + 1]; e++) consider(col[e]);
+		// A mixed superpixel with no clean neighbour on one side still needs a
+		// reference: fall back to all neighbours of that decision.
+		if (!f.length || !b.length) {
+			for (let e = rowPtr[k]; e < rowPtr[k + 1]; e++) {
+				const t = col[e];
+				if (selSp[t] && !f.length) f.push(t);
+				else if (!selSp[t] && !b.length) b.push(t);
 			}
-			const v = selW[wi];
-			let end = run + 1;
-			while (end < ww && !band[wy * ww + end] && selW[wy * ww + end] === v) end++;
-			if (v) {
-				const x0 = run * s;
-				const x1 = Math.min(W, end * s);
-				for (let y = y0; y < y1; y++) mask.fill(255, y * W + x0, y * W + x1);
-			}
-			run = end;
+			if (selSp[k] && !f.length) f.push(k);
+			if (!selSp[k] && !b.length) b.push(k);
 		}
+		candF[k] = Int32Array.from(f);
+		candB[k] = Int32Array.from(b);
 	}
-	const p8 = mask.slice();
+
+	const Tg0 = performance.now();
+	const mask = new Uint8Array(W * H);
+	const p8 = new Uint8Array(W * H);
+	const band = new Uint8Array(ww * wh);
 	const tiles = new Set<number>();
 	const T = 32;
 	const tilesX = Math.ceil(W / T);
+	const lab = new Float64Array(3);
+	const { mL, ma, mb, mA, mRGB } = L;
 	for (let wy = 0; wy < wh; wy++) {
+		const y0 = wy * s;
+		const y1 = Math.min(H, y0 + s);
 		for (let wx = 0; wx < ww; wx++) {
 			const wi = wy * ww + wx;
-			if (!band[wi]) continue;
-			const f = fSp[wi];
-			const bk = bSp[wi];
+			const k = labels[wi];
 			const x0 = wx * s;
 			const x1 = Math.min(W, x0 + s);
-			const y0 = wy * s;
-			const y1 = Math.min(H, y0 + s);
+			if (!refine[k]) {
+				if (selSp[k]) for (let y = y0; y < y1; y++) mask.fill(255, y * W + x0, y * W + x1);
+				continue;
+			}
+			band[wi] = 1;
 			tiles.add(((y0 / T) | 0) * tilesX + ((x0 / T) | 0));
 			tiles.add((((y1 - 1) / T) | 0) * tilesX + (((x1 - 1) / T) | 0));
-			let mode = 0; // 0 projection, 1 alpha, 2 confidence, 3 const
-			let cst = 0;
-			let Fr = 0, Fg = 0, Fb = 0, Br = 0, Bg = 0, Bb = 0, dr = 0, dg = 0, db = 0, den = 1, fa = 0, ba = 0;
-			if (f < 0) {
-				mode = 3;
-				cst = 0;
-			} else if (bk < 0) {
-				mode = 3;
-				cst = 1;
-			} else {
-				Fr = L.mRGB[f * 3];
-				Fg = L.mRGB[f * 3 + 1];
-				Fb = L.mRGB[f * 3 + 2];
-				Br = L.mRGB[bk * 3];
-				Bg = L.mRGB[bk * 3 + 1];
-				Bb = L.mRGB[bk * 3 + 2];
-				dr = Fr - Br;
-				dg = Fg - Bg;
-				db = Fb - Bb;
-				den = dr * dr + dg * dg + db * db;
-				fa = L.mA[f];
-				ba = L.mA[bk];
-				if (Math.abs(fa - ba) > 0.3) mode = 1;
-				else if (den < 64) {
-					mode = 3;
-					const c = (x[labels[wi]] - 0.3) / 0.4;
-					cst = c < 0 ? 0 : c > 1 ? 1 : c;
-				}
-			}
+			const cf = candF[k];
+			const cb = candB[k];
 			for (let y = y0; y < y1; y++) {
 				for (let xx = x0; xx < x1; xx++) {
 					const i = y * W + xx;
 					const o = i * 4;
+					const A = straight[o + 3] / 255;
+					if (A > 0) toLab(straight[o], straight[o + 1], straight[o + 2], lab);
+					else lab[0] = lab[1] = lab[2] = 0;
+					const pL = lab[0] * (A > 0 ? 1 : 0);
+					let bestF = -1;
+					let dFbest = Infinity;
+					for (let c = 0; c < cf.length; c++) {
+						const t = cf[c];
+						const d = (pL - mL[t]) ** 2 + (lab[1] - ma[t]) ** 2 + (lab[2] - mb[t]) ** 2 + ((A - mA[t]) * 100) ** 2;
+						if (d < dFbest) {
+							dFbest = d;
+							bestF = t;
+						}
+					}
+					let bestB = -1;
+					let dBbest = Infinity;
+					for (let c = 0; c < cb.length; c++) {
+						const t = cb[c];
+						const d = (pL - mL[t]) ** 2 + (lab[1] - ma[t]) ** 2 + (lab[2] - mb[t]) ** 2 + ((A - mA[t]) * 100) ** 2;
+						if (d < dBbest) {
+							dBbest = d;
+							bestB = t;
+						}
+					}
 					let a: number;
-					if (mode === 3) a = cst;
-					else if (mode === 1) a = (straight[o + 3] / 255 - ba) / (fa - ba);
-					else a = ((straight[o] - Br) * dr + (straight[o + 1] - Bg) * dg + (straight[o + 2] - Bb) * db) / den;
+					if (bestF < 0) a = 0;
+					else if (bestB < 0) a = 1;
+					else {
+						const hard = dFbest <= dBbest ? 1 : 0;
+						const fa = mA[bestF];
+						const ba = mA[bestB];
+						if (Math.abs(fa - ba) > 0.3) {
+							a = (A - ba) / (fa - ba);
+						} else {
+							const Br = mRGB[bestB * 3];
+							const Bg = mRGB[bestB * 3 + 1];
+							const Bb = mRGB[bestB * 3 + 2];
+							const dr = mRGB[bestF * 3] - Br;
+							const dg = mRGB[bestF * 3 + 1] - Bg;
+							const db = mRGB[bestF * 3 + 2] - Bb;
+							const den = dr * dr + dg * dg + db * db;
+							if (den < 64) a = hard;
+							else {
+								a = ((straight[o] - Br) * dr + (straight[o + 1] - Bg) * dg + (straight[o + 2] - Bb) * db) / den;
+								// The projection only shapes the transition; the
+								// nearest-colour decision says which side it is on.
+								if (hard && a < 0.5) a = 0.5 + 0.5 * Math.max(0, a);
+								else if (!hard && a > 0.5) a = 0.5 * Math.min(1, a);
+							}
+						}
+						a = a < 0 ? 0 : a > 1 ? 1 : a;
+					}
+					// Snap: noise in a textured area must not turn into a speckle
+					// of half-selected pixels; only real transitions stay soft.
+					a = (a - 0.15) / 0.7;
 					a = a < 0 ? 0 : a > 1 ? 1 : a;
 					p8[i] = Math.round(a * 255);
 				}
@@ -1075,7 +1098,7 @@ function refineBand(L: SuperSmartLayer, straight: Uint8ClampedArray, selSp: Uint
 	return mask;
 }
 
-/** Colour guided filter (r = 2, ε = 1e-3, guide RGB 0..1) evaluated per
+/** Colour guided filter (r = 1, ε = 2e-4, guide RGB 0..1) evaluated per
  * T×T tile that holds band pixels; writes only band pixels into `mask`.
  * Box means by running sums (O(1) per pixel and channel). */
 function guidedFilterBand(
@@ -1090,8 +1113,10 @@ function guidedFilterBand(
 	T: number,
 	mask: Uint8Array
 ): void {
-	const r = 2;
-	const eps = 1e-3;
+	// Small window and ε: it only cleans projection noise and snaps the
+	// transition to the guide's edge — it must not round the outline off.
+	const r = 1;
+	const eps = 2e-4;
 	const pad = 2 * r;
 	const PW = T + 2 * pad;
 	const S2 = PW * PW;
@@ -1140,6 +1165,28 @@ function guidedFilterBand(
 		const ty = ((tile / tilesX) | 0) * T;
 		const tx1 = Math.min(W, tx + T);
 		const ty1 = Math.min(H, ty + T);
+		// A tile whose p is all 0 or all 255 (inside the refined zone but no
+		// transition there) filters to itself: copy and skip.
+		let lo = 255;
+		let hi = 0;
+		for (let py = 0; py < PW && !(lo < hi); py++) {
+			const y = Math.min(H - 1, Math.max(0, ty - pad + py));
+			const brow = ((y / s) | 0) * ww;
+			for (let px = 0; px < PW; px++) {
+				const x = Math.min(W - 1, Math.max(0, tx - pad + px));
+				const i = y * W + x;
+				const v = band[brow + ((x / s) | 0)] ? p8[i] : mask[i];
+				if (v < lo) lo = v;
+				if (v > hi) hi = v;
+			}
+		}
+		if (lo === hi) {
+			for (let y = ty; y < ty1; y++) {
+				const brow = ((y / s) | 0) * ww;
+				for (let x = tx; x < tx1; x++) if (band[brow + ((x / s) | 0)]) mask[y * W + x] = lo;
+			}
+			continue;
+		}
 		for (let py = 0; py < PW; py++) {
 			const y = Math.min(H - 1, Math.max(0, ty - pad + py));
 			for (let px = 0; px < PW; px++) {
@@ -1149,7 +1196,8 @@ function guidedFilterBand(
 				const R = straight[o] / 255;
 				const G = straight[o + 1] / 255;
 				const B = straight[o + 2] / 255;
-				const P = p8[i] / 255;
+				// Outside the refined zone p is the solid decision.
+				const P = (band[((y / s) | 0) * ww + ((x / s) | 0)] ? p8[i] : mask[i]) / 255;
 				const t = py * PW + px;
 				ch[t] = R;
 				ch[S2 + t] = G;
