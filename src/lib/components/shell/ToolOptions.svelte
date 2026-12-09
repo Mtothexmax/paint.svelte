@@ -77,7 +77,7 @@
 	import GradientRadialIcon from '../../assets/GradientRadial.svg';
 	import GradientDiamondIcon from '../../assets/GradientDiamond.svg';
 	import GradientConicalIcon from '../../assets/GradientConical.svg';
-	import { fillTolerance, fillFloodMode } from '../../state/fill';
+	import { fillTolerance, fillFloodMode, wandAlgorithm } from '../../state/fill';
 	import {
 		SHAPE_KINDS,
 		shapeKind,
@@ -872,6 +872,24 @@
 			Tolerance edits re-apply the last fill.
 		</span>
 	{:else if isWand}
+		<span class="aa-label">Algorithm:</span>
+		<div class="seg" role="group" aria-label="Magic wand algorithm">
+			<SegButton
+				on={$wandAlgorithm === 'classic'}
+				title="Classic — every pixel close to the clicked colour (like the paint bucket)"
+				onclick={() => wandAlgorithm.set('classic')}
+				icon="🪄"
+				label="Classic"
+			/>
+			<SegButton
+				on={$wandAlgorithm === 'smart'}
+				title="Smart — grows the region the click belongs to: follows gradients, ignores noise and texture, stops at edges and fills small specks"
+				onclick={() => wandAlgorithm.set('smart')}
+				icon="✨"
+				label="Smart"
+			/>
+		</div>
+		<span class="tb-divider" aria-hidden="true"></span>
 		<FilterSlider
 			label="Tolerance"
 			min={0}

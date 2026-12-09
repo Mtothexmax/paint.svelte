@@ -13,10 +13,11 @@
 import { get } from 'svelte/store';
 import { documentRegistry } from '../core/document/registry';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
-import { buildFillMaskSurface, maskHasContent } from '../render/fill';
+import { buildFillMaskSurface, maskHasContent, readLayerStraight, uploadMaskSurface } from '../render/fill';
+import { prepareSmartWand, smartWandMask, type SmartWandPrep } from '../render/smartWand';
 import { boundsOfLoops, subtractMasks, unionMasks } from '../render/selection';
 import type { SelectionMode } from '../state/ui';
-import { fillTolerance, fillFloodMode, type FloodMode } from '../state/fill';
+import { fillTolerance, fillFloodMode, wandAlgorithm, type FloodMode, type WandAlgorithm } from '../state/fill';
 import type { SurfaceId } from '../core/layers/Layer';
 import type { SelectionModel } from '../core/selection/SelectionModel';
 import { lastSelectionRecord, recordSelection, refreshSelectionRecord, type SelectionRecord } from './selectionHistory';
@@ -40,6 +41,7 @@ interface WandRecord {
 	history: SelectionRecord | null;
 	tolerance: number;
 	floodMode: FloodMode;
+	algorithm: WandAlgorithm;
 }
 
 let lastWand: WandRecord | null = null;
@@ -91,14 +93,15 @@ function applyWandSelectionImpl(seedX: number, seedY: number, mode: SelectionMod
 	const surfaces = renderer.surfaces;
 	const tolerance = get(fillTolerance);
 	const floodMode = get(fillFloodMode);
-	console.info('[wand]', `click=(${x},${y}) tol=${tolerance} mode=${floodMode} selMode=${mode}`);
+	const algorithm = get(wandAlgorithm);
+	console.info('[wand]', `click=(${x},${y}) tol=${tolerance} mode=${floodMode} algo=${algorithm} selMode=${mode}`);
 
 	const sel = doc.selection;
 	const hasCurrent = !!(sel.active && sel.maskId && surfaces.has(sel.maskId));
 	if (mode === 'subtract' && !hasCurrent) return 'no-selection';
 	const baseMaskId = mode !== 'replace' && hasCurrent ? sel.maskId : null;
 
-	const wandMask = buildWandMask(layer.surfaceId, x, y, tolerance, floodMode);
+	const wandMask = buildWandMask(layer.surfaceId, x, y, tolerance, floodMode, algorithm);
 	if (wandMask === 'failed' || wandMask === 'empty') return wandMask;
 
 	const previous = sel.maskId;
@@ -118,21 +121,46 @@ function applyWandSelectionImpl(seedX: number, seedY: number, mode: SelectionMod
 		resultLoops: sel.outlineLoops,
 		history: null,
 		tolerance,
-		floodMode
+		floodMode,
+		algorithm
 	};
 	return 'ok';
 }
 
-/** The flood region at (x, y) of `layerSurfaceId` as a mask surface. */
+/** Smart-wand features of the pixels the last smart click sampled, keyed by
+ * a content hash (tolerance changes and repeat clicks skip the smoothing). */
+let smartPrep: { hash: number; prep: SmartWandPrep } | null = null;
+let smartPrepTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** The cache is 16 bytes per pixel: release it once the wand is idle. */
+function touchSmartPrep(): void {
+	if (smartPrepTimer) clearTimeout(smartPrepTimer);
+	smartPrepTimer = setTimeout(() => {
+		smartPrep = null;
+		smartPrepTimer = null;
+	}, 30_000);
+}
+
+/** FNV-1a over the pixels as 32-bit words. */
+function hashPixels(data: Uint8ClampedArray): number {
+	const words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2);
+	let h = 0x811c9dc5;
+	for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words[i], 0x01000193);
+	return h >>> 0;
+}
+
+/** The wand region at (x, y) of `layerSurfaceId` as a mask surface. */
 function buildWandMask(
 	layerSurfaceId: SurfaceId,
 	x: number,
 	y: number,
 	tolerance: number,
-	floodMode: FloodMode
+	floodMode: FloodMode,
+	algorithm: WandAlgorithm
 ): SurfaceId | 'failed' | 'empty' {
 	const doc = documentRegistry.active!;
 	const renderer = getEditorRenderer();
+	if (algorithm === 'smart') return buildSmartMask(layerSurfaceId, x, y, tolerance, floodMode);
 	const wandMask = buildFillMaskSurface(renderer, layerSurfaceId, doc.width, doc.height, {
 		x,
 		y,
@@ -145,6 +173,41 @@ function buildWandMask(
 		return 'empty';
 	}
 	return wandMask;
+}
+
+function buildSmartMask(
+	layerSurfaceId: SurfaceId,
+	x: number,
+	y: number,
+	tolerance: number,
+	floodMode: FloodMode
+): SurfaceId | 'failed' | 'empty' {
+	const doc = documentRegistry.active!;
+	const renderer = getEditorRenderer();
+	const t0 = performance.now();
+	// The layer is always read back (cheap); the expensive smoothing is reused
+	// while the pixels are byte-identical (same hash) — e.g. several add-clicks.
+	const data = readLayerStraight(renderer, layerSurfaceId, doc.width, doc.height);
+	if (!data) return 'failed';
+	const hash = hashPixels(data);
+	let prep =
+		smartPrep && smartPrep.hash === hash && smartPrep.prep.width === doc.width && smartPrep.prep.height === doc.height
+			? smartPrep.prep
+			: null;
+	if (!prep) {
+		prep = prepareSmartWand(data, doc.width, doc.height);
+		smartPrep = { hash, prep };
+	}
+	touchSmartPrep();
+	const t1 = performance.now();
+	const mask = smartWandMask(prep, x, y, tolerance, floodMode);
+	const up = uploadMaskSurface(renderer.surfaces, mask, doc.width, doc.height);
+	console.info('[wand]', `smart prep=${Math.round(t1 - t0)}ms grow=${Math.round(performance.now() - t1)}ms pixels=${up.count}`);
+	if (up.count === 0) {
+		renderer.surfaces.dispose(up.id);
+		return 'empty';
+	}
+	return up.id;
 }
 
 /**
@@ -207,13 +270,14 @@ export function reapplyLastWand(): boolean {
 	}
 	const tolerance = get(fillTolerance);
 	const floodMode = get(fillFloodMode);
-	if (tolerance === rec.tolerance && floodMode === rec.floodMode) return true;
+	const algorithm = get(wandAlgorithm);
+	if (tolerance === rec.tolerance && floodMode === rec.floodMode && algorithm === rec.algorithm) return true;
 	const surfaces = getEditorRenderer().surfaces;
 	if (rec.baseMaskId && !surfaces.has(rec.baseMaskId)) {
 		dropLastWand();
 		return false;
 	}
-	const wandMask = buildWandMask(layer.surfaceId, rec.seedX, rec.seedY, tolerance, floodMode);
+	const wandMask = buildWandMask(layer.surfaceId, rec.seedX, rec.seedY, tolerance, floodMode, algorithm);
 	if (wandMask === 'failed' || wandMask === 'empty') return false;
 	const stale = rec.resultMaskId;
 	rec.resultMaskId = combineAndCommit(wandMask, rec.baseMaskId, rec.selMode);
@@ -222,6 +286,7 @@ export function reapplyLastWand(): boolean {
 	if (rec.history) refreshSelectionRecord(rec.history);
 	rec.tolerance = tolerance;
 	rec.floodMode = floodMode;
+	rec.algorithm = algorithm;
 	if (stale !== rec.resultMaskId && stale !== rec.baseMaskId && surfaces.has(stale)) surfaces.dispose(stale);
 	return true;
 }
@@ -232,5 +297,8 @@ fillTolerance.subscribe(() => {
 	reapplyLastWand();
 });
 fillFloodMode.subscribe(() => {
+	reapplyLastWand();
+});
+wandAlgorithm.subscribe(() => {
 	reapplyLastWand();
 });

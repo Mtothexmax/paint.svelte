@@ -50,30 +50,8 @@ export function buildFillMaskSurface(
 	seed: FillSeed
 ): SurfaceId | null {
 	const surfaces = renderer.surfaces;
-	if (!surfaces.has(layerId)) return null;
-	let canvas: HTMLCanvasElement | null = null;
-	try {
-		canvas = extractStraightCanvas(renderer, surfaces.getTexture(layerId));
-	} catch (err) {
-		console.info('[fill]', `seed=(${seed.x},${seed.y}) readback threw`, err);
-	}
-	if (!canvas || canvas.width !== width || canvas.height !== height) {
-		console.info('[fill]', `seed=(${seed.x},${seed.y}) readback size wrong (got ${canvas?.width}x${canvas?.height})`);
-		return null;
-	}
-	const ctx = canvas.getContext('2d', { willReadFrequently: true });
-	if (!ctx) return null;
-	let data: Uint8ClampedArray;
-	try {
-		data = ctx.getImageData(0, 0, width, height).data;
-	} catch (err) {
-		console.info('[fill]', `seed=(${seed.x},${seed.y}) getImageData threw`, err);
-		return null;
-	}
-	if (data.length < width * height * 4) {
-		console.info('[fill]', `seed=(${seed.x},${seed.y}) pixel buffer short (${data.length})`);
-		return null;
-	}
+	const data = readLayerStraight(renderer, layerId, width, height);
+	if (!data) return null;
 	const mask = computeFillMask(data, width, height, seed);
 	const up = uploadMaskSurface(surfaces, mask, width, height);
 	const s = Math.max(0, Math.min(height - 1, Math.floor(seed.y))) * width + Math.max(0, Math.min(width - 1, Math.floor(seed.x)));
@@ -88,6 +66,44 @@ export function buildFillMaskSurface(
 		return null;
 	}
 	return up.id;
+}
+
+/**
+ * Reads a doc-sized layer surface as straight-alpha RGBA bytes (validated:
+ * null instead of a silently wrong buffer).
+ */
+export function readLayerStraight(
+	renderer: EditorRenderer,
+	layerId: SurfaceId,
+	width: number,
+	height: number
+): Uint8ClampedArray | null {
+	const surfaces = renderer.surfaces;
+	if (!surfaces.has(layerId)) return null;
+	let canvas: HTMLCanvasElement | null = null;
+	try {
+		canvas = extractStraightCanvas(renderer, surfaces.getTexture(layerId));
+	} catch (err) {
+		console.info('[fill]', 'readback threw', err);
+	}
+	if (!canvas || canvas.width !== width || canvas.height !== height) {
+		console.info('[fill]', `readback size wrong (got ${canvas?.width}x${canvas?.height})`);
+		return null;
+	}
+	const ctx = canvas.getContext('2d', { willReadFrequently: true });
+	if (!ctx) return null;
+	let data: Uint8ClampedArray;
+	try {
+		data = ctx.getImageData(0, 0, width, height).data;
+	} catch (err) {
+		console.info('[fill]', 'getImageData threw', err);
+		return null;
+	}
+	if (data.length < width * height * 4) {
+		console.info('[fill]', `pixel buffer short (${data.length})`);
+		return null;
+	}
+	return data;
 }
 
 /** Scanline flood fill over straight-alpha pixels → 0/255 mask. */
@@ -159,7 +175,7 @@ function computeFillMask(
 }
 
 /** Uploads a 0/255 mask as a white-on-transparent doc-sized surface. */
-function uploadMaskSurface(
+export function uploadMaskSurface(
 	surfaces: SurfaceStore,
 	mask: Uint8Array,
 	width: number,
