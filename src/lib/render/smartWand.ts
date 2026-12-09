@@ -139,7 +139,7 @@ export function toleranceToDeltaE(tolerance: number): number {
 }
 
 /**
- * The wand mask (1 = selected) for a click at (sx, sy): pixels whose ΔE00 to
+ * The wand mask (255 = selected, 0 = not) for a click at (sx, sy): pixels whose ΔE00 to
  * the clicked pixel is within the tolerance — connected to the click
  * ('contiguous') or anywhere ('global').
  */
@@ -206,12 +206,12 @@ export function smartWandMask(
 
 	if (limit >= 100) {
 		// 100 %: everything (contiguous or not, the whole layer is connected).
-		mask.fill(1);
+		mask.fill(255);
 		return mask;
 	}
 
 	if (mode === 'global') {
-		for (let i = 0; i < n; i++) if (within(i)) mask[i] = 1;
+		for (let i = 0; i < n; i++) if (within(i)) mask[i] = 255;
 		return mask;
 	}
 
@@ -219,7 +219,7 @@ export function smartWandMask(
 	const stack = new Int32Array(n);
 	let top = 0;
 	stack[top++] = seed;
-	mask[seed] = 1;
+	mask[seed] = 255;
 	while (top > 0) {
 		const i = stack[--top];
 		const x = i % width;
@@ -231,7 +231,7 @@ export function smartWandMask(
 	function visit(j: number): void {
 		if (mask[j]) return;
 		if (within(j)) {
-			mask[j] = 1;
+			mask[j] = 255;
 			stack[top++] = j;
 		} else mask[j] = 2;
 	}
