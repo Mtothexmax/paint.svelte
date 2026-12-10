@@ -1,0 +1,1 @@
+var e=null;function t(t){e=t}function n(t){let n=e?.()??null;return n&&n.docId===t?n:null}export{t as n,n as t};
