@@ -431,8 +431,10 @@ export class EditorRenderer {
 		if (!doc.selection.inverted) this.activeScene.setSelectionTintFromLoops(transformed);
 	}
 
-	private usesGeometryTint(sel: { composite: boolean; inverted: boolean }): boolean {
-		return !sel.composite && !sel.inverted;
+	/** Only a plain rectangle (whole pixels anyway) is tinted from its
+	 * geometry; every other selection shows its mask pixels. */
+	private usesGeometryTint(sel: { kind: string; composite: boolean; inverted: boolean }): boolean {
+		return sel.kind === 'rect' && !sel.composite && !sel.inverted;
 	}
 
 	/** Closed outline loops describing the active selection (mask is the
@@ -466,9 +468,38 @@ export class EditorRenderer {
 			if (sel.outlineLoops?.length) return sel.outlineLoops;
 			return null;
 		}
+		// Ellipse / lasso: the outline of the pixels the mask really covers
+		// (image-pixel staircase), not the smooth shape — zoomed in, the ants
+		// then show exactly which pixels are selected.
+		if ((sel.kind === 'ellipse' || sel.kind === 'lasso') && sel.maskId && this.surfaces.has(sel.maskId)) {
+			const traced = this.pixelShapeLoops(doc);
+			if (traced?.length) return traced;
+		}
 		const geometry = selectionOutlinePoints(sel.kind, sel.rect, sel.points);
 		if (geometry.length) return [geometry];
 		return null;
+	}
+
+	/** Cached traced outline of a non-composite ellipse / lasso mask, keyed
+	 * by the shape geometry (the same geometry always rasterises the same). */
+	private pixelLoopsCache: { key: string; loops: Point[][] } | null = null;
+
+	private pixelShapeLoops(doc: ImageDocument): Point[][] | null {
+		const sel = doc.selection;
+		if (!sel.maskId) return null;
+		const key = [
+			doc.id,
+			doc.width,
+			doc.height,
+			sel.maskId,
+			sel.kind,
+			JSON.stringify(sel.rect),
+			sel.points ? sel.points.length + ':' + sel.points.reduce((acc, p, i) => acc + p.x * (i + 1) + p.y * (i + 7), 0) : ''
+		].join('|');
+		if (this.pixelLoopsCache?.key === key) return this.pixelLoopsCache.loops;
+		const loops = this.computeMaskOutline(sel.maskId, doc.width, doc.height);
+		this.pixelLoopsCache = { key, loops };
+		return loops;
 	}
 
 	/** Reads a mask surface back to the CPU and returns its outline loops — used

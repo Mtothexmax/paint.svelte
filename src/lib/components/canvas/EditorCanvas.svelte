@@ -22,7 +22,7 @@
 	import rotateClockwiseCursor from '../../assets/rotate-clockwise.svg';
 	import rotateCounterclockwiseCursor from '../../assets/rotate-counterclockwise.svg';
 	import eyedropperCursor from '../../assets/eyedropper-cursor.svg';
-	import { selectionOutlinePoints } from '../../render/selection';
+	import { selectionOutlinePoints, ellipsePixelOutline } from '../../render/selection';
 	import { openFiles } from '../../services/fileService';
 	import {
 		pasteBitmapAsLayer,
@@ -1762,8 +1762,15 @@ let zoomRightHeld = $state(false);
 				height: Math.abs(eff.y - start.y)
 			};
 		}
-		statusBar.update((s) => ({ ...s, selW: Math.round(rect.width), selH: Math.round(rect.height) }));
-		const loop = selectionOutlinePoints(kind, rect, null);
+		// Whole image pixels, like the committed selection (normalizedRect):
+		// zoomed in, the draft already shows exactly the pixels it covers.
+		const x1 = Math.round(rect.x + rect.width);
+		const y1 = Math.round(rect.y + rect.height);
+		rect = { x: Math.round(rect.x), y: Math.round(rect.y), width: 0, height: 0 };
+		rect.width = x1 - rect.x;
+		rect.height = y1 - rect.y;
+		statusBar.update((s) => ({ ...s, selW: rect.width, selH: rect.height }));
+		const loop = kind === 'ellipse' ? ellipsePixelOutline(rect) : selectionOutlinePoints(kind, rect, null);
 		getEditorRenderer().previewSelectionOutline(loop.length ? [loop] : null, false);
 	}
 

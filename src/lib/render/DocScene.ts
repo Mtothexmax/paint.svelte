@@ -838,6 +838,12 @@ this.root.addChild(this.checker);
 		} else {
 			this.tintSprite.texture = texture;
 		}
+		// The veil shows mask PIXELS: never smoothed when zoomed in.
+		const src = texture.source;
+		if (src && src.scaleMode !== 'nearest') {
+			src.scaleMode = 'nearest';
+			src.style.update();
+		}
 		// a fresh mask texture is anchored at the origin — any offset applied
 		// while a floating selection was dragged no longer applies
 		this.tintSprite.anchor.set(0, 0);

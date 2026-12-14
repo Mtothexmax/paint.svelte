@@ -493,3 +493,36 @@ function mergeCollinear(pts: Point[]): Point[] {
 	}
 	return out;
 }
+
+/**
+ * Outline of an ellipse selection as it lands on IMAGE pixels: the pixel
+ * staircase of every pixel whose centre lies inside the ellipse inscribed in
+ * `rect` (whole-pixel corners). Used for the drag preview, so it already
+ * shows the exact pixels the selection will cover, however far zoomed in.
+ */
+export function ellipsePixelOutline(rect: Rect): Point[] {
+	const x0 = Math.round(rect.x);
+	const y0 = Math.round(rect.y);
+	const w = Math.round(rect.x + rect.width) - x0;
+	const h = Math.round(rect.y + rect.height) - y0;
+	if (w <= 0 || h <= 0) return [];
+	const rx = w / 2;
+	const ry = h / 2;
+	const cx = x0 + rx;
+	const cy = y0 + ry;
+	const right: Point[] = [];
+	const left: Point[] = [];
+	for (let y = y0; y < y0 + h; y++) {
+		const dy = (y + 0.5 - cy) / ry;
+		const t = 1 - dy * dy;
+		if (t <= 0) continue;
+		const half = rx * Math.sqrt(t);
+		// pixel x is inside when its centre x + 0.5 is within cx ± half
+		const a = Math.ceil(cx - half - 0.5);
+		const b = Math.floor(cx + half - 0.5) + 1;
+		if (b <= a) continue;
+		right.push({ x: b, y }, { x: b, y: y + 1 });
+		left.push({ x: a, y }, { x: a, y: y + 1 });
+	}
+	return right.length ? [...right, ...left.reverse()] : [];
+}
