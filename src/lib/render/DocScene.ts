@@ -416,6 +416,10 @@ this.root.addChild(this.checker);
 		if (!sprite) return;
 		if (texture) sprite.texture = texture;
 		else if (fallback) sprite.texture = fallback;
+		// A floating paste / move shows a freshly rendered layer texture,
+		// which starts out with linear sampling: zoomed in, the whole layer
+		// went soft until the float was placed.
+		this.applySampling();
 	}
 
 	/** Swaps the transparency checkerboard theme (tileScale is preserved). */
@@ -639,6 +643,11 @@ this.root.addChild(this.checker);
 				src.scaleMode = mode;
 				src.style.update();
 			}
+		}
+		const floatSrc = this.floating?.texture?.source;
+		if (floatSrc && floatSrc.scaleMode !== mode) {
+			floatSrc.scaleMode = mode;
+			floatSrc.style.update();
 		}
 		const buf = this.strokeBuffer?.source;
 		if (buf && buf.scaleMode !== mode) {
@@ -908,6 +917,7 @@ this.root.addChild(this.checker);
 		this.floating.texture = texture;
 		this.floating.position.set(x, y);
 		this.floatingTexture = texture;
+		this.applySampling();
 		this.syncFloatingMesh();
 		this.syncFloatingNet();
 	}
