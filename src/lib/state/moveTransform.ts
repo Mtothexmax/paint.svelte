@@ -52,7 +52,18 @@ export function discardFloatingMove(): void {
  * `rect`. Returns false when it could not — the caller then falls back to a
  * new layer (surface already disposed).
  */
-type PasteFloatHandler = (surfaceId: string, rect: { x: number; y: number; width: number; height: number }) => boolean;
+export interface PasteFloatHooks {
+	label: string;
+	undo(): void;
+	redo(): void;
+	cancel(): void;
+	dispose(): void;
+}
+type PasteFloatHandler = (
+	surfaceId: string,
+	rect: { x: number; y: number; width: number; height: number },
+	hooks: PasteFloatHooks | null
+) => boolean;
 let pasteFloatHandler: PasteFloatHandler | null = null;
 
 export function registerPasteFloat(handler: PasteFloatHandler | null): void {
@@ -63,6 +74,10 @@ export function pasteFloatAvailable(): boolean {
 	return !!pasteFloatHandler;
 }
 
-export function pasteAsFloat(surfaceId: string, rect: { x: number; y: number; width: number; height: number }): boolean {
-	return pasteFloatHandler ? pasteFloatHandler(surfaceId, rect) : false;
+export function pasteAsFloat(
+	surfaceId: string,
+	rect: { x: number; y: number; width: number; height: number },
+	hooks: PasteFloatHooks | null = null
+): boolean {
+	return pasteFloatHandler ? pasteFloatHandler(surfaceId, rect, hooks) : false;
 }

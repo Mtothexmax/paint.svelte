@@ -26,7 +26,7 @@ import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
 import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
 import { discardFloatingMove, finishFloatingMove, isFloatStep, moveTransformFloating } from '../state/moveTransform';
-import { copySelection, cutSelection, copyImage, hasClipboardImage, pasteAsNewLayer, setNextPasteTarget } from './clipboardService';
+import { copySelection, cutSelection, copyImage, pasteFromClipboard } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
 import { onEffectsLoaded, type EffectCatalog } from '../effects';
@@ -394,21 +394,15 @@ export function registerBuiltinCommands(): void {
 			id: 'edit.paste',
 			label: 'Paste',
 			shortcut: 'Ctrl+V',
-			run: () => {
-				setNextPasteTarget('layer');
-				pasteAsNewLayer();
-			},
-			isEnabled: () => hasDoc() && hasClipboardImage()
+			run: () => void pasteFromClipboard('layer'),
+			isEnabled: hasDoc
 		},
 		{
 			id: 'edit.pasteNewLayer',
 			label: 'Paste into New Layer',
 			shortcut: 'Ctrl+Shift+V',
-			run: () => {
-				setNextPasteTarget('newLayer');
-				pasteAsNewLayer();
-			},
-			isEnabled: () => hasDoc() && hasClipboardImage()
+			run: () => void pasteFromClipboard('newLayer'),
+			isEnabled: hasDoc
 		}
 	]);
 

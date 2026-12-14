@@ -2462,6 +2462,9 @@ function onPointerDown(e: PointerEvent) {
 				})
 			);
 			const unTool = activeToolId.subscribe((tool) => {
+				// Pinta / Paint.NET: leaving Move Selected Pixels places
+				// the floating pixels (a paste included).
+				if (tool !== 'move-pixels' && moveEngine?.floating) dropMoveTransform();
 				updateArmed();
 				syncTransformUi();
 			});
@@ -2504,7 +2507,7 @@ function onPointerDown(e: PointerEvent) {
 			// Options strip → Apply / Cancel the floating transform.
 			// Paint.NET paste: Ctrl+V floats the image over the active layer
 			// with Move Selected Pixels (see clipboardService.pasteAt).
-			registerPasteFloat((surfaceId, rect) => {
+			registerPasteFloat((surfaceId, rect, hooks) => {
 				const code = toolCodeOrLoad();
 				if (!code) {
 					getEditorRenderer().surfaces.dispose(surfaceId);
@@ -2514,7 +2517,7 @@ function onPointerDown(e: PointerEvent) {
 				if (!moveEngine) moveEngine = new code.MoveEngine(getEditorRenderer());
 				activeToolId.set('move-pixels');
 				moveEngine.setMode(get(moveToolMode));
-				const ok = moveEngine.beginPaste(surfaceId, rect);
+				const ok = moveEngine.beginPaste(surfaceId, rect, hooks);
 				syncTransformUi();
 				return ok;
 			});

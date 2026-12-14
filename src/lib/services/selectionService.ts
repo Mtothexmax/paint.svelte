@@ -532,6 +532,12 @@ const MODE_LABEL = { add: 'Add to Selection', subtract: 'Subtract from Selection
  * in image px (any direction). Returns false when nothing meaningful was
  * selected (e.g. a zero-size drag or no document).
  */
+/** Sets a rectangle / ellipse selection WITHOUT a history entry — for an
+ * operation that records the selection change in its own entry (paste). */
+export function setRectSelectionUnrecorded(kind: 'rect' | 'ellipse', a: Point, b: Point): boolean {
+	return setRectSelectionImpl(kind, a, b);
+}
+
 export function setRectSelection(kind: 'rect' | 'ellipse', a: Point, b: Point): boolean {
 	return recordSelection(SHAPE_LABEL[kind], () => setRectSelectionImpl(kind, a, b));
 }

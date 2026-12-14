@@ -137,6 +137,10 @@ export class MoveEngine {
 	private active = false;
 	/** The floating pixels came from a paste: committed even when unmoved. */
 	private pasted = false;
+	/** What a paste session does besides the layer pixels (its selection,
+	 * a layer it created): carried into the history entry on drop, run
+	 * on cancel. Null for a plain move. */
+	private pasteHooks: PasteHooks | null = null;
 	/** `pasted` of the session drop() just committed (read after reset()). */
 	private pastedAtDrop = false;
 
@@ -679,7 +683,7 @@ export class MoveEngine {
 	 * they were not moved. Returns false (disposing `floatingId`) when there
 	 * is no layer / selection to paste into.
 	 */
-	beginPaste(floatingId: SurfaceId, bounds: Rect): boolean {
+	beginPaste(floatingId: SurfaceId, bounds: Rect, hooks: PasteHooks | null = null): boolean {
 		const surfaces = this.renderer.surfaces;
 		if (this.active) this.drop();
 		const doc = documentRegistry.active;
@@ -690,6 +694,7 @@ export class MoveEngine {
 		}
 		const erasedId = surfaces.copyRegion(layer.surfaceId, { x: 0, y: 0, width: doc.width, height: doc.height });
 		this.startSession(doc, layer, erasedId, floatingId, { ...bounds }, true);
+		this.pasteHooks = hooks;
 		return true;
 	}
 
@@ -1161,6 +1166,7 @@ export class MoveEngine {
 			!surfaces.has(this.floatingId) ||
 			!doc.selection.active
 		) {
+			this.pasteHooks?.dispose();
 			this.reset();
 			return false;
 		}
@@ -1271,6 +1277,7 @@ export class MoveEngine {
 		surfaces.dispose(floatingId);
 		const layerId = layer.id;
 		this.pastedAtDrop = this.pasted;
+		const hooks = this.pasteHooks;
 		logTransformDebug('engine.drop.complete', {
 			offset: { ...this.offset },
 			scaleX: this.scaleX,
@@ -1280,7 +1287,7 @@ export class MoveEngine {
 		});
 		this.reset();
 
-		const label = this.pastedAtDrop ? 'Paste' : warped ? (this.mode === 'rotate' ? 'Rotate Selection' : 'Distort Selection') : 'Move Selection';
+		const label = this.pastedAtDrop ? (hooks?.label ?? 'Paste') : warped ? (this.mode === 'rotate' ? 'Rotate Selection' : 'Distort Selection') : 'Move Selection';
 		doc.setDirty(true);
 		doc.history.push({
 			label,
@@ -1304,8 +1311,11 @@ export class MoveEngine {
 					sel.outlineLoops = origOutlineLoops;
 					this.renderer.refreshActiveSelection();
 				}
+				// A paste also takes back its selection (and a layer it added).
+				hooks?.undo();
 			},
 			redo: () => {
+				hooks?.redo();
 				if (layer.surfaceId === beforeId) {
 					layer.surfaceId = afterId;
 					this.renderer.rebuildActiveLayers();
@@ -1334,6 +1344,7 @@ export class MoveEngine {
 					surfaces.dispose(afterId);
 					if (sel.maskId === oldMaskId) surfaces.dispose(newMaskId);
 				}
+				hooks?.dispose();
 			}
 		});
 		documentRegistry.notifyChange(doc);
@@ -1366,7 +1377,14 @@ export class MoveEngine {
 		if (this.previewId && surfaces.has(this.previewId)) surfaces.dispose(this.previewId);
 		if (this.beforeId && surfaces.has(this.beforeId))
 			this.renderer.setActiveLayerPreview(null, surfaces.getTexture(this.beforeId));
+		// A cancelled paste leaves nothing behind: its selection and a layer
+		// it added go too.
+		const hooks = this.pasteHooks;
 		this.reset();
+		if (hooks) {
+			hooks.cancel();
+			hooks.dispose();
+		}
 		this.renderer.refreshActiveSelection();
 	}
 
@@ -1393,10 +1411,22 @@ export class MoveEngine {
 		this.skewY = 0;
 		this.committed = null;
 		this.pasted = false;
+		this.pasteHooks = null;
 		this.warpNet = null;
 		this.netStart = null;
 		this.active = false;
 	}
+}
+
+/** Side effects of a paste session (see clipboardService): `undo` / `redo`
+ * run with the committed paste's history entry, `cancel` when the float is
+ * thrown away, `dispose` when its resources can go. */
+export interface PasteHooks {
+	label: string;
+	undo(): void;
+	redo(): void;
+	cancel(): void;
+	dispose(): void;
 }
 
 interface FloatSnapshot {

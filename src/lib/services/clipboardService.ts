@@ -10,11 +10,15 @@ import { blitMaskedInto } from '../render/selection';
 import { surfaceToPngThumbnailUrl, writeSurfaceToSystemClipboard, documentToPngBlob } from '../render/export';
 import { resizeCanvas } from '../render/resize';
 import { openDialog, type PasteDialogPayload, type PasteOversizeChoice } from './dialogService';
-import { deleteSelection, setRectSelection } from './selectionService';
+import { deleteSelection, setRectSelectionUnrecorded } from './selectionService';
+import { captureSelectionState, releaseSelectionState, restoreSelectionState, type SelectionState } from './selectionHistory';
 import { openSurfaceAsDocument } from './fileService';
 import { showNotice, statusBar } from '../state/ui';
 import { fitView } from '../render/Viewport';
-import { finishFloatingMove, pasteAsFloat, pasteFloatAvailable } from '../state/moveTransform';
+import { isDesktopApp, readClipboardImage } from '../platform/desktopFiles';
+import { finishFloatingMove, pasteAsFloat, pasteFloatAvailable, type PasteFloatHooks } from '../state/moveTransform';
+import type { ImageDocument } from '../core/document/ImageDocument';
+import type { Layer } from '../core/layers/Layer';
 
 interface ClipboardContent {
 	surfaceId: SurfaceId;
@@ -28,9 +32,11 @@ interface ClipboardContent {
 let content: ClipboardContent | null = null;
 
 /**
- * Where the next paste goes. 'layer' (Ctrl+V) floats the image over the
- * ACTIVE layer with Move Selected Pixels, like Paint.NET; 'newLayer'
- * (Ctrl+Shift+V) adds a 'Pasted Layer'. Reset to 'layer' by every paste.
+ * Where the next paste goes (Pinta): 'layer' (Ctrl+V) floats the image over
+ * the ACTIVE layer, 'newLayer' (Ctrl+Shift+V) first adds an empty layer
+ * above it and floats the image there. Either way Move Selected Pixels
+ * takes over, the selection is the pasted rectangle and the pixels are
+ * placed when the float is finished. Reset to 'layer' by every paste.
  */
 export type PasteTarget = 'layer' | 'newLayer';
 let nextPasteTarget: PasteTarget = 'layer';
@@ -301,11 +307,19 @@ function placePastedImage(
 		askOversize(srcId, w, h, ownsSource, target);
 		return true;
 	}
-	const x = origin ? Math.max(0, Math.min(Math.round(origin.x), doc.width - w)) : 0;
-	const y = origin ? Math.max(0, Math.min(Math.round(origin.y), doc.height - h)) : 0;
+	const at = origin ?? viewTopLeft(doc);
+	const x = Math.max(0, Math.min(Math.round(at.x), doc.width - w));
+	const y = Math.max(0, Math.min(Math.round(at.y), doc.height - h));
 	pasteAt(srcId, w, h, target, x, y);
 	if (ownsSource) disposeSource(srcId);
 	return true;
+}
+
+/** The image point at the top-left corner of the visible canvas area
+ * (Pinta pastes images from elsewhere there; clamped by the caller). */
+function viewTopLeft(doc: ImageDocument): { x: number; y: number } {
+	const zoom = doc.view.zoom || 1;
+	return { x: Math.floor(-doc.view.panX / zoom), y: Math.floor(-doc.view.panY / zoom) };
 }
 
 function disposeSource(srcId: SurfaceId): void {
@@ -313,26 +327,106 @@ function disposeSource(srcId: SurfaceId): void {
 	if (renderer.surfaces.has(srcId)) renderer.surfaces.dispose(srcId);
 }
 
-/** Pastes `srcId` (`w`×`h`) at (`x`, `y`) (default: top-left): floating
- * over the active layer for target 'layer' (Paint.NET), else as the new
- * 'Pasted Layer'. */
+/** Pastes `srcId` (`w`×`h`) at (`x`, `y`) as a float (Pinta): over the
+ * active layer for target 'layer', over a new empty layer above it for
+ * 'newLayer'. The selection becomes the pasted rectangle. Until the float
+ * is placed nothing is final; the paste is then ONE history entry whose
+ * undo also brings the previous selection back (and removes the added
+ * layer). Without the move engine (or on a text layer for 'layer') the
+ * image is placed straight away as a new layer. */
 function pasteAt(srcId: SurfaceId, w: number, h: number, target: PasteTarget, x = 0, y = 0): void {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return;
-	const surfaces = getEditorRenderer().surfaces;
-	const layer = doc.activeLayer;
-	if (target === 'layer' && layer && layer.kind === 'raster' && pasteFloatAvailable()) {
+	const renderer = getEditorRenderer();
+	const surfaces = renderer.surfaces;
+	const active = doc.activeLayer;
+	const intoNewLayer = target === 'newLayer' || !active || active.kind !== 'raster';
+	if (pasteFloatAvailable()) {
+		const before = captureSelectionState(doc);
+		// Pinta: a pasted layer goes right above the active one.
+		let added: { layer: Layer; index: number; prevActiveId: string | null } | null = null;
+		if (intoNewLayer) {
+			const surfaceId = surfaces.create(doc.width, doc.height);
+			surfaces.clear(surfaceId);
+			const layer = createRasterLayer(surfaceId, 'Pasted Layer');
+			const index = active ? doc.layers.indexOf(active) + 1 : doc.layers.length;
+			added = { layer, index, prevActiveId: doc.activeLayerId };
+			doc.insertLayer(layer, index);
+			doc.setActiveLayer(layer.id);
+			renderer.rebuildActiveLayers();
+		}
+		setRectSelectionUnrecorded('rect', { x, y }, { x: x + w, y: y + h });
+		const pasted = captureSelectionState(doc);
 		const floatId = surfaces.copyRegion(srcId, { x: 0, y: 0, width: w, height: h });
-		const rect = { x, y, width: w, height: h };
-		setRectSelection('rect', { x, y }, { x: x + w, y: y + h });
-		if (pasteAsFloat(floatId, rect)) return;
-		// No float possible (e.g. the selection could not be made): new layer.
+		const hooks = pasteHooks(doc, before, pasted, added);
+		if (pasteAsFloat(floatId, { x, y, width: w, height: h }, hooks)) {
+			doc.setDirty(true);
+			documentRegistry.notifyChange(doc);
+			return;
+		}
+		// No float possible: undo the preparations, then a plain new layer.
+		hooks.cancel();
+		hooks.dispose();
 	}
 	const surfaceId = surfaces.create(doc.width, doc.height);
-	// Not centred. Anything that does not fit is clipped by the surface (that
-	// is the "keep canvas size" behaviour).
+	// Anything that does not fit is clipped by the surface (that is the
+	// "keep canvas size" behaviour).
 	surfaces.blitRegion(srcId, surfaceId, x, y, 'normal', 1);
 	commitPasteLayer(surfaceId);
+}
+
+/** What a floating paste does besides the layer pixels: the selection it
+ * set (and the layer it added) are taken back by undo / cancel and come
+ * back with redo. */
+function pasteHooks(
+	doc: ImageDocument,
+	before: SelectionState,
+	pasted: SelectionState,
+	added: { layer: Layer; index: number; prevActiveId: string | null } | null
+): PasteFloatHooks {
+	const renderer = getEditorRenderer();
+	const removeAdded = () => {
+		if (!added || !doc.layers.includes(added.layer)) return;
+		doc.removeLayer(added.layer.id);
+		const prev = added.prevActiveId && doc.layers.find((l) => l.id === added.prevActiveId);
+		const fallback = doc.layers[Math.min(added.index, doc.layers.length) - 1] ?? doc.layers[0];
+		if (prev || fallback) doc.setActiveLayer((prev || fallback)!.id);
+		renderer.rebuildActiveLayers();
+	};
+	let disposed = false;
+	return {
+		label: added ? 'Paste Into New Layer' : 'Paste',
+		undo: () => {
+			removeAdded();
+			restoreSelectionState(doc, before);
+			documentRegistry.notifyChange(doc);
+		},
+		redo: () => {
+			if (added && !doc.layers.includes(added.layer)) {
+				doc.insertLayer(added.layer, Math.min(added.index, doc.layers.length));
+				doc.setActiveLayer(added.layer.id);
+				renderer.rebuildActiveLayers();
+			}
+			// The pasted rectangle: the paste entry's own redo then moves it
+			// to where the float was placed.
+			restoreSelectionState(doc, pasted);
+		},
+		cancel: () => {
+			removeAdded();
+			restoreSelectionState(doc, before);
+			documentRegistry.notifyChange(doc);
+		},
+		dispose: () => {
+			if (disposed) return;
+			disposed = true;
+			releaseSelectionState(before);
+			releaseSelectionState(pasted);
+			// A layer this paste added that is not in the document any more.
+			if (added && !doc.layers.includes(added.layer) && renderer.surfaces.has(added.layer.surfaceId)) {
+				renderer.surfaces.dispose(added.layer.surfaceId);
+			}
+		}
+	};
 }
 
 /** The answer callback of the dialog currently on screen, if any. A second
@@ -363,6 +457,7 @@ function askOversize(srcId: SurfaceId, w: number, h: number, ownsSource: boolean
 				pasteIntoNewImage(srcId, w, h);
 			} else if (choice === 'expand') {
 				growCanvasFor(w, h);
+				// Bigger than the old canvas: it lands top-left (Pinta).
 				pasteAt(srcId, w, h, target);
 				// The canvas just outgrew the viewport — frame it all
 				// (same as View > Fit to Window).
@@ -393,15 +488,16 @@ function pasteIntoNewImage(srcId: SurfaceId, w: number, h: number): void {
 	openSurfaceAsDocument(surfaceId, w, h, 'Pasted Image');
 }
 
-/** Grows the canvas (top-left anchored, so nothing moves) to at least
- * `w`×`h`. Recorded as its own undoable 'Canvas Size' entry. */
+/** Grows the canvas (centred, like Pinta) to at least `w`×`h`. Recorded
+ * as its own undoable 'Canvas Size' entry. */
 function growCanvasFor(w: number, h: number): boolean {
 	const doc = documentRegistry.active;
 	if (!doc) return false;
 	const newW = Math.max(doc.width, w);
 	const newH = Math.max(doc.height, h);
 	if (newW === doc.width && newH === doc.height) return false;
-	return resizeCanvas(getEditorRenderer(), newW, newH, -1, -1);
+	// Pinta: the canvas grows around its centre.
+	return resizeCanvas(getEditorRenderer(), newW, newH, 0, 0);
 }
 
 /** Frames the whole canvas in the viewport (mirrors View > Fit to Window). */
@@ -473,4 +569,41 @@ export function pasteBitmapAsLayer(bitmap: ImageBitmap): boolean {
 	const origin = lastCopy && lastCopy.width === w && lastCopy.height === h ? lastCopy : null;
 	// The temporary surface is owned by this paste (disposed by placePastedImage).
 	return placePastedImage(srcId, w, h, true, origin);
+}
+
+/**
+ * Edit ▸ Paste / Paste into New Layer from the menu: like Ctrl+V, the
+ * SYSTEM clipboard wins (desktop app: read natively; browser: async
+ * Clipboard API, which may ask for permission), the internal copy is the
+ * fallback.
+ */
+export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> {
+	const doc = documentRegistry.active;
+	if (!doc) {
+		showNotice('No document is open.', 'error');
+		return false;
+	}
+	let bitmap: ImageBitmap | null = null;
+	try {
+		if (isDesktopApp()) {
+			bitmap = await readClipboardImage();
+		} else if (navigator.clipboard?.read) {
+			for (const item of await navigator.clipboard.read()) {
+				const type = item.types.find((t) => t.startsWith('image/'));
+				if (!type) continue;
+				bitmap = await decodeClipboardImageBlob(await item.getType(type));
+				break;
+			}
+		}
+	} catch {
+		bitmap = null; // no permission / no image: use the internal copy
+	}
+	setNextPasteTarget(target);
+	if (bitmap) return pasteBitmapAsLayer(bitmap);
+	if (!content) {
+		takePasteTarget();
+		showNotice('Clipboard is empty.', 'error');
+		return false;
+	}
+	return pasteAsNewLayer();
 }

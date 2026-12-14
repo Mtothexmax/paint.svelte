@@ -143,3 +143,32 @@ export function refreshSelectionRecord(record: SelectionRecord): void {
 	record.after = fresh;
 	documentRegistry.notifyChange(record.doc);
 }
+
+// --- selection states held outside the history (paste) -------------------
+// A paste changes the selection as part of its own single history entry
+// (Pinta: "Paste" brings the previous selection back on undo), so it needs
+// to keep and restore whole selection states itself.
+
+/** An opaque copy of a document's selection (geometry + mask pixels). */
+export type SelectionState = SelectionSnapshot;
+
+/** Copies the current selection of `doc`. Release it with releaseSelectionState. */
+export function captureSelectionState(doc: ImageDocument): SelectionState {
+	return snapshot(doc);
+}
+
+/** Puts `state` back as the selection of `doc` (mask pixels written under
+ * the state's own mask id, so entries referring to that id keep working). */
+export function restoreSelectionState(doc: ImageDocument, state: SelectionState): void {
+	const renderer = getEditorRenderer();
+	const surfaces = renderer.surfaces;
+	if (state.model.maskId && state.maskCopy && surfaces.has(state.maskCopy)) {
+		surfaces.restoreCopy(state.model.maskId, state.maskCopy);
+	}
+	Object.assign(doc.selection, cloneModel(state.model));
+	renderer.refreshActiveSelection();
+}
+
+export function releaseSelectionState(state: SelectionState): void {
+	disposeSnapshot(state);
+}
