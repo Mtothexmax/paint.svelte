@@ -197,6 +197,14 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 		a.nudgeSelection(arrow[0] * step, arrow[1] * step);
 		return;
 	}
+	// Ctrl+C / X / A / D / I while pixels float: place them first (Pinta),
+	// then run the command on the result — so a copy after moving a pasted
+	// image copies it where it is NOW and remembers that spot for the next
+	// paste (instead of being swallowed by the guard below).
+	if (a.moveFloating() && !typing && !modal && (e.ctrlKey || e.metaKey) && !e.altKey) {
+		const key = e.key.toLowerCase();
+		if (key !== 'z' && key !== 'y' && key !== 'v' && CTRL_SHORTCUTS[key]) a.dropMove();
+	}
 	// While a floating selection exists the document is in a transient state —
 	// no other keyboard action may interleave. Escape and Enter drop it;
 	// everything else waits until the selection is dropped.

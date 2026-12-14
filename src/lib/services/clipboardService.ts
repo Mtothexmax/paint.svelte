@@ -152,6 +152,10 @@ export async function decodeClipboardImageBlob(blob: Blob): Promise<ImageBitmap>
 export function copySelection(): boolean {
 	const doc = documentRegistry.active;
 	if (!doc || !hasEditorRenderer()) return false;
+	// A floating paste / move is placed first: the copy must hold the pixels
+	// where they are NOW (and remember that spot for the next paste), not
+	// where the float was lifted from.
+	finishFloatingMove();
 	const layer = doc.activeLayer;
 	if (!layer) return false;
 
