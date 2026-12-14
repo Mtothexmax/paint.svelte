@@ -188,6 +188,9 @@ const LAYERS_MENU: MenuDef = {
 		{ type: 'command', commandId: 'layers.delete' },
 		{ type: 'command', commandId: 'layers.opacity' },
 		{ type: 'separator' },
+		{ type: 'command', commandId: 'layers.flipHorizontal' },
+		{ type: 'command', commandId: 'layers.flipVertical' },
+		{ type: 'separator' },
 		{ type: 'disabled', label: 'Merge Down' }
 	]
 };

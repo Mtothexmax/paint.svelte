@@ -20,7 +20,7 @@ import {
 import type { ViewState } from '../core/document/ImageDocument';
 import { get } from 'svelte/store';
 import { checkerTheme } from '../state/view';
-import { addLayer, deleteLayer, duplicateLayer, flattenImage } from './layersService';
+import { addLayer, deleteLayer, duplicateLayer, flattenImage, flipLayer } from './layersService';
 import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
@@ -447,6 +447,18 @@ export function registerBuiltinCommands(): void {
 			id: 'layers.opacity',
 			label: 'Layer Opacity…',
 			run: () => openDialog('layerOpacity'),
+			isEnabled: () => !!documentRegistry.active?.activeLayer
+		},
+		{
+			id: 'layers.flipHorizontal',
+			label: 'Flip Horizontal',
+			run: () => flipLayer('horizontal'),
+			isEnabled: () => !!documentRegistry.active?.activeLayer
+		},
+		{
+			id: 'layers.flipVertical',
+			label: 'Flip Vertical',
+			run: () => flipLayer('vertical'),
 			isEnabled: () => !!documentRegistry.active?.activeLayer
 		},
 		{

@@ -537,3 +537,65 @@ export function layerRows(doc: import('../core/document/ImageDocument').ImageDoc
 			effectCount: l.effects?.filter((e) => e.enabled).length ?? 0
 		}));
 }
+
+/**
+ * Mirrors the whole active layer (Layers ▸ Flip Horizontal / Vertical, as in
+ * Pinta / Paint.NET): left↔right or top↔bottom around the canvas centre.
+ * One undoable step. Text layers are left alone (their pixels come from the
+ * editable text and would be redrawn unmirrored).
+ */
+export function flipLayer(direction: 'horizontal' | 'vertical'): void {
+	const doc = activeDoc();
+	const layer = doc?.activeLayer;
+	if (!doc || !layer) return;
+	if (layer.kind !== 'raster' || layer.text) {
+		showNotice('Text layers cannot be flipped.', 'error');
+		return;
+	}
+	finishFloatingMove();
+	const renderer = getEditorRenderer();
+	const surfaces = renderer.surfaces;
+	const w = doc.width;
+	const h = doc.height;
+	const beforeId = layer.surfaceId;
+	const afterId = surfaces.create(w, h);
+	surfaces.clear(afterId);
+	// Mirroring exactly around the centre maps pixel centres onto pixel
+	// centres, so nothing is resampled.
+	surfaces.blitTransformed(
+		beforeId,
+		afterId,
+		w / 2,
+		h / 2,
+		w / 2,
+		h / 2,
+		0,
+		0,
+		direction === 'horizontal' ? -1 : 1,
+		direction === 'vertical' ? -1 : 1,
+		0,
+		'normal'
+	);
+	layer.surfaceId = afterId;
+	rebuild();
+	touch(doc);
+	doc.history.push({
+		label: direction === 'horizontal' ? 'Flip Layer Horizontal' : 'Flip Layer Vertical',
+		memoryBytes: w * h * 8,
+		undo: () => {
+			layer.surfaceId = beforeId;
+			rebuild();
+			documentRegistry.notifyChange(doc);
+		},
+		redo: () => {
+			layer.surfaceId = afterId;
+			rebuild();
+			documentRegistry.notifyChange(doc);
+		},
+		dispose: () => {
+			// free whichever snapshot is not live
+			if (layer.surfaceId === afterId) surfaces.dispose(beforeId);
+			else surfaces.dispose(afterId);
+		}
+	});
+}

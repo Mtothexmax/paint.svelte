@@ -40,6 +40,8 @@ const STATIC_ICONS: Record<string, string> = {
 	'edit.delete': '⌫',
 	'layers.add': '➕',
 	'layers.duplicate': '⧉',
+	'layers.flipHorizontal': '⇆',
+	'layers.flipVertical': '⇅',
 	'layers.delete': '🗑️',
 	'layers.opacity': '◐',
 	'image.resize': '📐',
