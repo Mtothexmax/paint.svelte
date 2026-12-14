@@ -28,11 +28,19 @@ const MODE_INDEX: Record<string, number> = {
 	'hard-light': 5,
 	'soft-light': 6,
 	difference: 7,
-	exclusion: 8
+	exclusion: 8,
+	// Native modes too: Pixi's GL blend functions give them their OWN
+	// coverage, so over transparent pixels a multiply layer came out black /
+	// opaque in exports, while the canvas (blending against the opaque
+	// checkerboard) showed it see-through.
+	multiply: 9,
+	screen: 10,
+	add: 11
 };
 
-/** uMode index for an advanced blend mode, or null for native ones
- * (normal, multiply, screen, add) which composite via `sprite.blendMode`. */
+/** uMode index for a non-normal blend mode composited into a SURFACE
+ * (export, merge, flatten), or null for `normal`, which composites via
+ * `sprite.blendMode`. */
 export function advancedBlendModeIndex(mode: string): number | null {
 	const i = MODE_INDEX[mode];
 	return typeof i === 'number' ? i : null;
@@ -144,18 +152,45 @@ const FRAGMENT = `
 	{
 		vec4 back = texture(uBackdrop, vTextureCoord);
 		vec4 front = texture(uTexture, vTextureCoord);
-		float blendedAlpha = front.a + back.a * (1.0 - front.a);
-		vec3 blended = back.rgb;
-		if (uMode < 0.5) blended = blendOverlay(back.rgb, front.rgb, front.a);
-		else if (uMode < 1.5) blended = blendDarken(back.rgb, front.rgb, front.a);
-		else if (uMode < 2.5) blended = blendLighten(back.rgb, front.rgb, front.a);
-		else if (uMode < 3.5) blended = blendColorDodge(back.rgb, front.rgb, front.a);
-		else if (uMode < 4.5) blended = blendColorBurn(back.rgb, front.rgb, front.a);
-		else if (uMode < 5.5) blended = blendHardLight(back.rgb, front.rgb, front.a);
-		else if (uMode < 6.5) blended = blendSoftLight(back.rgb, front.rgb, front.a);
-		else if (uMode < 7.5) blended = blendDifference(back.rgb, front.rgb, front.a);
-		else blended = blendExclusion(back.rgb, front.rgb, front.a);
-		finalColor = vec4(blended, blendedAlpha);
+		// The canvas blends every layer against an OPAQUE backdrop (the
+		// checkerboard). Over the part of the backdrop that has pixels the
+		// math runs on its straight colour and keeps its coverage; with an
+		// opaque backdrop this is exactly the on-screen result.
+		float ab = back.a;
+		vec3 base = ab > 0.0 ? back.rgb / ab : vec3(0.0);
+		vec3 blended = base;
+		if (uMode < 0.5) blended = blendOverlay(base, front.rgb, front.a);
+		else if (uMode < 1.5) blended = blendDarken(base, front.rgb, front.a);
+		else if (uMode < 2.5) blended = blendLighten(base, front.rgb, front.a);
+		else if (uMode < 3.5) blended = blendColorDodge(base, front.rgb, front.a);
+		else if (uMode < 4.5) blended = blendColorBurn(base, front.rgb, front.a);
+		else if (uMode < 5.5) blended = blendHardLight(base, front.rgb, front.a);
+		else if (uMode < 6.5) blended = blendSoftLight(base, front.rgb, front.a);
+		else if (uMode < 7.5) blended = blendDifference(base, front.rgb, front.a);
+		else if (uMode < 8.5) blended = blendExclusion(base, front.rgb, front.a);
+		// Same results as Pixi's GL blend functions over an opaque backdrop
+		// (front is premultiplied): multiply DST_COLOR / ONE_MINUS_SRC_ALPHA,
+		// screen ONE / ONE_MINUS_SRC_COLOR, add ONE / ONE.
+		else if (uMode < 9.5) blended = base * (front.rgb + 1.0 - front.a);
+		else if (uMode < 10.5) blended = front.rgb + base * (1.0 - front.rgb);
+		else blended = min(front.rgb + base, vec3(1.0));
+		vec4 covered = vec4(clamp(blended, 0.0, 1.0) * ab, ab);
+		// Where nothing lies underneath (ab < 1) the layer must still show
+		// what it does to a backdrop, as plain pixels a viewer can put over
+		// anything: multiply keeps its darkening (white turns transparent,
+		// dark stays dark: exact over white), screen / add keep their
+		// lightening (black turns transparent), other modes show the layer
+		// as it is (Photoshop's rule for blending over transparency).
+		vec4 alone = front;
+		if (uMode > 8.5 && uMode < 9.5) {
+			vec3 c = front.a > 0.0 ? front.rgb / front.a : vec3(0.0);
+			vec3 m = 1.0 - front.a * (1.0 - c);
+			float a = 1.0 - min(m.r, min(m.g, m.b));
+			alone = vec4(clamp(m - (1.0 - a), 0.0, 1.0), a);
+		} else if (uMode > 9.5) {
+			alone = vec4(front.rgb, max(front.r, max(front.g, front.b)));
+		}
+		finalColor = covered + (1.0 - ab) * alone;
 	}
 `;
 

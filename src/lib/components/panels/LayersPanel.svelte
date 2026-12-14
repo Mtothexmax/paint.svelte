@@ -188,6 +188,7 @@
 
 	onMount(() => {
 		const unsubs = [
+			() => stopDrag(),
 			documentRegistry.events.on(RegistryEvents.opened, attach),
 			documentRegistry.events.on(RegistryEvents.closed, attach),
 			documentRegistry.events.on(RegistryEvents.active, attach),
@@ -234,6 +235,7 @@
 	 * name is derived from the text content by the text service). */
 	function startRename(row: LayerRow, e: MouseEvent): void {
 		e.stopPropagation();
+		if (suppressClick) return;
 		// With Ctrl/Shift the name click is a selection click, not a rename.
 		if (e.ctrlKey || e.metaKey || e.shiftKey) {
 			onRowClick(row, e);
@@ -272,54 +274,146 @@
 	}
 
 	// --- drag & drop reorder --------------------------------------------
-	// Rows show top-most first; dropping visually before/after a row maps to
-	// an absolute stack index (0 = bottom).
+	// Pointer based, not HTML5 drag & drop: the desktop app's native file
+	// drop handler swallows HTML5 drags inside the WebView, and touch has no
+	// HTML5 drag at all. Rows show top-most first; dropping visually
+	// before / after a row maps to an absolute stack index (0 = bottom).
+	let listEl: HTMLDivElement | null = $state(null);
 	let draggedId: string | null = $state(null);
 	let dropTarget: { id: string; before: boolean } | null = $state(null);
 	/** True while hovering the empty list area below the rows (drop = bottom). */
 	let dropBelow = $state(false);
+	/** Pressed row waiting to become a drag (moves past the threshold, or on
+	 * touch: held still for a moment). */
+	let pending: { id: string; pointerId: number; x: number; y: number; touch: boolean; timer: number } | null = null;
+	/** The click that ends a drag must not also select / rename. */
+	let suppressClick = false;
+	let lastY = 0;
+	let scrollRaf = 0;
 
-	function onRowDragStart(e: DragEvent, id: string): void {
-		draggedId = id;
+	function onRowPointerDown(e: PointerEvent, id: string): void {
+		if (e.button !== 0 || editingId) return;
+		// Controls inside the row keep their own behaviour.
+		if ((e.target as HTMLElement).closest('input, select, button')) return;
+		const touch = e.pointerType !== 'mouse';
+		pending = { id, pointerId: e.pointerId, x: e.clientX, y: e.clientY, touch, timer: 0 };
+		if (touch) pending.timer = window.setTimeout(() => pending && beginDrag(pending.y), 350);
+		window.addEventListener('pointermove', onDragPointerMove);
+		window.addEventListener('pointerup', onDragPointerUp);
+		window.addEventListener('pointercancel', onDragPointerCancel);
+	}
+
+	function beginDrag(y: number): void {
+		if (!pending) return;
+		draggedId = pending.id;
+		lastY = y;
+		window.getSelection()?.removeAllRanges();
+		// Touch: the finger now drags the row instead of scrolling the list.
+		window.addEventListener('touchmove', blockTouchScroll, { passive: false });
+		updateDropTarget(y);
+		scrollRaf = requestAnimationFrame(autoScroll);
+	}
+
+	function blockTouchScroll(e: TouchEvent): void {
+		e.preventDefault();
+	}
+
+	function onDragPointerMove(e: PointerEvent): void {
+		if (!pending || e.pointerId !== pending.pointerId) return;
+		if (!draggedId) {
+			const moved = Math.hypot(e.clientX - pending.x, e.clientY - pending.y);
+			if (pending.touch) {
+				// Moving before the hold timer fires means the user scrolls.
+				if (moved > 8) stopDrag();
+				return;
+			}
+			if (moved < 5) return;
+			beginDrag(e.clientY);
+			return;
+		}
+		e.preventDefault();
+		lastY = e.clientY;
+		updateDropTarget(e.clientY);
+	}
+
+	/** Drop spot under the pointer: before / after a row, or below them all. */
+	function updateDropTarget(y: number): void {
+		if (!listEl || !draggedId) return;
+		const els = [...listEl.querySelectorAll<HTMLElement>('.layer-row')];
 		dropTarget = null;
-		if (e.dataTransfer) {
-			e.dataTransfer.setData('text/plain', id);
-			e.dataTransfer.effectAllowed = 'move';
+		dropBelow = false;
+		if (!els.length) return;
+		const last = els[els.length - 1].getBoundingClientRect();
+		if (y > last.bottom) {
+			dropBelow = rows[rows.length - 1]?.id !== draggedId;
+			return;
+		}
+		for (const el of els) {
+			const r = el.getBoundingClientRect();
+			if (y <= r.bottom || el === els[els.length - 1]) {
+				const id = el.dataset.layerId!;
+				if (id !== draggedId) dropTarget = { id, before: y < r.top + r.height / 2 };
+				return;
+			}
 		}
 	}
 
-	function onRowDragOver(e: DragEvent, id: string): void {
-		if (!draggedId || draggedId === id) return;
-		e.preventDefault();
-		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		dropTarget = { id, before: e.clientY < rect.top + rect.height / 2 };
+	/** Scrolls the list while the pointer is held near its top / bottom edge. */
+	function autoScroll(): void {
+		if (!draggedId || !listEl) return;
+		const r = listEl.getBoundingClientRect();
+		const edge = 24;
+		let dy = 0;
+		if (lastY < r.top + edge) dy = -Math.ceil((r.top + edge - lastY) / 3);
+		else if (lastY > r.bottom - edge) dy = Math.ceil((lastY - (r.bottom - edge)) / 3);
+		if (dy) {
+			listEl.scrollTop += dy;
+			updateDropTarget(lastY);
+		}
+		scrollRaf = requestAnimationFrame(autoScroll);
 	}
 
-	function onRowDrop(e: DragEvent, id: string): void {
-		e.preventDefault();
-		e.stopPropagation();
-		const dragged = (e.dataTransfer?.getData('text/plain') || draggedId) ?? null;
-		const target = dropTarget?.id === id ? dropTarget : null;
-		draggedId = null;
-		dropTarget = null;
-		dropBelow = false;
-		if (!dragged || dragged === id) return;
+	function onDragPointerUp(e: PointerEvent): void {
+		if (!pending || e.pointerId !== pending.pointerId) return;
+		const dragged = draggedId;
+		const target = dropTarget;
+		const below = dropBelow;
+		stopDrag();
+		if (!dragged) return;
+		suppressClick = true;
+		setTimeout(() => (suppressClick = false), 0);
+		if (below) {
+			reorderLayer(dragged, 0);
+			return;
+		}
+		if (!target) return;
 		// Visual order without the dragged row, then re-insert at the drop spot.
 		const order = rows.map((r) => r.id).filter((rid) => rid !== dragged);
-		let at = order.indexOf(id);
+		let at = order.indexOf(target.id);
 		if (at < 0) return;
-		if (target && !target.before) at += 1;
+		if (!target.before) at += 1;
 		order.splice(at, 0, dragged);
 		// Top-most first → absolute index (0 = bottom).
 		const to = order.length - 1 - order.indexOf(dragged);
-		reorderLayer(dragged, to);
+		const from = rows.length - 1 - rows.findIndex((r) => r.id === dragged);
+		if (to !== from) reorderLayer(dragged, to);
 	}
 
-	function onRowDragEnd(): void {
+	function onDragPointerCancel(e: PointerEvent): void {
+		if (pending && e.pointerId === pending.pointerId) stopDrag();
+	}
+
+	function stopDrag(): void {
+		if (pending?.timer) clearTimeout(pending.timer);
+		pending = null;
 		draggedId = null;
 		dropTarget = null;
 		dropBelow = false;
+		cancelAnimationFrame(scrollRaf);
+		window.removeEventListener('pointermove', onDragPointerMove);
+		window.removeEventListener('pointerup', onDragPointerUp);
+		window.removeEventListener('pointercancel', onDragPointerCancel);
+		window.removeEventListener('touchmove', blockTouchScroll);
 	}
 
 	/** Right-click menu per row — text layers offer raster conversion;
@@ -403,29 +497,6 @@
 		if (items.length) openMenu(e.clientX, e.clientY, items);
 	}
 
-	// --- drop onto the empty list area = move to the very bottom ------------
-	function onListDragOver(e: DragEvent): void {
-		if (!draggedId) return;
-		// Only the empty area itself (not bubbled row hovers).
-		dropBelow = e.target === e.currentTarget;
-		if (dropBelow) {
-			dropTarget = null;
-			e.preventDefault();
-			if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-		}
-	}
-
-	function onListDrop(e: DragEvent): void {
-		e.preventDefault();
-		const dragged = (e.dataTransfer?.getData('text/plain') || draggedId) ?? null;
-		const below = dropBelow && e.target === e.currentTarget;
-		draggedId = null;
-		dropTarget = null;
-		dropBelow = false;
-		if (!dragged || !below) return;
-		reorderLayer(dragged, 0);
-	}
-
 	// When the active layer changes, remember its opacity as the baseline for
 	// the next commit.
 	$effect(() => {
@@ -500,8 +571,8 @@
 		<div
 			class="layer-list"
 			class:drop-below={dropBelow}
-			ondragover={onListDragOver}
-			ondrop={onListDrop}
+			class:drag-active={draggedId !== null}
+			bind:this={listEl}
 		>
 			{#each rows as row (row.id)}
 				<div
@@ -512,17 +583,16 @@
 					class:dragging={draggedId === row.id}
 					class:drop-before={dropTarget?.id === row.id && dropTarget.before}
 					class:drop-after={dropTarget?.id === row.id && !dropTarget.before}
-					draggable="true"
-					onclick={(e) => onRowClick(row, e)}
+					data-layer-id={row.id}
+					onclick={(e) => {
+						if (!suppressClick) onRowClick(row, e);
+					}}
 					onmousedown={(e) => {
 						// Shift-click would otherwise highlight page text.
 						if (e.shiftKey) e.preventDefault();
 					}}
 					oncontextmenu={(e) => onRowContextMenu(e, row)}
-					ondragstart={(e) => onRowDragStart(e, row.id)}
-					ondragover={(e) => onRowDragOver(e, row.id)}
-					ondrop={(e) => onRowDrop(e, row.id)}
-					ondragend={onRowDragEnd}
+					onpointerdown={(e) => onRowPointerDown(e, row.id)}
 					onpointerenter={() => (hoveredId = row.id)}
 					onpointerleave={() => (hoveredId = null)}
 				>

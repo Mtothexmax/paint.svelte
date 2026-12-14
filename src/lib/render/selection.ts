@@ -279,7 +279,9 @@ export function selectionOutlinePoints(kind: SelectionKind, rect: Rect | null, p
 		const rx = Math.abs(rect.width) / 2;
 		const ry = Math.abs(rect.height) / 2;
 		if (rx <= 0 || ry <= 0) return [];
-		const SAMPLES = 64;
+		// Dense enough that the polygon stays round when the outline is
+		// scaled up later (Move Selection keeps it as a polygon).
+		const SAMPLES = Math.min(2048, Math.max(64, Math.ceil((Math.PI * (rx + ry)) / 2)));
 		const out: Point[] = [];
 		for (let i = 0; i < SAMPLES; i++) {
 			const t = (i / SAMPLES) * Math.PI * 2;

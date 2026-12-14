@@ -77,6 +77,17 @@ img.layer-thumb {
 .layer-row.dragging {
 	opacity: 0.5;
 }
+/* Rows are dragged with the pointer: no text selection, and touch
+   long-press drags instead of opening the selection callout. */
+.layer-row {
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.layer-list.drag-active,
+.layer-list.drag-active .layer-row {
+	cursor: grabbing;
+}
 .layer-row.drop-before {
 	box-shadow: 0 -2px 0 var(--accent);
 }

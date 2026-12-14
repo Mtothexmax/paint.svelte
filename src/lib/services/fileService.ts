@@ -28,6 +28,8 @@ import { deviceMaxTextureSize } from './device';
 import { showNotice, showToast } from '../state/ui';
 import { makeThumbnail, rememberRecent } from '../state/recent';
 import { finishFloatingMove } from '../state/moveTransform';
+import { documentToPsdBlob, isPsdFile, psdFileToDocument } from './psdService';
+import { saveToDownloads } from '../platform/saveFile';
 
 export interface NewCanvasRequest {
 	name?: string;
@@ -87,7 +89,7 @@ export function openFromPicker(dir?: string | null): void {
 	}
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = 'image/*,.svg';
+	input.accept = 'image/*,.svg,.psd';
 	input.multiple = true;
 	input.onchange = () => {
 		if (input.files && input.files.length) void openFiles(input.files);
@@ -176,6 +178,22 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
 	const limit = deviceMaxTextureSize();
 	for (const [index, file] of files.entries()) {
 		try {
+			if (isPsdFile(file)) {
+				// Photoshop file: opens with its layers.
+				const renderer = await rendererReady;
+				const doc = await psdFileToDocument(renderer, file, (w, h) =>
+					w > 0 && h > 0 && w <= MAX_DIMENSION && h <= MAX_DIMENSION && w * h <= 2 ** 26 && validateSize(w, h, limit ?? undefined).ok
+				);
+				if (!doc) {
+					failed++;
+					continue;
+				}
+				doc.filePath = paths?.[index] ?? null;
+				if (doc.filePath) rememberRecent(doc.filePath, file.name || baseName(doc.filePath), '');
+				documentRegistry.open(doc);
+				ok++;
+				continue;
+			}
 			// DIB-tolerant: clipboard managers (Ditto) serve bare CF_DIB. SVGs
 			// are rasterised at their own size.
 			const bitmap = isSvgFile(file) ? await decodeSvgFile(file) : await decodeClipboardImageBlob(file);
@@ -289,7 +307,7 @@ export function openSurfaceAsDocument(surfaceId: SurfaceId, width: number, heigh
 
 /** Exports the active document as PNG (default) or JPG via a download.
  * Resolves true when the file was written (the document then counts as saved). */
-export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promise<boolean> {
+export async function exportActiveDocument(format: 'png' | 'jpg' | 'psd' = 'png'): Promise<boolean> {
 	const doc = documentRegistry.active;
 	if (!doc) {
 		showNotice('No document is open.', 'error');
@@ -297,7 +315,12 @@ export async function exportActiveDocument(format: 'png' | 'jpg' = 'png'): Promi
 	}
 	const renderer = await rendererReady;
 	try {
-		const saved = format === 'jpg' ? await exportJpg(renderer, doc) : await exportPng(renderer, doc);
+		const saved =
+			format === 'jpg'
+				? await exportJpg(renderer, doc)
+				: format === 'psd'
+					? await saveToDownloads(await documentToPsdBlob(renderer, doc), `${doc.name.replace(/\.[^.]+$/, '')}.psd`)
+					: await exportPng(renderer, doc);
 		if (saved.path) {
 			showNotice(saved.pathCopied ? `Saved to ${saved.path} (path copied)` : `Saved to ${saved.path}`);
 		}
@@ -362,11 +385,38 @@ export async function saveActiveDocumentAs(): Promise<boolean> {
 	return writeDocument(doc, path, chosen);
 }
 
+/**
+ * Save as PSD: a Photoshop file that keeps the layers (names, visibility,
+ * opacity, blend modes). Desktop app: Save dialog, then the image belongs
+ * to that file. Browser: downloads it.
+ */
+export async function saveActiveDocumentAsPsd(): Promise<boolean> {
+	if (!isDesktopApp()) return exportActiveDocument('psd');
+	const doc = documentRegistry.active;
+	if (!doc) {
+		showNotice('No document is open.', 'error');
+		return false;
+	}
+	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || 'Image';
+	let path: string | null;
+	try {
+		path = await pickSavePath(`${stem}.psd`, doc.filePath ? dirName(doc.filePath) : null, 'psd');
+	} catch (err) {
+		console.error(err);
+		showNotice('Could not show the Save dialog.', 'error');
+		return false;
+	}
+	if (!path) return false;
+	const chosen = formatOfPath(path);
+	if (!chosen) path = `${path}.psd`;
+	return writeDocument(doc, path, chosen ?? 'psd');
+}
+
 async function writeDocument(doc: ImageDocument, path: string, format: SaveFormat): Promise<boolean> {
 	const renderer = await rendererReady;
 	let blob: Blob;
 	try {
-		blob = await encodeDocument(renderer, doc, format);
+		blob = format === 'psd' ? await documentToPsdBlob(renderer, doc) : await encodeDocument(renderer, doc, format);
 		await writePath(path, blob);
 	} catch (err) {
 		console.error(err);

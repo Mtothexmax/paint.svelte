@@ -10,6 +10,7 @@ import {
 	closeActiveDocument,
 	createNewDocument,
 	exportActiveDocument,
+	saveActiveDocumentAsPsd,
 	openFromClipboard,
 	openFromPicker,
 	saveActiveDocument,
@@ -95,6 +96,12 @@ export function registerBuiltinCommands(): void {
 			label: 'Save As…',
 			shortcut: 'Ctrl+Shift+S',
 			run: () => void saveActiveDocumentAs(),
+			isEnabled: hasDoc
+		},
+		{
+			id: 'file.savePsd',
+			label: isDesktopApp() ? 'Save as PSD (Layers)…' : 'Save as PSD (Layers)',
+			run: () => void saveActiveDocumentAsPsd(),
 			isEnabled: hasDoc
 		},
 		{
@@ -203,7 +210,16 @@ export function registerBuiltinCommands(): void {
 			label: 'Dark Checkerboard',
 			checked: () => get(checkerTheme) === 'dark',
 			run: () => {
-				checkerTheme.set(get(checkerTheme) === 'dark' ? 'bright' : 'dark');
+				checkerTheme.set('dark');
+				applyCheckerTheme();
+			}
+		},
+		{
+			id: 'view.checkerBright',
+			label: 'Bright Checkerboard',
+			checked: () => get(checkerTheme) === 'bright',
+			run: () => {
+				checkerTheme.set('bright');
 				applyCheckerTheme();
 			}
 		}

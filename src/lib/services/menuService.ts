@@ -103,6 +103,7 @@ const FILE_MENU: MenuDef = {
 			? ([
 					{ type: 'command', commandId: 'file.save' },
 					{ type: 'command', commandId: 'file.saveAs' },
+					{ type: 'command', commandId: 'file.savePsd' },
 					{ type: 'command', commandId: 'file.revert' },
 					{ type: 'command', commandId: 'file.copyPath' }
 				] satisfies MenuEntry[])
@@ -114,7 +115,8 @@ const FILE_MENU: MenuDef = {
 							{ commandId: 'file.save', label: 'Save as PNG' },
 							{ commandId: 'file.saveJpg', label: 'JPG' }
 						]
-					}
+					},
+					{ type: 'command', commandId: 'file.savePsd' }
 				] satisfies MenuEntry[])),
 		{ type: 'command', commandId: 'file.copyImage' },
 		{ type: 'separator' },
@@ -132,8 +134,11 @@ const VIEW_MENU: MenuDef = {
 		{ type: 'command', commandId: 'view.zoomOut' },
 		{ type: 'separator' },
 		{ type: 'command', commandId: 'view.actualSize' },
-		{ type: 'command', commandId: 'view.fitWindow' }
-		// Checkerboard and layout live in File ▸ Settings ▸ General.
+		{ type: 'command', commandId: 'view.fitWindow' },
+		{ type: 'separator' },
+		// Transparency checkerboard: also in File ▸ Settings ▸ General.
+		{ type: 'command', commandId: 'view.checkerDark' },
+		{ type: 'command', commandId: 'view.checkerBright' }
 	]
 };
 

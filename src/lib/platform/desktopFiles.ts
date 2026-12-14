@@ -26,13 +26,14 @@ export function isDesktopApp(): boolean {
 }
 
 /** Formats Save writes back in place; anything else goes through Save As. */
-export type SaveFormat = 'png' | 'jpeg' | 'webp';
+export type SaveFormat = 'png' | 'jpeg' | 'webp' | 'psd';
 
 export function formatOfPath(path: string): SaveFormat | null {
 	const ext = extensionOf(path);
 	if (ext === 'png') return 'png';
 	if (ext === 'jpg' || ext === 'jpeg') return 'jpeg';
 	if (ext === 'webp') return 'webp';
+	if (ext === 'psd') return 'psd';
 	return null;
 }
 
@@ -59,7 +60,8 @@ const MIME: Record<string, string> = {
 	bmp: 'image/bmp',
 	svg: 'image/svg+xml',
 	avif: 'image/avif',
-	ico: 'image/x-icon'
+	ico: 'image/x-icon',
+	psd: 'image/vnd.adobe.photoshop'
 };
 
 // The folder of the last file opened or saved through a dialog: the next

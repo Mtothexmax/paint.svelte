@@ -112,8 +112,26 @@ export function framePointsFromLoops(loops: Point[][]): FramePoints | null {
 		}
 	}
 	if (!nw || !ne || !se || !sw || !n || !s || !w || !e) return null;
+	// The extreme points only make a frame when the shape fills the quad
+	// they span (a rect, also rotated / skewed). A curved or free shape
+	// (ellipse, lasso) would get grips inside its outline that do not
+	// match the scaling, so it gets its plain bounding box instead.
+	const quadArea = Math.abs(polygonArea([nw, ne, se, sw]));
+	let shapeArea = 0;
+	for (const loop of loops) shapeArea += Math.abs(polygonArea(loop));
+	if (quadArea <= 0 || shapeArea > quadArea * 1.02) {
+		const b = { x: w.x, y: n.y, width: e.x - w.x, height: s.y - n.y };
+		return framePointsFromRect(b);
+	}
 	const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 	return { nw, n: mid(nw, ne), ne, e: mid(ne, se), se, s: mid(se, sw), sw, w: mid(sw, nw) };
+}
+
+/** Signed shoelace area of a closed polygon. */
+function polygonArea(pts: Point[]): number {
+	let a = 0;
+	for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j].x + pts[i].x) * (pts[j].y - pts[i].y);
+	return a / 2;
 }
 
 /** FramePoints for an axis-aligned rect — identical to the classic eight

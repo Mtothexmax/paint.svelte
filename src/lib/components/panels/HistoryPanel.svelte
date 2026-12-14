@@ -23,14 +23,20 @@
 		cursor = doc ? doc.history.cursor : -1;
 	}
 
-	// Auto-scroll to bottom when labels change (new items added)
+	// Keep the current step visible: a new step (cursor at the end) as well
+	// as undo / redo travelling up and down the list.
 	$effect(() => {
-		const _ = labels.length;
-		if (listEl) {
-			requestAnimationFrame(() => {
-				listEl.scrollTop = listEl.scrollHeight;
-			});
-		}
+		void labels.length;
+		void cursor;
+		if (!listEl) return;
+		requestAnimationFrame(() => {
+			const row = listEl?.querySelector<HTMLElement>('.history-row.on');
+			if (!row) return;
+			const top = row.offsetTop - listEl.offsetTop;
+			const bottom = top + row.offsetHeight;
+			if (top < listEl.scrollTop) listEl.scrollTop = top;
+			else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight;
+		});
 	});
 
 	function attach() {

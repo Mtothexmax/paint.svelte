@@ -180,7 +180,7 @@ mod files {
     })
   }
 
-  const OPEN_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "ico"];
+  const OPEN_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "ico", "psd"];
 
   /// Open: `dir` is the folder to start in (the last one used), if it
   /// still exists.
@@ -212,10 +212,11 @@ mod files {
     dir: Option<String>,
     ext: String,
   ) -> Option<String> {
-    let filters: [(&str, &[&str]); 3] = [
+    let filters: [(&str, &[&str]); 4] = [
       ("PNG image", &["png"]),
       ("JPEG image", &["jpg", "jpeg"]),
       ("WebP image", &["webp"]),
+      ("Photoshop document (keeps layers)", &["psd"]),
     ];
     let mut dialog = rfd::AsyncFileDialog::new()
       .set_parent(&window)

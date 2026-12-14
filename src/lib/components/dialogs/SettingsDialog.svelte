@@ -26,7 +26,7 @@
 	const platform = inApp ? 'Desktop / Android app' : 'Web app';
 
 	function setChecker(theme: 'dark' | 'bright'): void {
-		if ($checkerTheme !== theme) commands.run('view.checkerDark');
+		if ($checkerTheme !== theme) commands.run(theme === 'dark' ? 'view.checkerDark' : 'view.checkerBright');
 	}
 </script>
 

@@ -291,38 +291,51 @@ export class MoveSelectionEngine {
 
 		// Build the post-move selection state only now. During the drag the
 		// committed model still points at the original mask.
-		const newRect = this.rotation === 0 && this.scaleX === 1 && this.scaleY === 1 && !this.origComposite && this.origRect
+		const transformed = this.rotation !== 0 || this.scaleX !== 1 || this.scaleY !== 1;
+		// A transformed SHAPE selection (rect / ellipse / lasso) stays a
+		// shape: its outline transformed as a polygon. Turning it into a
+		// mask-only (composite) selection drew the bounding rectangle as the
+		// outline and made every further scale resample the mask bitmap,
+		// which blurred its edges.
+		const shapeOutline = transformed && !this.origComposite
+			? selectionOutlinePoints(this.origKind, this.origRect, this.origPoints)
+			: [];
+		const asPolygon = shapeOutline.length >= 3;
+		const newKind: 'rect' | 'ellipse' | 'lasso' = asPolygon ? 'lasso' : this.origKind;
+		const newRect = !transformed && !this.origComposite && this.origRect
 			? { x: this.origRect.x + dx, y: this.origRect.y + dy, width: this.origRect.width, height: this.origRect.height }
 			: null;
-		const newPoints = newRect || this.origComposite || this.rotation !== 0 || this.scaleX !== 1 || this.scaleY !== 1
-			? null
-			: this.origPoints?.map((pt) => ({ x: pt.x + dx, y: pt.y + dy })) ?? null;
-		const transformed = this.rotation !== 0 || this.scaleX !== 1 || this.scaleY !== 1;
+		const newPoints = asPolygon
+			? shapeOutline.map((point) => this.transformPoint(point))
+			: newRect || this.origComposite || transformed
+				? null
+				: this.origPoints?.map((pt) => ({ x: pt.x + dx, y: pt.y + dy })) ?? null;
 		const sourceOutline = this.origOutlineLoops ??
 			(this.origRect
-				? [[
-						{ x: this.origRect.x, y: this.origRect.y },
-						{ x: this.origRect.x + this.origRect.width, y: this.origRect.y },
-						{ x: this.origRect.x + this.origRect.width, y: this.origRect.y + this.origRect.height },
-						{ x: this.origRect.x, y: this.origRect.y + this.origRect.height }
-					]]
+				? [selectionOutlinePoints(this.origKind, this.origRect, null)]
 				: this.origPoints
 					? [this.origPoints]
 					: null);
-		const newOutlineLoops = transformed && sourceOutline
-			? sourceOutline.map((loop) => loop.map((point) => this.transformPoint(point)))
-			: this.origComposite
-				? this.origOutlineLoops?.map((loop) => loop.map((point) => ({ x: point.x + dx, y: point.y + dy }))) ?? null
-				: null;
-		const newBounds = newOutlineLoops?.length
-			? boundsOfLoops(newOutlineLoops)
-			: this.origBounds
-				? { x: this.origBounds.x + dx, y: this.origBounds.y + dy, width: this.origBounds.width, height: this.origBounds.height }
-				: null;
-		const newComposite = this.origComposite || this.rotation !== 0 || this.scaleX !== 1 || this.scaleY !== 1;
+		const newOutlineLoops = asPolygon
+			? null
+			: transformed && sourceOutline
+				? sourceOutline.map((loop) => loop.map((point) => this.transformPoint(point)))
+				: this.origComposite
+					? this.origOutlineLoops?.map((loop) => loop.map((point) => ({ x: point.x + dx, y: point.y + dy }))) ?? null
+					: null;
+		const newBounds = asPolygon && newPoints
+			? boundsOfLoops([newPoints])
+			: newOutlineLoops?.length
+				? boundsOfLoops(newOutlineLoops)
+				: this.origBounds
+					? { x: this.origBounds.x + dx, y: this.origBounds.y + dy, width: this.origBounds.width, height: this.origBounds.height }
+					: null;
+		const newComposite = this.origComposite || (transformed && !asPolygon);
 		const newInverted = this.origInverted;
+		const origKind = this.origKind;
 
 		sel.maskId = newMaskId;
+		sel.kind = newKind;
 		sel.rect = newRect;
 		sel.points = newPoints;
 		sel.bounds = newBounds;
@@ -350,6 +363,7 @@ export class MoveSelectionEngine {
 			memoryBytes: doc.width * doc.height * 4,
 			undo: () => {
 				sel.maskId = oldMaskId;
+				sel.kind = origKind;
 				sel.rect = origRect ? { ...origRect } : null;
 				sel.points = origPoints ? origPoints.map((pt) => ({ ...pt })) : null;
 				sel.bounds = origBounds ? { ...origBounds } : null;
@@ -361,6 +375,7 @@ export class MoveSelectionEngine {
 			},
 			redo: () => {
 				sel.maskId = newMaskId;
+				sel.kind = newKind;
 				sel.rect = newRect ? { ...newRect } : null;
 				sel.points = newPoints ? newPoints.map((pt) => ({ ...pt })) : null;
 				sel.bounds = newBounds ? { ...newBounds } : null;
@@ -405,6 +420,7 @@ export class MoveSelectionEngine {
 		if (doc && this.origMaskId) {
 			const sel = doc.selection;
 			sel.maskId = this.origMaskId;
+			sel.kind = this.origKind;
 			sel.rect = this.origRect ? { ...this.origRect } : null;
 			sel.points = this.origPoints ? this.origPoints.map((pt) => ({ ...pt })) : null;
 			sel.bounds = this.origBounds ? { ...this.origBounds } : null;
