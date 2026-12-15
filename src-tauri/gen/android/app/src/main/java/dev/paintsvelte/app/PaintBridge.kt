@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -61,9 +62,12 @@ class PaintBridge(private val activity: Activity) {
       val bytes = Base64.decode(base64, Base64.DEFAULT)
       val image = mime.startsWith("image/") && mime != "image/vnd.adobe.photoshop"
       val path = if (Build.VERSION.SDK_INT >= 29) saveMediaStore(bytes, name, mime, image) else saveLegacy(bytes, name, mime, image)
+      toast("Saved to $path")
       JSONObject().put("ok", true).put("path", path).toString()
     } catch (e: Exception) {
-      JSONObject().put("ok", false).put("error", e.message ?: e.toString()).toString()
+      val msg = e.message ?: e.toString()
+      toast("Could not save: $msg")
+      JSONObject().put("ok", false).put("error", msg).toString()
     }
   }
 
@@ -112,6 +116,11 @@ class PaintBridge(private val activity: Activity) {
     file.writeBytes(bytes)
     MediaScannerConnection.scanFile(activity, arrayOf(file.absolutePath), arrayOf(mime), null)
     return "$type/Paint.svelte/${file.name}"
+  }
+
+  /** Android's own pop-up at the bottom of the screen (shown over the app). */
+  private fun toast(text: String) {
+    activity.runOnUiThread { Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
   }
 
   private fun displayName(uri: Uri): String? {
