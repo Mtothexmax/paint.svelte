@@ -40,7 +40,7 @@
 	import { dialog } from '../../services/dialogService';
 	import { applyCheckerTheme } from '../../services/commands';
 	import { restoreSession, startSessionPersistence, type SessionPersistence } from '../../services/sessionService';
-	import { applySelectionMode } from '../../services/selectionService';
+	import { applySelectionMode, selectAll } from '../../services/selectionService';
 	import {
 		activeToolId,
 		statusBar,
@@ -337,6 +337,17 @@ let zoomRightHeld = $state(false);
 			['pivot', bounds.x + bounds.width / 2, bounds.y + bounds.height / 2]
 		];
 		return points.map(([handle, x, y]) => ({ handle, sx: doc.view.panX + x * zoom, sy: doc.view.panY + y * zoom }));
+	}
+
+	/** Move Selected Pixels in Rotate / Distort / Warp with nothing selected:
+	 * select everything, so the handles appear right away and the whole layer
+	 * turns (a press already lifted the whole layer, but without a selection
+	 * there were no handles to press). */
+	function selectAllForHandleMode(): void {
+		if (get(activeToolId) !== 'move-pixels' || get(moveToolMode) === 'move') return;
+		const doc = documentRegistry.active;
+		if (!doc || doc.selection.active || moveEngine?.floating) return;
+		selectAll();
 	}
 
 	// --- Rotate sub-mode: flat rotation handles (SVG overlay) --------
@@ -2472,6 +2483,7 @@ function onPointerDown(e: PointerEvent) {
 				// Pinta / Paint.NET: leaving Move Selected Pixels places
 				// the floating pixels (a paste included).
 				if (tool !== 'move-pixels' && moveEngine?.floating) dropMoveTransform();
+				selectAllForHandleMode();
 				updateArmed();
 				syncTransformUi();
 			});
@@ -2542,6 +2554,7 @@ function onPointerDown(e: PointerEvent) {
 			// applied when the engine is created later).
 			const unMoveMode = moveToolMode.subscribe((v) => {
 			moveEngine?.setMode(v);
+			selectAllForHandleMode();
 			// The handles (rotate) and the corner draggers (distort) are derived
 			// from the sub-mode, so switching it must redraw the overlay even
 			// when nothing is floating yet (syncTransformUi bumps the revision).
