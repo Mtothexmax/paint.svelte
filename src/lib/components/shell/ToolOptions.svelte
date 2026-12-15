@@ -352,6 +352,12 @@
 		else selectionFixedSize.update((o) => ({ ...o, [key]: n }));
 	}
 
+	/** Swap width and height (portrait ⇄ landscape) of the fixed ratio / fixed size. */
+	function swapSizeFields(store: 'ratio' | 'size'): void {
+		const target = store === 'ratio' ? selectionFixedRatio : selectionFixedSize;
+		target.update((o) => ({ ...o, width: o.height, height: o.width }));
+	}
+
 	// Brush-circle preview popup while dragging a brush slider (Size / Opacity / Hardness).
 	// Single fixed-position popup, docked next to the dragged slider but never over the
 	// left toolbar: if the slider sits above the toolbar, the popup starts at its right edge.
@@ -714,6 +720,14 @@
 					value={$selectionFixedRatio.width}
 					onchange={(e) => setSizeField('ratio', 'width', (e.currentTarget as HTMLInputElement).value)}
 				/>
+				<button
+					class="tb-btn tb-icon-only"
+					title="Swap width and height"
+					aria-label="Swap width and height"
+					onclick={() => swapSizeFields('ratio')}
+				>
+					⇄
+				</button>
 				<span class="aa-label">H:</span>
 				<input
 					class="fsl-num"
@@ -733,6 +747,14 @@
 					value={$selectionFixedSize.width}
 					onchange={(e) => setSizeField('size', 'width', (e.currentTarget as HTMLInputElement).value)}
 				/>
+				<button
+					class="tb-btn tb-icon-only"
+					title="Swap width and height"
+					aria-label="Swap width and height"
+					onclick={() => swapSizeFields('size')}
+				>
+					⇄
+				</button>
 				<span class="aa-label">H:</span>
 				<input
 					class="fsl-num"
