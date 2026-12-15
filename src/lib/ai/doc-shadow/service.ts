@@ -66,6 +66,10 @@ async function ensureBytes(
 	return { bytes, fromCache: false };
 }
 
+function isMobileDevice(): boolean {
+	return typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+}
+
 let resident: { session: ort.InferenceSession; backend: InferenceBackend } | null = null;
 
 /** Frees the resident session (dialog teardown / memory). */
@@ -208,6 +212,10 @@ export async function removeDocumentShadows(layerId: string, opts: RemoveDocShad
 	}
 	throwIfStale(isStale);
 
+	// Phones: the WebGPU session holds a lot of GPU memory; uploading the
+	// full-size result as a layer next to it could fail and leave an empty
+	// (transparent) layer. Free it first — the next run builds it again.
+	if (backend === 'webgpu' && isMobileDevice()) releaseDocShadowSession();
 	commitResultLayer(await createImageBitmap(canvas), layerId, backend);
 	report('done', backend, fromCache, 1);
 	showNotice(`Document shadows removed (${backend === 'webgpu' ? 'WebGPU' : 'CPU'}) — original layer kept.`, 'info');
