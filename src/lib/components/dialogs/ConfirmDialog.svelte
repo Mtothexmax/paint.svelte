@@ -10,6 +10,10 @@
 		closeDialog();
 		void payload.onConfirm();
 	}
+	function secondary(): void {
+		closeDialog();
+		void payload.onSecondary?.();
+	}
 	function onKey(e: KeyboardEvent): void {
 		if (e.key === 'Enter') {
 			e.preventDefault();
@@ -26,6 +30,9 @@
 
 	{#snippet actions()}
 		<button class="btn-secondary" onclick={closeDialog}>Cancel</button>
+		{#if payload.secondaryLabel}
+			<button class="btn-secondary" onclick={secondary}>{payload.secondaryLabel}</button>
+		{/if}
 		<button class="btn-primary" onclick={confirm}>{payload.confirmLabel}</button>
 	{/snippet}
 </MovableDialog>

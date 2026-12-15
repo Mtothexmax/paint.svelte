@@ -6,6 +6,10 @@
 // blob URLs, so the bytes go to the `save_download` command, which writes
 // them to the Downloads folder (never overwriting: "name (1).png", …) and
 // copies the full path to the clipboard.
+// Android app: the WebView ignores downloads too; images go into the gallery
+// (Pictures/Paint.svelte), other files into Downloads (platform/android.ts).
+
+import { isAndroidApp, saveOnAndroid } from './android';
 
 export interface SaveResult {
 	/** Full path of the written file (desktop app only). */
@@ -36,6 +40,9 @@ function browserDownload(blob: Blob, filename: string): void {
 
 /** Saves `blob` as `filename` into the Downloads folder (see the header). */
 export async function saveToDownloads(blob: Blob, filename: string): Promise<SaveResult> {
+	if (isAndroidApp()) {
+		return { path: await saveOnAndroid(blob, filename), pathCopied: false };
+	}
 	const t = tauri();
 	if (!t) {
 		browserDownload(blob, filename);

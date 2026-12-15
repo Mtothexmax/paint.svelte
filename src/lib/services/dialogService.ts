@@ -35,6 +35,9 @@ export interface ConfirmPayload {
 	detail?: string;
 	confirmLabel: string;
 	onConfirm: () => void | Promise<void>;
+	/** Optional third button between Cancel and the confirm button. */
+	secondaryLabel?: string;
+	onSecondary?: () => void | Promise<void>;
 }
 
 /** Payload for the generic 'effect' dialog: which registered effect to run. */

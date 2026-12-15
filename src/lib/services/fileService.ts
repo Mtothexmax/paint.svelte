@@ -30,6 +30,7 @@ import { makeThumbnail, rememberRecent } from '../state/recent';
 import { finishFloatingMove } from '../state/moveTransform';
 import { documentToPsdBlob, isPsdFile, psdFileToDocument } from './psdService';
 import { saveToDownloads } from '../platform/saveFile';
+import { isAndroidApp } from '../platform/android';
 
 export interface NewCanvasRequest {
 	name?: string;
@@ -87,9 +88,27 @@ export function openFromPicker(dir?: string | null): void {
 			});
 		return;
 	}
+	// Android: `image/*` opens the photo picker, which shows pictures only
+	// (no PSD, nothing outside the gallery); ask which one is wanted.
+	if (isAndroidApp()) {
+		openDialog('confirm', {
+			title: 'Open',
+			message: 'Open a picture from the gallery, or browse all files?',
+			detail: 'Files shows every folder and also PSD files.',
+			confirmLabel: 'Pictures',
+			onConfirm: () => showFileInput('image/*'),
+			secondaryLabel: 'Files',
+			onSecondary: () => showFileInput('*/*')
+		} satisfies ConfirmPayload);
+		return;
+	}
+	showFileInput('image/*,.svg,.psd');
+}
+
+function showFileInput(accept: string): void {
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = 'image/*,.svg,.psd';
+	input.accept = accept;
 	input.multiple = true;
 	input.onchange = () => {
 		if (input.files && input.files.length) void openFiles(input.files);
@@ -329,7 +348,8 @@ export async function exportActiveDocument(format: 'png' | 'jpg' | 'psd' = 'png'
 		return true;
 	} catch (err) {
 		console.error(err);
-		showNotice('Export failed.', 'error');
+		// Android reports why (e.g. a missing storage permission).
+		showNotice(isAndroidApp() && err instanceof Error ? `Export failed: ${err.message}` : 'Export failed.', 'error');
 		return false;
 	}
 }

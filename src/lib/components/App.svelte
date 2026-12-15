@@ -17,7 +17,8 @@
 	import { sessionRestore } from '../services/sessionService';
 	import { showNotice } from '../state/ui';
 	import { listenForOpenRequests } from '../platform/desktopFiles';
-	import { openPaths } from '../services/fileService';
+	import { listenForAndroidShares } from '../platform/android';
+	import { openFiles, openPaths } from '../services/fileService';
 
 	import MenuBar from './shell/MenuBar.svelte';
 	import TabBar from './shell/TabBar.svelte';
@@ -136,7 +137,16 @@
 			if (s.phase !== 'done' || listening) return;
 			listening = true;
 			queueMicrotask(() => stopOpenWatch());
-			stopOpenRequests = listenForOpenRequests((paths) => void openPaths(paths));
+			const stopDesktop = listenForOpenRequests((paths) => void openPaths(paths));
+			// Android app: images shared with it ("Send to", "Open with").
+			const stopAndroid = listenForAndroidShares(
+				(files) => void openFiles(files),
+				(n) => showNotice(`Could not read ${n} shared file(s).`, 'error')
+			);
+			stopOpenRequests = () => {
+				stopDesktop();
+				stopAndroid();
+			};
 		});
 		// The boot splash from app.html is THE loading indicator: it stays,
 		// unchanged, until startup is complete — the shell is mounted AND the
