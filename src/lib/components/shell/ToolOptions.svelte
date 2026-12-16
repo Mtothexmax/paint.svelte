@@ -36,6 +36,7 @@
 		requestTextCancel,
 		type TextAlign
 	} from '../../state/text';
+	import { fontsVersion, syntheticBoldStroke } from '../../render/syntheticBold';
 	import { get } from 'svelte/store';
 	import { MOVE_TOOL_MODES, MOVE_TOOL_MODE_LABELS, type MoveToolMode } from '../../core/toolMode';
 	import { requestPolygonFinish } from '../../state/polygon';
@@ -439,12 +440,16 @@
 	}
 	/** Text-size preview: sample glyphs at the font size (capped to the popup). */
 	const textPreviewPx = $derived(Math.max(8, Math.min(110, Math.round($textFontSize))));
+	const textPreviewStroke = $derived.by(() => {
+		void $fontsVersion;
+		return syntheticBoldStroke($textFontFamily, textPreviewPx, $textBold, $textItalic);
+	});
 	const textPreviewStyle = $derived(
 		[
 			`font-family:${$textFontFamily}`,
 			`font-size:${textPreviewPx}px`,
 			`color:${rgbaToCss({ ...$foregroundColor, a: 255 })}`,
-			$textBold ? 'font-weight:bold' : '',
+			$textBold ? `font-weight:bold;-webkit-text-stroke:${textPreviewStroke}px currentColor` : '',
 			$textItalic ? 'font-style:italic' : '',
 			[$textUnderline && 'underline', $textStrike && 'line-through'].filter(Boolean).length
 				? `text-decoration:${[$textUnderline && 'underline', $textStrike && 'line-through'].filter(Boolean).join(' ')}`

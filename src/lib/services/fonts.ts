@@ -9,6 +9,8 @@
 // name shows up but everything silently falls back. `ensureSystemFontLoaded`
 // does exactly that (cached per session, on demand).
 
+import { notifyFontsChanged } from '../render/syntheticBold';
+
 export interface LocalFontData {
 	family: string;
 	fullName: string;
@@ -25,8 +27,13 @@ declare global {
 
 let facesCache: LocalFontData[] | null = null;
 let facesInflight: Promise<LocalFontData[]> | null = null;
-/** Lower-cased families already usable (native or activated). */
-const usableFamilies = new Set<string>();
+/** Lower-cased families the browser renders by itself, in every style. */
+const nativeFamilies = new Set<string>();
+/** Activated families: `family|bold|italic` requests already served. Each
+ * style has its own font data, so one loaded face does not cover the rest. */
+const activatedStyles = new Set<string>();
+/** Faces already added to document.fonts (`family|postscriptName`). */
+const registeredFaces = new Set<string>();
 
 export function isSystemFontQuerySupported(): boolean {
 	return typeof window !== 'undefined' && typeof window.queryLocalFonts === 'function';
@@ -147,35 +154,33 @@ export async function querySystemFontFamilies(): Promise<string[]> {
 	return dedupeSorted(faces.map((f) => f.family));
 }
 
+/** CSS weight of a face, read from its names. */
+function weightOf(face: LocalFontData): number {
+	const n = `${face.fullName} ${face.postscriptName} ${face.style}`.toLowerCase();
+	if (/(semi|demi)[ -]?bold/.test(n)) return 600;
+	if (/(extra|ultra)[ -]?bold/.test(n)) return 800;
+	if (/black|heavy/.test(n)) return 900;
+	if (n.includes('bold')) return 700;
+	if (n.includes('medium')) return 500;
+	if (/(extra|ultra)[ -]?light/.test(n)) return 200;
+	if (n.includes('light')) return 300;
+	if (/thin|hairline/.test(n)) return 100;
+	return 400;
+}
+
+function isItalicFace(face: LocalFontData): boolean {
+	return /italic|oblique/.test(`${face.fullName} ${face.postscriptName} ${face.style}`.toLowerCase());
+}
+
 /** Picks the face of a family that best matches the requested styles. */
 function pickBestFace(
 	candidates: LocalFontData[],
 	wantBold: boolean,
 	wantItalic: boolean
 ): LocalFontData {
-	let best = candidates[0];
-	let bestScore = -1;
-	for (const face of candidates) {
-		const n = `${face.fullName} ${face.postscriptName} ${face.style}`.toLowerCase();
-		const isBold = n.includes('bold') || n.includes('black') || n.includes('heavy') || n.includes('semibold');
-		const isItalic = n.includes('italic') || n.includes('oblique');
-		let score = 0;
-		if (isBold === wantBold) score += 2;
-		if (isItalic === wantItalic) score += 2;
-		if (face.style.toLowerCase() === 'normal') score += 1;
-		if (score > bestScore) {
-			bestScore = score;
-			best = face;
-		}
-	}
-	return best;
-}
-
-function descriptorsOf(face: LocalFontData): { weight: string; style: string } {
-	const n = `${face.fullName} ${face.postscriptName}`.toLowerCase();
-	const weight = n.includes('bold') || n.includes('black') || n.includes('heavy') ? '700' : '400';
-	const style = n.includes('italic') || n.includes('oblique') ? 'italic' : 'normal';
-	return { weight, style };
+	const distance = (face: LocalFontData) =>
+		Math.abs(weightOf(face) - (wantBold ? 700 : 400)) + (isItalicFace(face) === wantItalic ? 0 : 1000);
+	return candidates.reduce((best, face) => (distance(face) < distance(best) ? face : best));
 }
 
 /**
@@ -190,7 +195,9 @@ export async function ensureSystemFontLoaded(
 	const raw = (family || '').trim();
 	const key = raw.toLowerCase();
 	if (!key) return false;
-	if (usableFamilies.has(key)) return true;
+	const styleKey = `${key}|${!!opts.bold}|${!!opts.italic}`;
+	if (nativeFamilies.has(key) || activatedStyles.has(styleKey)) return true;
+	const activatedBefore = [...registeredFaces].some((k) => k.startsWith(`${key}|`));
 	if (typeof document === 'undefined' || !('fonts' in document)) return false;
 	const log = (...args: unknown[]) => console.info('[fonts]', `"${raw}"`, ...args);
 	// Native path: only counts when the family REALLY renders (measured, not
@@ -200,9 +207,9 @@ export async function ensureSystemFontLoaded(
 	} catch {
 		/* ignore */
 	}
-	if (rendersInFamily(raw)) {
+	if (!activatedBefore && rendersInFamily(raw)) {
 		log('renders natively');
-		usableFamilies.add(key);
+		nativeFamilies.add(key);
 		return true;
 	}
 	log('native fallback — trying font-data activation');
@@ -229,31 +236,24 @@ export async function ensureSystemFontLoaded(
 		}
 		const pick = pickBestFace(candidates, !!opts.bold, !!opts.italic);
 		log(`best face: fullName="${pick.fullName}" style="${pick.style}"`);
+		const faceKey = `${key}|${pick.postscriptName || pick.fullName}`;
+		if (registeredFaces.has(faceKey)) {
+			// The family has no better face for this style.
+			activatedStyles.add(styleKey);
+			return true;
+		}
 		const buffer = await pick.blob().then((b) => b.arrayBuffer());
 		log(`blob bytes=${buffer.byteLength}`);
-		const { weight, style } = descriptorsOf(pick);
-		// Register under every known name so CSS matches however it spells it.
-		// First pass without descriptors (matches any request), second pass
-		// with descriptors (correct bold/italic selection).
-		const names = [pick.family, pick.fullName, pick.postscriptName, raw];
-		let registered = 0;
-		for (const pass of [false, true]) {
-			for (const name of names) {
-				if (!name || !name.trim()) continue;
-				try {
-					const face = pass
-						? new FontFace(name.trim(), buffer.slice(0), { weight, style })
-						: new FontFace(name.trim(), buffer.slice(0));
-					await face.load();
-					document.fonts.add(face);
-					registered++;
-				} catch (err) {
-					log(`register "${name}" failed`, err);
-				}
-			}
-		}
-		log(`registered=${registered}`);
-		if (!registered) return false;
+		// The descriptors let CSS/canvas tell the faces of one family apart.
+		// Without them a bold face also answered requests for normal text.
+		const descriptors = { weight: String(weightOf(pick)), style: isItalicFace(pick) ? 'italic' : 'normal' };
+		// Only under the requested name: registering the face's family name too
+		// would replace an installed family (e.g. "Segoe UI" by its Black face).
+		const loaded = new FontFace(raw, buffer, descriptors);
+		await loaded.load();
+		document.fonts.add(loaded);
+		registeredFaces.add(faceKey);
+		notifyFontsChanged();
 		try {
 			await document.fonts.load(`16px ${cssQuoted(raw)}`, 'The quick brown fox jumps over the lazy dog');
 		} catch {
@@ -262,7 +262,7 @@ export async function ensureSystemFontLoaded(
 		const rendered = rendersInFamily(raw);
 		log(`rendered after activation=${rendered}`);
 		if (!rendered) return false;
-		usableFamilies.add(key);
+		activatedStyles.add(styleKey);
 		return true;
 	} catch (err) {
 		log('activation failed', err);

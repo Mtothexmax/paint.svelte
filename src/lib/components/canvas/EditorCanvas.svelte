@@ -84,6 +84,7 @@
 	import { lineWidth, lineStyle, lineArrowStart, lineArrowEnd, lineAction } from '../../state/lines';
 	import { gradientMode, gradientRepeat, gradientAction } from '../../state/gradients';
 	import { ensureSystemFontLoaded, withTimeout } from '../../services/fonts';
+	import { fontsVersion, syntheticBoldStroke } from '../../render/syntheticBold';
 	import { rgbaToCss, type RGBA } from '../../core/color';
 	import {
 		EYEDROPPER,
@@ -616,11 +617,20 @@ let zoomRightHeld = $state(false);
 			layerId,
 			ownerLayerId: doc.activeLayerId ?? null
 		};
-		// Activate the family in the background so the overlay renders in it.
-		void ensureSystemFontLoaded(get(textFontFamily), { bold: get(textBold), italic: get(textItalic) });
 		// focus after the overlay mounts
 		requestAnimationFrame(() => textAreaEl?.focus());
 	}
+
+	// Activate the family in the background so the overlay renders in it, also
+	// when the family or B / I changes while typing.
+	$effect(() => {
+		if (textDraft) void ensureSystemFontLoaded($textFontFamily, { bold: $textBold, italic: $textItalic });
+	});
+	/** Outline that makes Bold visible in fonts without a bolder face. */
+	const textBoldStroke = $derived.by(() => {
+		void $fontsVersion;
+		return syntheticBoldStroke($textFontFamily, $textFontSize, $textBold, $textItalic);
+	});
 
 	/** Texts being committed right now. The commit awaits font loading (up to
 	 * several seconds for a font that is not active yet); without this the
@@ -2722,7 +2732,7 @@ function onPointerDown(e: PointerEvent) {
 			bind:this={textAreaEl}
 			bind:value={textValue}
 			class="text-draft select-text absolute z-30"
-			style="left:{td.sx}px; top:{td.sy}px; color:{rgbaToCss($foregroundColor)}; font-family:'{$textFontFamily}', sans-serif; font-size:{$textFontSize * td.zoom}px; font-weight:{$textBold ? 'bold' : 'normal'}; font-style:{$textItalic ? 'italic' : 'normal'}; text-align:{$textAlign}; text-decoration:{$textUnderline && $textStrike ? 'underline line-through' : $textUnderline ? 'underline' : $textStrike ? 'line-through' : 'none'}; line-height:1;"
+			style="left:{td.sx}px; top:{td.sy}px; color:{rgbaToCss($foregroundColor)}; font-family:'{$textFontFamily}', sans-serif; font-size:{$textFontSize * td.zoom}px; font-weight:{$textBold ? 'bold' : 'normal'}; -webkit-text-stroke:{textBoldStroke * td.zoom}px currentColor; font-style:{$textItalic ? 'italic' : 'normal'}; text-align:{$textAlign}; text-decoration:{$textUnderline && $textStrike ? 'underline line-through' : $textUnderline ? 'underline' : $textStrike ? 'line-through' : 'none'}; line-height:1;"
 			rows={1}
 			spellcheck={false}
 			placeholder="Type here…"

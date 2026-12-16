@@ -4,6 +4,7 @@
 
 import { CanvasSource, Container, Sprite, Texture, type RenderTexture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
+import { fontsVersion, syntheticBoldStroke } from './syntheticBold';
 import type { RGBA } from '../core/color';
 import type { SurfaceId } from '../core/layers/Layer';
 import type { ImageDocument } from '../core/document/ImageDocument';
@@ -40,6 +41,7 @@ function fontOf(o: TextCommitOptions): string {
 // zero-size inline-block probe whose bottom edge sits exactly on the baseline.
 
 const baselineCache = new Map<string, number>();
+fontsVersion.subscribe(() => baselineCache.clear());
 
 function measureHtmlBaseline(o: TextCommitOptions): number {
 	const size = Math.max(8, Math.round(o.size));
@@ -99,7 +101,11 @@ export function rasterizeText(o: TextCommitOptions): { canvas: HTMLCanvasElement
 
 	ctx.font = fontOf(o);
 	ctx.textBaseline = 'alphabetic';
-	ctx.fillStyle = `rgba(${o.color.r}, ${o.color.g}, ${o.color.b}, ${o.color.a / 255})`;
+	const color = `rgba(${o.color.r}, ${o.color.g}, ${o.color.b}, ${o.color.a / 255})`;
+	const boldStroke = syntheticBoldStroke(o.family, size, o.bold, o.italic);
+	// Outline and fill overlap: draw them opaque and apply the colour's alpha
+	// at the end, otherwise the overlap would come out denser.
+	ctx.fillStyle = boldStroke ? `rgb(${o.color.r}, ${o.color.g}, ${o.color.b})` : color;
 	const decoWidth = Math.max(1, size / 14);
 	ctx.lineWidth = decoWidth;
 	ctx.strokeStyle = ctx.fillStyle;
@@ -112,6 +118,12 @@ export function rasterizeText(o: TextCommitOptions): { canvas: HTMLCanvasElement
 		else if (o.align === 'right') lx = pad + (boxW - w);
 		const baseline = pad + i * lineH + htmlBaseline;
 		ctx.fillText(line, lx, baseline);
+		if (boldStroke) {
+			ctx.lineWidth = boldStroke;
+			ctx.lineJoin = 'round';
+			ctx.strokeText(line, lx, baseline);
+			ctx.lineWidth = decoWidth;
+		}
 		if (o.underline) {
 			const uy = baseline + Math.max(2, Math.round(size * 0.12));
 			ctx.beginPath();
@@ -126,6 +138,11 @@ export function rasterizeText(o: TextCommitOptions): { canvas: HTMLCanvasElement
 			ctx.lineTo(lx + w, sy);
 			ctx.stroke();
 		}
+	}
+	if (boldStroke && o.color.a < 255) {
+		ctx.globalCompositeOperation = 'source-in';
+		ctx.fillStyle = color;
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
 	}
 	// The overlay is inset-free now (outline instead of border, no padding),
 	// so the raster box origin is just the anchor minus the bleed pad.
