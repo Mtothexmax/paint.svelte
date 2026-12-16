@@ -575,18 +575,8 @@ export function pasteBitmapAsLayer(bitmap: ImageBitmap): boolean {
 	return placePastedImage(srcId, w, h, true, origin);
 }
 
-/**
- * Edit ▸ Paste / Paste into New Layer from the menu: like Ctrl+V, the
- * SYSTEM clipboard wins (desktop app: read natively; browser: async
- * Clipboard API, which may ask for permission), the internal copy is the
- * fallback.
- */
-export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> {
-	const doc = documentRegistry.active;
-	if (!doc) {
-		showNotice('No document is open.', 'error');
-		return false;
-	}
+/** The image on the system clipboard; null without one or without permission. */
+export async function readSystemClipboardImage(): Promise<ImageBitmap | null> {
 	let bitmap: ImageBitmap | null = null;
 	try {
 		if (isDesktopApp()) {
@@ -602,6 +592,22 @@ export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> 
 	} catch {
 		bitmap = null; // no permission / no image: use the internal copy
 	}
+	return bitmap;
+}
+
+/**
+ * Edit ▸ Paste / Paste into New Layer from the menu: like Ctrl+V, the
+ * SYSTEM clipboard wins (desktop app: read natively; browser: async
+ * Clipboard API, which may ask for permission), the internal copy is the
+ * fallback.
+ */
+export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> {
+	const doc = documentRegistry.active;
+	if (!doc) {
+		showNotice('No document is open.', 'error');
+		return false;
+	}
+	const bitmap = await readSystemClipboardImage();
 	setNextPasteTarget(target);
 	if (bitmap) return pasteBitmapAsLayer(bitmap);
 	if (!content) {
@@ -610,4 +616,13 @@ export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> 
 		return false;
 	}
 	return pasteAsNewLayer();
+}
+
+/** A copy of the internal clipboard's image, owned by the caller. */
+export function takeClipboardCopy(): { surfaceId: SurfaceId; width: number; height: number } | null {
+	if (!content || !hasEditorRenderer()) return null;
+	const surfaces = getEditorRenderer().surfaces;
+	if (!surfaces.has(content.surfaceId)) return null;
+	const { width, height } = content;
+	return { surfaceId: surfaces.copyRegion(content.surfaceId, { x: 0, y: 0, width, height }), width, height };
 }

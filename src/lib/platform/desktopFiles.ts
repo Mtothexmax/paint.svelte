@@ -26,14 +26,15 @@ export function isDesktopApp(): boolean {
 }
 
 /** Formats Save writes back in place; anything else goes through Save As. */
-export type SaveFormat = 'png' | 'jpeg' | 'webp' | 'psd';
+export type SaveFormat = 'png' | 'jpeg' | 'webp' | 'psd' | 'pdn' | 'tiff' | 'tga';
 
 export function formatOfPath(path: string): SaveFormat | null {
 	const ext = extensionOf(path);
 	if (ext === 'png') return 'png';
 	if (ext === 'jpg' || ext === 'jpeg') return 'jpeg';
 	if (ext === 'webp') return 'webp';
-	if (ext === 'psd') return 'psd';
+	if (ext === 'tif' || ext === 'tiff') return 'tiff';
+	if (ext === 'psd' || ext === 'pdn' || ext === 'tga') return ext;
 	return null;
 }
 
@@ -61,6 +62,8 @@ const MIME: Record<string, string> = {
 	svg: 'image/svg+xml',
 	avif: 'image/avif',
 	ico: 'image/x-icon',
+	tif: 'image/tiff',
+	tiff: 'image/tiff',
 	psd: 'image/vnd.adobe.photoshop'
 };
 

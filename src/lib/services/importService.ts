@@ -9,7 +9,7 @@
 
 import { documentRegistry } from '../core/document/registry';
 import { addLayerFromBitmap } from './layersService';
-import { decodeClipboardImageBlob } from './clipboardService';
+import { decodeImageFile, EXTRA_IMAGE_TYPES } from './imageDecode';
 import { showNotice } from '../state/ui';
 import { openDialog, type SvgSizePayload } from './dialogService';
 import { deviceMaxTextureSize } from './device';
@@ -127,7 +127,7 @@ async function decodeForImport(file: File, docW: number, docH: number): Promise<
 		return size ? { draw: img, ...size } : null;
 	}
 	// Raster images: scaled down to fit, never up.
-	const bitmap = await decodeClipboardImageBlob(file);
+	const bitmap = await decodeImageFile(file);
 	const fit = Math.min(1, docW / bitmap.width, docH / bitmap.height);
 	return {
 		draw: bitmap,
@@ -182,7 +182,7 @@ export async function importFilesAsLayers(fileList: FileList | File[]): Promise<
 export function importLayersFromPicker(): void {
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = 'image/*,.svg';
+	input.accept = `image/*,${EXTRA_IMAGE_TYPES}`;
 	input.multiple = true;
 	input.onchange = () => {
 		if (input.files && input.files.length) void importFilesAsLayers(input.files);

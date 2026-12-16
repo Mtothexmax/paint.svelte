@@ -10,7 +10,8 @@ import {
 	closeActiveDocument,
 	createNewDocument,
 	exportActiveDocument,
-	saveActiveDocumentAsPsd,
+	saveActiveDocumentAsFormat,
+	pasteIntoNewImage,
 	openFromClipboard,
 	openFromPicker,
 	saveActiveDocument,
@@ -20,7 +21,7 @@ import {
 import type { ViewState } from '../core/document/ImageDocument';
 import { get } from 'svelte/store';
 import { checkerTheme } from '../state/view';
-import { addLayer, deleteLayer, duplicateLayer, flattenImage, flipLayer } from './layersService';
+import { addLayer, deleteLayer, duplicateLayer, flattenImage, flipLayer, mergeDown } from './layersService';
 import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
@@ -29,6 +30,7 @@ import { discardFloatingMove, finishFloatingMove, isFloatStep, moveTransformFloa
 import { copySelection, cutSelection, copyImage, pasteFromClipboard } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
+import { turnImage, type ImageTurn } from '../render/resize';
 import { onEffectsLoaded, type EffectCatalog } from '../effects';
 
 function setStatusZoom(view: ViewState): void {
@@ -101,7 +103,25 @@ export function registerBuiltinCommands(): void {
 		{
 			id: 'file.savePsd',
 			label: isDesktopApp() ? 'Save as PSD (Layers)…' : 'Save as PSD (Layers)',
-			run: () => void saveActiveDocumentAsPsd(),
+			run: () => void saveActiveDocumentAsFormat('psd'),
+			isEnabled: hasDoc
+		},
+		{
+			id: 'file.savePdn',
+			label: isDesktopApp() ? 'Save as PDN (Layers)…' : 'Save as PDN (Layers)',
+			run: () => void saveActiveDocumentAsFormat('pdn'),
+			isEnabled: hasDoc
+		},
+		{
+			id: 'file.saveTiff',
+			label: isDesktopApp() ? 'Save as TIFF…' : 'Save as TIFF',
+			run: () => void saveActiveDocumentAsFormat('tiff'),
+			isEnabled: hasDoc
+		},
+		{
+			id: 'file.saveTga',
+			label: isDesktopApp() ? 'Save as TGA…' : 'Save as TGA',
+			run: () => void saveActiveDocumentAsFormat('tga'),
 			isEnabled: hasDoc
 		},
 		{
@@ -403,8 +423,30 @@ export function registerBuiltinCommands(): void {
 			shortcut: 'Ctrl+Shift+V',
 			run: () => void pasteFromClipboard('newLayer'),
 			isEnabled: hasDoc
+		},
+		{
+			id: 'edit.pasteNewImage',
+			label: 'Paste into New Image',
+			shortcut: 'Ctrl+Alt+V',
+			run: () => void pasteIntoNewImage()
 		}
 	]);
+
+	const turns: [string, string, ImageTurn][] = [
+		['image.flipHorizontal', 'Flip Horizontal', 'horizontal'],
+		['image.flipVertical', 'Flip Vertical', 'vertical'],
+		['image.rotateCw', 'Rotate 90° Clockwise', 'cw'],
+		['image.rotateCcw', 'Rotate 90° Counter-Clockwise', 'ccw'],
+		['image.rotate180', 'Rotate 180°', '180']
+	];
+	commands.registerMany(
+		turns.map(([id, label, turn]) => ({
+			id,
+			label,
+			run: () => void turnImage(getEditorRenderer(), turn),
+			isEnabled: hasDoc
+		}))
+	);
 
 	// Instant-apply adjustment that Paint.NET exposes without a dialog.
 	commands.registerMany([
@@ -443,6 +485,15 @@ export function registerBuiltinCommands(): void {
 
 	commands.registerMany([
 		{ id: 'layers.add', label: 'Add New Layer', run: () => addLayer(), isEnabled: hasDoc },
+		{
+			id: 'layers.mergeDown',
+			label: 'Merge Down',
+			run: () => mergeDown(),
+			isEnabled: () => {
+				const d = documentRegistry.active;
+				return !!d && d.indexOfLayer(d.activeLayerId) > 0;
+			}
+		},
 		{
 			id: 'layers.opacity',
 			label: 'Layer Opacity…',

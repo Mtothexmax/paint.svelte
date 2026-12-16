@@ -27,6 +27,23 @@ const ANT_ANIM_SPEED = 0.25; // dash scroll speed in SCREEN px per frame (~15 px
 const SEL_LINE_SCREEN = 1;
 const SEL_DASH_SCREEN = 4;
 
+/**
+ * How many CSS px share one px of the screen, at least 1. A phone showing
+ * the desktop page lays it out ~980 px wide and shrinks it: lines one
+ * drawing-buffer px wide then fall between the screen's pixels and parts of
+ * the outline vanish.
+ */
+function pageShrink(): number {
+	if (typeof window === 'undefined' || !window.visualViewport) return 1;
+	const { scale, width } = window.visualViewport;
+	// Not every browser reports the initial shrink in `scale`; on a touch
+	// device the page also cannot be wider than the screen unless shrunk.
+	// (iOS always gives the portrait size of the screen.)
+	const side = window.innerWidth > window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+	const shown = navigator.maxTouchPoints > 0 && width > 0 && side > 0 ? side / width : 1;
+	return 1 / Math.max(0.1, Math.min(1, scale || 1, shown));
+}
+
 /** Adds a closed polyline (all loop points + back to the first). */
 function addClosedLoop(g: Graphics, pts: Point[]): void {
 	if (pts.length < 2) return;
@@ -711,23 +728,27 @@ this.root.addChild(this.checker);
 		const loops = this.outlineLoops;
 		if (!loops) return;
 		const z = Math.max(this.zoom, 1e-4);
-		// One DEVICE pixel wide, centred on a device pixel: otherwise the line
+		// One SCREEN pixel wide, aligned to device pixels: otherwise the line
 		// straddles two pixel rows and looks 2 px thick and blurry.
 		const res = Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 		const panX = this.root.position.x;
 		const panY = this.root.position.y;
-		const snapX = (x: number) => ((Math.floor((panX + x * z) * res) + 0.5) / res - panX) / z;
-		const snapY = (y: number) => ((Math.floor((panY + y * z) * res) + 0.5) / res - panY) / z;
+		const shrink = pageShrink();
+		const line = Math.ceil(SEL_LINE_SCREEN * shrink - 0.01); // device px
+		const centre = line % 2 ? 0.5 : 0;
+		const snapX = (x: number) => ((Math.floor((panX + x * z) * res) + centre) / res - panX) / z;
+		const snapY = (y: number) => ((Math.floor((panY + y * z) * res) + centre) / res - panY) / z;
 		const snapped = loops
 			.filter((loop) => loop && loop.length >= 2)
 			.map((loop) => loop.map((p) => ({ x: snapX(p.x), y: snapY(p.y) })));
-		const style = { width: SEL_LINE_SCREEN / (z * res), alpha: 1, cap: 'butt' as const, join: 'miter' as const };
+		const style = { width: line / (z * res), alpha: 1, cap: 'butt' as const, join: 'miter' as const };
 		// Solid white line, then black dashes on it → white/black alternating,
 		// marching (also while a selection is still being dragged).
 		for (const loop of snapped) addClosedLoop(this.ants, loop);
 		this.ants.stroke({ ...style, color: 0xffffff });
 		for (const loop of snapped) {
-			addDashedLoop(this.ants, loop, SEL_DASH_SCREEN / z, SEL_DASH_SCREEN / z, this.antsOffset / z);
+			const dash = (SEL_DASH_SCREEN * shrink) / z;
+			addDashedLoop(this.ants, loop, dash, dash, (this.antsOffset * shrink) / z);
 		}
 		this.ants.stroke({ ...style, color: 0x000000 });
 	}
@@ -758,13 +779,13 @@ this.root.addChild(this.checker);
 			y = t.y;
 			w = Math.max(1, t.width - pad * 2);
 			h = Math.max(1, t.height - pad * 2);
-			key = `${x},${y},${w},${h},${this.zoom}`;
+			key = `${x},${y},${w},${h},${this.zoom},${pageShrink()}`;
 		}
 		if (key === this.textBoxKey) return;
 		this.textBoxKey = key;
 		this.textBox.clear();
 		if (!t) return;
-		const z = Math.max(this.zoom, 1e-4);
+		const z = Math.max(this.zoom, 1e-4) / pageShrink();
 		// A few screen px of breathing room around the glyphs.
 		const m = 3 / z;
 		const loop: Point[] = [

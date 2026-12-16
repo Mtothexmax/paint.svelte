@@ -40,6 +40,7 @@ const MIME_BY_EXT: Record<string, string> = {
 	jpg: 'image/jpeg',
 	jpeg: 'image/jpeg',
 	webp: 'image/webp',
+	tiff: 'image/tiff',
 	psd: 'image/vnd.adobe.photoshop'
 };
 

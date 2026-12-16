@@ -27,6 +27,8 @@ interface ResizePlan {
 	width: number;
 	height: number;
 	swaps: LayerSwap[];
+	/** Text layers become plain pixels (their text would be redrawn unturned). */
+	rasterizeText?: boolean;
 	/** The doc.view to apply after committing (keeps the content in view). */
 	view: { zoom: number; panX: number; panY: number };
 }
@@ -84,7 +86,16 @@ function commitResize(renderer: EditorRenderer, doc: ImageDocument, plan: Resize
 	const beforeH = doc.height;
 	const beforeSelection = doc.selection;
 
+	const texts = plan.rasterizeText ? doc.layers.filter((l) => l.kind === 'text').map((layer) => ({ layer, text: layer.text })) : [];
+	const setTexts = (raster: boolean) => {
+		for (const t of texts) {
+			t.layer.kind = raster ? 'raster' : 'text';
+			t.layer.text = raster ? undefined : t.text;
+		}
+	};
+
 	applySwaps(doc, plan.swaps, 'after');
+	setTexts(true);
 	doc.width = plan.width;
 	doc.height = plan.height;
 	doc.view = { ...plan.view };
@@ -105,6 +116,7 @@ function commitResize(renderer: EditorRenderer, doc: ImageDocument, plan: Resize
 			doc.view = { ...beforeView };
 			doc.selection = beforeSelection;
 			applySwaps(doc, plan.swaps, 'before');
+			setTexts(false);
 			renderer.rebuildActiveLayers();
 			renderer.refreshActiveView();
 			renderer.refreshActiveSelection();
@@ -116,6 +128,7 @@ function commitResize(renderer: EditorRenderer, doc: ImageDocument, plan: Resize
 			doc.view = { ...plan.view };
 			doc.selection = emptySelection();
 			applySwaps(doc, plan.swaps, 'after');
+			setTexts(true);
 			renderer.rebuildActiveLayers();
 			renderer.refreshActiveView();
 			renderer.refreshActiveSelection();
@@ -156,6 +169,61 @@ export function resizeImage(renderer: EditorRenderer, width: number, height: num
 		width: w,
 		height: h,
 		swaps,
+		view: {
+			zoom,
+			panX: doc.view.panX + ((doc.width - w) * zoom) / 2,
+			panY: doc.view.panY + ((doc.height - h) * zoom) / 2
+		}
+	});
+	return true;
+}
+
+export type ImageTurn = 'cw' | 'ccw' | '180' | 'horizontal' | 'vertical';
+
+const TURN_LABEL: Record<ImageTurn, string> = {
+	cw: 'Rotate 90° Clockwise',
+	ccw: 'Rotate 90° Counter-Clockwise',
+	'180': 'Rotate 180°',
+	horizontal: 'Flip Image Horizontal',
+	vertical: 'Flip Image Vertical'
+};
+
+/** Rotates or mirrors the whole image (all layers). Pixels land exactly on
+ * pixels, so nothing is resampled. One undoable step. */
+export function turnImage(renderer: EditorRenderer, turn: ImageTurn): boolean {
+	const doc = documentRegistry.active;
+	if (!doc) return false;
+	finishFloatingMove();
+	const quarter = turn === 'cw' || turn === 'ccw';
+	const w = quarter ? doc.height : doc.width;
+	const h = quarter ? doc.width : doc.height;
+	const swaps: LayerSwap[] = doc.layers.map((layer) => {
+		const rt = createSurfaceTexture(w, h);
+		const sprite = new Sprite(renderer.surfaces.getTexture(layer.surfaceId));
+		// The old origin corner goes to `position`; the sprite turns around it.
+		if (turn === 'cw') {
+			sprite.rotation = Math.PI / 2;
+			sprite.position.set(w, 0);
+		} else if (turn === 'ccw') {
+			sprite.rotation = -Math.PI / 2;
+			sprite.position.set(0, h);
+		} else {
+			const flipX = turn !== 'vertical';
+			const flipY = turn !== 'horizontal';
+			sprite.scale.set(flipX ? -1 : 1, flipY ? -1 : 1);
+			sprite.position.set(flipX ? w : 0, flipY ? h : 0);
+		}
+		renderer.surfaces.renderInto(rt, sprite, true);
+		sprite.destroy();
+		return { layerId: layer.id, before: layer.surfaceId, after: renderer.surfaces.adopt(rt) };
+	});
+	const zoom = doc.view.zoom;
+	commitResize(renderer, doc, {
+		label: TURN_LABEL[turn],
+		width: w,
+		height: h,
+		swaps,
+		rasterizeText: true,
 		view: {
 			zoom,
 			panX: doc.view.panX + ((doc.width - w) * zoom) / 2,

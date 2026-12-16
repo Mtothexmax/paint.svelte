@@ -87,6 +87,16 @@ export const adjustmentGroups: Readable<MenuGroup[]> = derived(effectCatalog, (c
 
 const LOADING: MenuEntry = { type: 'disabled', label: 'Loading…' };
 
+const MORE_FORMATS: MenuEntry = {
+	type: 'split',
+	icon: '🗂️',
+	parts: [
+		{ commandId: 'file.savePdn', label: 'Save as PDN (Layers)' },
+		{ commandId: 'file.saveTiff', label: 'TIFF' },
+		{ commandId: 'file.saveTga', label: 'TGA' }
+	]
+};
+
 const FILE_MENU: MenuDef = {
 	label: 'File',
 	enabled: true,
@@ -104,6 +114,7 @@ const FILE_MENU: MenuDef = {
 					{ type: 'command', commandId: 'file.save' },
 					{ type: 'command', commandId: 'file.saveAs' },
 					{ type: 'command', commandId: 'file.savePsd' },
+					MORE_FORMATS,
 					{ type: 'command', commandId: 'file.revert' },
 					{ type: 'command', commandId: 'file.copyPath' }
 				] satisfies MenuEntry[])
@@ -116,7 +127,8 @@ const FILE_MENU: MenuDef = {
 							{ commandId: 'file.saveJpg', label: 'JPG' }
 						]
 					},
-					{ type: 'command', commandId: 'file.savePsd' }
+					{ type: 'command', commandId: 'file.savePsd' },
+					MORE_FORMATS
 				] satisfies MenuEntry[])),
 		{ type: 'command', commandId: 'file.copyImage' },
 		{ type: 'separator' },
@@ -154,6 +166,7 @@ function editMenu(c: EffectCatalog | null): MenuDef {
 			{ type: 'command', commandId: 'edit.copy' },
 			{ type: 'command', commandId: 'edit.paste' },
 			{ type: 'command', commandId: 'edit.pasteNewLayer' },
+			{ type: 'command', commandId: 'edit.pasteNewImage' },
 			{ type: 'separator' },
 			{ type: 'command', commandId: 'edit.selectAll' },
 			{ type: 'command', commandId: 'edit.deselect' },
@@ -173,8 +186,14 @@ const IMAGE_MENU: MenuDef = {
 		{ type: 'command', commandId: 'image.resize' },
 		{ type: 'command', commandId: 'image.canvasSize' },
 		{ type: 'command', commandId: 'ai.upscale' },
-		{ type: 'disabled', label: 'Rotate 90°' },
 		{ type: 'command', commandId: 'image.cropToSelection' },
+		{ type: 'separator' },
+		{ type: 'command', commandId: 'image.flipHorizontal' },
+		{ type: 'command', commandId: 'image.flipVertical' },
+		{ type: 'command', commandId: 'image.rotateCw' },
+		{ type: 'command', commandId: 'image.rotateCcw' },
+		{ type: 'command', commandId: 'image.rotate180' },
+		{ type: 'separator' },
 		{ type: 'command', commandId: 'image.flatten' }
 	]
 };
@@ -191,7 +210,7 @@ const LAYERS_MENU: MenuDef = {
 		{ type: 'command', commandId: 'layers.flipHorizontal' },
 		{ type: 'command', commandId: 'layers.flipVertical' },
 		{ type: 'separator' },
-		{ type: 'disabled', label: 'Merge Down' }
+		{ type: 'command', commandId: 'layers.mergeDown' }
 	]
 };
 

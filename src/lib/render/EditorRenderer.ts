@@ -22,6 +22,11 @@ type DocId = string;
 /** Minimum spacing of drawing-buffer reallocations while the window resizes. */
 const RESIZE_THROTTLE_MS = 100;
 
+/** Drawing-buffer px per CSS px. */
+function deviceResolution(): number {
+	return Math.max(window.devicePixelRatio || 1, 1);
+}
+
 export class EditorRenderer {
 	app!: Application;
 	readonly surfaces = new SurfaceStore();
@@ -62,9 +67,10 @@ export class EditorRenderer {
 			// renderer only keeps with the back buffer enabled. Without it
 			// Pixi warns and the layer silently composites as `normal`.
 			useBackBuffer: true,
-			resolution: Math.max(window.devicePixelRatio || 1, 1)
+			resolution: deviceResolution()
 		});
 		this.app = app;
+		app.ticker.add(this.followResolution);
 		this.checkerDark = get(checkerTheme) === 'dark';
 		this.surfaces.attach(app);
 		this.wireRegistry();
@@ -581,14 +587,22 @@ export class EditorRenderer {
 	private onResizeApply: ((width: number, height: number) => void) | null = null;
 	private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
+	/** devicePixelRatio changes while the app runs (browser zoom, another
+	 * monitor, a phone's desktop view) — not always with a new CSS size. */
+	private readonly followResolution = (): void => {
+		if (!this.app || !this.cssWidth || !this.cssHeight || this.resizeTimer !== null) return;
+		if (deviceResolution() !== this.app.renderer.resolution) this.applyResize(performance.now());
+	};
+
 	private applyResize(now: number): void {
 		this.lastResizeAt = now;
 		if (!this.app || this.disposed) return;
 		this.onResizeApply?.(this.cssWidth, this.cssHeight);
 		this.onResizeApply = null;
 		const { width, height } = this.app.renderer.screen;
-		if (width !== this.cssWidth || height !== this.cssHeight) {
-			this.app.renderer.resize(this.cssWidth, this.cssHeight);
+		const resolution = deviceResolution();
+		if (width !== this.cssWidth || height !== this.cssHeight || resolution !== this.app.renderer.resolution) {
+			this.app.renderer.resize(this.cssWidth, this.cssHeight, resolution);
 		}
 		// Resizing clears the drawing buffer. Draw it again right away, in the
 		// same task (ResizeObserver runs before paint): waiting for the next

@@ -5,7 +5,7 @@ import { newId } from '../core/id';
 import { ImageDocument, type ViewState } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import { MAX_DIMENSION, validateSize } from '../core/limits';
-import { encodeDocument, exportJpg, exportPng } from '../render/export';
+import { compositeDocumentToCanvas, destroyComposite, encodeDocument, exportJpg, exportPng } from '../render/export';
 import {
 	baseName,
 	dirName,
@@ -18,9 +18,10 @@ import {
 	writePath,
 	type SaveFormat
 } from '../platform/desktopFiles';
-import { decodeClipboardImageBlob } from './clipboardService';
+import { decodeClipboardImageBlob, readSystemClipboardImage, takeClipboardCopy } from './clipboardService';
 import { decodeSvgFile, isSvgFile } from './importService';
 import { rendererReady, getEditorRenderer } from '../render/EditorRenderer';
+import type { EditorRenderer } from '../render/EditorRenderer';
 import type { SurfaceId } from '../core/layers/Layer';
 import { openDialog, type CloseConfirmPayload, type ConfirmPayload } from './dialogService';
 import { fitView } from '../render/Viewport';
@@ -29,6 +30,8 @@ import { showNotice, showToast } from '../state/ui';
 import { makeThumbnail, rememberRecent } from '../state/recent';
 import { finishFloatingMove } from '../state/moveTransform';
 import { documentToPsdBlob, isPsdFile, psdFileToDocument } from './psdService';
+import { blendModesLostInPdn, documentToPdnBlob, isPdnFile, pdnFileToDocument } from './pdnService';
+import { decodeImageFile, EXTRA_IMAGE_TYPES } from './imageDecode';
 import { saveToDownloads } from '../platform/saveFile';
 import { isAndroidApp } from '../platform/android';
 
@@ -94,7 +97,7 @@ export function openFromPicker(dir?: string | null): void {
 		openDialog('confirm', {
 			title: 'Open',
 			message: 'Open a picture from the gallery, or browse all files?',
-			detail: 'Files shows every folder and also PSD files.',
+			detail: 'Files shows every folder and also PSD, PDN, TIFF and TGA files.',
 			confirmLabel: 'Pictures',
 			onConfirm: () => showFileInput('image/*'),
 			secondaryLabel: 'Files',
@@ -102,7 +105,7 @@ export function openFromPicker(dir?: string | null): void {
 		} satisfies ConfirmPayload);
 		return;
 	}
-	showFileInput('image/*,.svg,.psd');
+	showFileInput(`image/*,${EXTRA_IMAGE_TYPES},.psd,.pdn`);
 }
 
 function showFileInput(accept: string): void {
@@ -197,10 +200,11 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
 	const limit = deviceMaxTextureSize();
 	for (const [index, file] of files.entries()) {
 		try {
-			if (isPsdFile(file)) {
-				// Photoshop file: opens with its layers.
+			if (isPsdFile(file) || isPdnFile(file)) {
+				// Photoshop / Paint.NET file: opens with its layers.
 				const renderer = await rendererReady;
-				const doc = await psdFileToDocument(renderer, file, (w, h) =>
+				const read = isPdnFile(file) ? pdnFileToDocument : psdFileToDocument;
+				const doc = await read(renderer, file, (w, h) =>
 					w > 0 && h > 0 && w <= MAX_DIMENSION && h <= MAX_DIMENSION && w * h <= 2 ** 26 && validateSize(w, h, limit ?? undefined).ok
 				);
 				if (!doc) {
@@ -215,7 +219,7 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
 			}
 			// DIB-tolerant: clipboard managers (Ditto) serve bare CF_DIB. SVGs
 			// are rasterised at their own size.
-			const bitmap = isSvgFile(file) ? await decodeSvgFile(file) : await decodeClipboardImageBlob(file);
+			const bitmap = isSvgFile(file) ? await decodeSvgFile(file) : await decodeImageFile(file);
 			if (!bitmap) continue; // SVG resolution dialog cancelled
 			if (bitmap.width > MAX_DIMENSION || bitmap.height > MAX_DIMENSION || bitmap.width * bitmap.height > 2 ** 26) {
 				bitmap.close();
@@ -306,6 +310,30 @@ export async function openFromClipboard(): Promise<void> {
 }
 
 /**
+ * Edit ▸ Paste into New Image: the clipboard image in a new tab of exactly
+ * its size. The system clipboard wins, our own copy is the fallback.
+ */
+export async function pasteIntoNewImage(): Promise<void> {
+	const renderer = await rendererReady;
+	const bitmap = await readSystemClipboardImage();
+	if (!bitmap) {
+		const copy = takeClipboardCopy();
+		if (copy) openSurfaceAsDocument(copy.surfaceId, copy.width, copy.height, 'Clipboard');
+		else showNotice('Clipboard contains no image.', 'error');
+		return;
+	}
+	const { width, height } = bitmap;
+	if (width * height > 2 ** 26 || !validateSize(width, height, deviceMaxTextureSize() ?? undefined).ok) {
+		bitmap.close();
+		showNotice('Clipboard image is too large.', 'error');
+		return;
+	}
+	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
+	bitmap.close();
+	openSurfaceAsDocument(surfaceId, width, height, 'Clipboard');
+}
+
+/**
  * Opens an already uploaded surface (`width`×`height`, now owned by the new
  * document) in a new tab. It never came from a file, so it starts out
  * unsaved and closing it asks first.
@@ -324,9 +352,37 @@ export function openSurfaceAsDocument(surfaceId: SurfaceId, width: number, heigh
 	return doc;
 }
 
+/** Formats with their own menu command. PSD and PDN keep the layers. */
+export type ExtraFormat = 'psd' | 'pdn' | 'tiff' | 'tga';
+
+/** The document encoded as `format` (flat formats: as shown). */
+async function encodeAs(renderer: EditorRenderer, doc: ImageDocument, format: SaveFormat): Promise<Blob> {
+	if (format === 'psd') return documentToPsdBlob(renderer, doc);
+	if (format === 'pdn') {
+		const blob = await documentToPdnBlob(renderer, doc);
+		if (blendModesLostInPdn(doc)) showToast('Paint.NET does not have every blend mode used here; those layers were saved as Normal.');
+		return blob;
+	}
+	if (format !== 'tiff' && format !== 'tga') return encodeDocument(renderer, doc, format);
+	const { width, height } = doc;
+	const composite = compositeDocumentToCanvas(renderer, doc);
+	let pixels: Uint8ClampedArray<ArrayBuffer>;
+	try {
+		pixels = composite.canvas.getContext('2d')!.getImageData(0, 0, width, height).data as Uint8ClampedArray<ArrayBuffer>;
+	} finally {
+		destroyComposite(composite);
+	}
+	if (format === 'tiff') {
+		const { encodeTiff } = await import('../core/formats/tiff');
+		return new Blob([await encodeTiff({ width, height, pixels })], { type: 'image/tiff' });
+	}
+	const { encodeTga } = await import('../core/formats/tga');
+	return new Blob([encodeTga({ width, height, pixels })], { type: 'application/octet-stream' });
+}
+
 /** Exports the active document as PNG (default) or JPG via a download.
  * Resolves true when the file was written (the document then counts as saved). */
-export async function exportActiveDocument(format: 'png' | 'jpg' | 'psd' = 'png'): Promise<boolean> {
+export async function exportActiveDocument(format: 'png' | 'jpg' | ExtraFormat = 'png'): Promise<boolean> {
 	const doc = documentRegistry.active;
 	if (!doc) {
 		showNotice('No document is open.', 'error');
@@ -337,9 +393,9 @@ export async function exportActiveDocument(format: 'png' | 'jpg' | 'psd' = 'png'
 		const saved =
 			format === 'jpg'
 				? await exportJpg(renderer, doc)
-				: format === 'psd'
-					? await saveToDownloads(await documentToPsdBlob(renderer, doc), `${doc.name.replace(/\.[^.]+$/, '')}.psd`)
-					: await exportPng(renderer, doc);
+				: format === 'png'
+					? await exportPng(renderer, doc)
+					: await saveToDownloads(await encodeAs(renderer, doc, format), `${doc.name.replace(/\.[^.]+$/, '')}.${format}`);
 		if (saved.path) {
 			showNotice(saved.pathCopied ? `Saved to ${saved.path} (path copied)` : `Saved to ${saved.path}`);
 		}
@@ -356,7 +412,7 @@ export async function exportActiveDocument(format: 'png' | 'jpg' | 'psd' = 'png'
 
 /**
  * Save (Ctrl+S). Desktop app: writes the image back to the file it came from
- * when that is a PNG, JPEG or WebP; otherwise (new image, GIF, SVG, …) asks
+ * when we can write its format; otherwise (new image, GIF, SVG, …) asks
  * where to save, like Save As. Browser: downloads a PNG.
  * Resolves true when the file was written.
  */
@@ -373,7 +429,7 @@ export async function saveActiveDocument(): Promise<boolean> {
 }
 
 /**
- * Save As (Ctrl+Shift+S). Desktop app: native dialog (PNG, JPEG or WebP; the
+ * Save As (Ctrl+Shift+S). Desktop app: native dialog (the
  * format follows the chosen extension), then the image belongs to the new
  * file. Browser: downloads a PNG.
  */
@@ -406,12 +462,12 @@ export async function saveActiveDocumentAs(): Promise<boolean> {
 }
 
 /**
- * Save as PSD: a Photoshop file that keeps the layers (names, visibility,
- * opacity, blend modes). Desktop app: Save dialog, then the image belongs
- * to that file. Browser: downloads it.
+ * Save as PSD / PDN (both keep the layers: names, visibility, opacity, blend
+ * modes), TIFF or TGA. Desktop app: Save dialog, then the image belongs to
+ * that file. Browser: downloads it.
  */
-export async function saveActiveDocumentAsPsd(): Promise<boolean> {
-	if (!isDesktopApp()) return exportActiveDocument('psd');
+export async function saveActiveDocumentAsFormat(format: ExtraFormat): Promise<boolean> {
+	if (!isDesktopApp()) return exportActiveDocument(format);
 	const doc = documentRegistry.active;
 	if (!doc) {
 		showNotice('No document is open.', 'error');
@@ -420,7 +476,7 @@ export async function saveActiveDocumentAsPsd(): Promise<boolean> {
 	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || 'Image';
 	let path: string | null;
 	try {
-		path = await pickSavePath(`${stem}.psd`, doc.filePath ? dirName(doc.filePath) : null, 'psd');
+		path = await pickSavePath(`${stem}.${format}`, doc.filePath ? dirName(doc.filePath) : null, format);
 	} catch (err) {
 		console.error(err);
 		showNotice('Could not show the Save dialog.', 'error');
@@ -428,15 +484,15 @@ export async function saveActiveDocumentAsPsd(): Promise<boolean> {
 	}
 	if (!path) return false;
 	const chosen = formatOfPath(path);
-	if (!chosen) path = `${path}.psd`;
-	return writeDocument(doc, path, chosen ?? 'psd');
+	if (!chosen) path = `${path}.${format}`;
+	return writeDocument(doc, path, chosen ?? format);
 }
 
 async function writeDocument(doc: ImageDocument, path: string, format: SaveFormat): Promise<boolean> {
 	const renderer = await rendererReady;
 	let blob: Blob;
 	try {
-		blob = format === 'psd' ? await documentToPsdBlob(renderer, doc) : await encodeDocument(renderer, doc, format);
+		blob = await encodeAs(renderer, doc, format);
 		await writePath(path, blob);
 	} catch (err) {
 		console.error(err);

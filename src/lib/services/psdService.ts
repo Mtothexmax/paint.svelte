@@ -122,7 +122,7 @@ function toRgba8(data: ArrayLike<number> & { BYTES_PER_ELEMENT?: number }): Uint
 	return out;
 }
 
-interface FlatLayer {
+export interface FlatLayer {
 	name: string;
 	visible: boolean;
 	opacity: number;
@@ -208,6 +208,17 @@ export async function psdFileToDocument(
 		});
 	}
 	if (!flat.length) return null;
+	return layeredDocument(renderer, file.name || 'Image.psd', w, h, flat);
+}
+
+/** A document (not yet opened) made of `flat`, bottom layer first. */
+export async function layeredDocument(
+	renderer: EditorRenderer,
+	name: string,
+	w: number,
+	h: number,
+	flat: FlatLayer[]
+): Promise<ImageDocument> {
 	const layers: Layer[] = [];
 	for (const l of flat) {
 		const layer = createRasterLayer(await placeLayer(renderer, w, h, l), l.name);
@@ -217,7 +228,7 @@ export async function psdFileToDocument(
 		layers.push(layer);
 	}
 	const doc = new ImageDocument({
-		name: file.name || 'Image.psd',
+		name,
 		width: w,
 		height: h,
 		surfaceId: layers[0].surfaceId,
