@@ -22,6 +22,10 @@ export default defineConfig({
 				// Force runes mode for the project, except for libraries.
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
+			// Registered by hand (platform/offline.ts): only for the website.
+			serviceWorker: { register: false },
+			// Small stylesheets go into the page: about 20 requests fewer.
+			inlineStyleThreshold: 6000,
 			// GitHub Pages project site -> app lives under the repo base path.
 			// Tauri (it sets TAURI_ENV_* for its before-dev/build commands)
 			// serves the app from the root of its own origin instead.

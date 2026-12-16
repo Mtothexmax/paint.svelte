@@ -13,6 +13,9 @@
 //   strictly serialised (one at a time, FIFO) and a completed snapshot is
 //   NEVER discarded: it publishes under the current version even if newer
 //   events arrived mid-run, so rapid event streams can't starve the write.
+// - Documents that did not change since their last capture reuse it.
+// - While a session is being restored the stored one stays in place; any
+//   snapshot taken meanwhile includes the documents not yet restored.
 // - The DB write itself is cheap and runs right after each completed
 //   serialisation (plus a pagehide flush). It uses ONE readwrite transaction
 //   (clear + puts), so a reload mid-write can never leave an empty store.
@@ -22,7 +25,7 @@
 // serialisation completes.
 
 import { documentRegistry, RegistryEvents } from '../core/document/registry';
-import { ImageDocument } from '../core/document/ImageDocument';
+import { ImageDocument, type DocId } from '../core/document/ImageDocument';
 import { createRasterLayer, createTextLayer, type LayerEffect, type SurfaceId, type TextContent } from '../core/layers/Layer';
 import { hasEditorRenderer, getEditorRenderer, rendererReady } from '../render/EditorRenderer';
 import { surfaceToPngBlob } from '../render/export';
@@ -153,26 +156,52 @@ async function serializeDoc(renderer: EditorRenderer, doc: ImageDocument): Promi
 		}
 		layers.push(saved);
 	}
+	return { width: doc.width, height: doc.height, layers, ...docState(doc) };
+}
+
+/** The cheap part of a record: always read fresh. */
+function docState(doc: ImageDocument): Pick<SavedDoc, 'id' | 'name' | 'activeLayerIndex' | 'active' | 'dirty' | 'filePath'> {
 	return {
 		id: doc.id,
 		name: doc.name,
-		width: doc.width,
-		height: doc.height,
 		activeLayerIndex: Math.max(0, doc.indexOfLayer(doc.activeLayerId)),
-		layers,
 		active: documentRegistry.activeId === doc.id,
 		dirty: doc.dirty,
 		filePath: doc.filePath
 	};
 }
 
+/** Last capture per open document, valid until the document changes. */
+const captured = new Map<DocId, SavedDoc>();
+/** Bumped with every change, so a capture that raced an edit is not kept. */
+const revisions = new Map<DocId, number>();
+
+function markStale(id: DocId | null): void {
+	if (!id) return;
+	captured.delete(id);
+	revisions.set(id, (revisions.get(id) ?? 0) + 1);
+}
+
+/** Saved documents still waiting to be restored, with their tab position. */
+let pendingRestore: { record: SavedDoc; index: number }[] = [];
+
 async function serializeAll(renderer: EditorRenderer): Promise<SavedDoc[]> {
-	if (documentRegistry.count === 0) return [];
-	const pending: SavedDoc[] = [];
+	const records: SavedDoc[] = [];
 	for (const doc of documentRegistry.all) {
-		pending.push(await serializeDoc(renderer, doc));
+		let record = captured.get(doc.id);
+		if (!record) {
+			const revision = revisions.get(doc.id);
+			record = await serializeDoc(renderer, doc);
+			// Closed meanwhile: drop it, like any other closed tab.
+			if (!documentRegistry.getById(doc.id)) continue;
+			if (revisions.get(doc.id) === revision) captured.set(doc.id, record);
+		}
+		records.push({ ...record, ...docState(doc) });
 	}
-	return pending;
+	for (const { record, index } of pendingRestore) {
+		records.splice(Math.min(index, records.length), 0, records.length ? { ...record, active: false } : record);
+	}
+	return records;
 }
 
 // --- snapshot pipeline -----------------------------------------------------
@@ -219,15 +248,15 @@ function schedulePrepare(): void {
 		// as it exists when it starts.
 		try {
 			const renderer = hasEditorRenderer() ? getEditorRenderer() : await rendererReady;
+			// An earlier run already covers every change so far.
+			if (preparedVersion >= dirtyVersion) return;
+			const version = dirtyVersion;
 			const snapshot = await serializeAll(renderer);
 			latestSerialized = snapshot;
-			// Completed work is NEVER thrown away: label it with the version
-			// the event stream has reached now, even if more events arrived
-			// during capture. The old behaviour dropped the run when the
-			// version changed mid-capture, so a rapid event stream superseded
-			// the in-flight read-back before it finished and a freshly opened
-			// doc never got written (the pipeline stayed at version 0).
-			preparedVersion = dirtyVersion;
+			// Completed work is NEVER thrown away, even if more events arrived
+			// during capture (their own run follows): otherwise a rapid event
+			// stream would keep a freshly opened doc from ever being written.
+			preparedVersion = version;
 			scheduleWrite();
 		} catch (err) {
 			// Serialisation can fail transiently (context loss); a later event
@@ -375,40 +404,77 @@ async function restoreSessionInner(): Promise<void> {
 		return;
 	}
 	restoring = true;
-	preparedVersion = dirtyVersion; // existing cached snapshots belong to the old session
-	writtenVersion = dirtyVersion;
 	try {
 		const db = await openDb();
 		const saved = await getAll(db);
-		await writeRecords([]); // atomically empty the store; the rebuilt set is saved below
 		db.close();
 		console.log(`[session] restore: ${saved.length} saved document(s) found`);
 		if (!saved.length) return;
+		if (tooManyCrashes()) {
+			// Restoring took the page down several times in a row.
+			console.error('[session] restore keeps failing; starting without the saved documents');
+			await writeRecords([]);
+			return;
+		}
 		sessionRestore.set({ phase: 'restoring', total: saved.length, done: 0 });
 
 		const renderer = await rendererReady;
-		// Saved layer effects are validated against the effect catalog —
-		// without it every effect would be dropped as "unknown".
-		await loadEffects();
-		let lastActive: string | null = null;
-		for (const record of saved) {
+		pendingRestore = saved.map((record, index) => ({ record, index }));
+		// The tab that was active comes first; with it on screen startup is
+		// complete, the others follow in the background.
+		const queue = [...pendingRestore].sort((x, y) => Number(y.record.active) - Number(x.record.active));
+		const opened: number[] = [];
+		for (const item of queue) {
+			const { record, index } = item;
+			// Saved layer effects are validated against the effect catalog —
+			// without it every effect would be dropped as "unknown".
+			if (record.layers.some((l) => l.effects?.length)) await loadEffects();
 			const doc = await buildDoc(renderer, record);
+			pendingRestore = pendingRestore.filter((p) => p !== item);
 			sessionRestore.update((s) => ({ ...s, done: s.done + 1 }));
 			if (!doc) continue;
-			documentRegistry.open(doc);
-			if (record.active) lastActive = doc.id;
+			// Same pixels as stored: no need to read them back.
+			captured.set(doc.id, record);
+			if (documentRegistry.active) {
+				documentRegistry.openInBackground(doc, opened.filter((i) => i < index).length);
+			} else {
+				documentRegistry.open(doc);
+			}
+			opened.push(index);
 			console.log(`[session] restored "${doc.name}" (${doc.width}×${doc.height}, ${doc.layers.length} layer(s))`);
+			// The boot splash fades now; let the page paint before going on.
+			sessionRestore.update((s) => ({ ...s, phase: 'done' }));
+			await new Promise((resolve) => setTimeout(resolve, 50));
 		}
-		if (lastActive) documentRegistry.setActive(lastActive);
-		// The documents are back: startup is visually complete (the boot splash
-		// fades now). The re-save below runs on in the background.
-		sessionRestore.update((s) => ({ ...s, phase: 'done' }));
-		// The restore rebuilt fresh documents (new ids); re-save the live set so
-		// another reload in this session keeps working.
-		if (documentRegistry.count > 0) await persistSession();
+		// The restored documents have new ids: save the live set.
+		await persistSession();
 		console.log('[session] restore finished');
 	} finally {
 		restoring = false;
+		pendingRestore = [];
+		clearAttempts();
+	}
+}
+
+// Counts restores that never finished. Leaving the page resets it (pagehide),
+// so only crashes add up — e.g. documents too large for this device's memory.
+const ATTEMPTS_KEY = 'paint.restoreAttempts';
+
+function tooManyCrashes(): boolean {
+	try {
+		const n = Number(localStorage.getItem(ATTEMPTS_KEY)) || 0;
+		localStorage.setItem(ATTEMPTS_KEY, String(n + 1));
+		return n >= 3;
+	} catch {
+		return false;
+	}
+}
+
+function clearAttempts(): void {
+	try {
+		localStorage.removeItem(ATTEMPTS_KEY);
+	} catch {
+		/* storage blocked */
 	}
 }
 
@@ -497,18 +563,40 @@ export interface SessionPersistence {
 export function startSessionPersistence(): SessionPersistence {
 	installDebugHook();
 	const mark = () => markSessionDirty();
-	const onOpen = () => {
+	// Undo/redo change a document without a registry event.
+	const historyUnsubs = new Map<DocId, () => void>();
+	const onChanged = (d: unknown) => {
+		const doc = d as ImageDocument | undefined;
+		if (doc) markStale(doc.id);
+		else for (const open of documentRegistry.all) markStale(open.id);
+		markStale(documentRegistry.activeId);
+		markSessionDirty();
+	};
+	const onOpen = (d: unknown) => {
+		const doc = d as ImageDocument;
+		historyUnsubs.set(doc.id, doc.history.subscribe(() => onChanged(doc)));
 		// A freshly opened tab should survive an immediate reload: start the
-		// snapshot right away and force a write once it is ready.
+		// snapshot right away and force a write once it is ready. Restored
+		// ones are in the store already.
+		if (restoring && captured.has(doc.id)) return;
 		markSessionDirty();
 		void persistSession();
 	};
+	const onClosed = (p: unknown) => {
+		const { id } = p as { id: DocId };
+		historyUnsubs.get(id)?.();
+		historyUnsubs.delete(id);
+		captured.delete(id);
+		revisions.delete(id);
+		markSessionDirty();
+	};
 	documentRegistry.events.on(RegistryEvents.opened, onOpen);
-	documentRegistry.events.on(RegistryEvents.closed, mark);
-	documentRegistry.events.on(RegistryEvents.changed, mark);
+	documentRegistry.events.on(RegistryEvents.closed, onClosed);
+	documentRegistry.events.on(RegistryEvents.changed, onChanged);
 	documentRegistry.events.on(RegistryEvents.active, mark);
 
 	const onPageHide = () => {
+		clearAttempts();
 		// Best-effort flush. First write whatever snapshot is ALREADY freshly
 		// serialised (no new GPU readbacks — those may not survive teardown),
 		// then also try to serialise + write the very latest state.
@@ -520,8 +608,9 @@ export function startSessionPersistence(): SessionPersistence {
 	return {
 		stop: () => {
 			documentRegistry.events.off(RegistryEvents.opened, onOpen);
-			documentRegistry.events.off(RegistryEvents.closed, mark);
-			documentRegistry.events.off(RegistryEvents.changed, mark);
+			documentRegistry.events.off(RegistryEvents.closed, onClosed);
+			documentRegistry.events.off(RegistryEvents.changed, onChanged);
+			for (const unsub of historyUnsubs.values()) unsub();
 			documentRegistry.events.off(RegistryEvents.active, mark);
 			window.removeEventListener('pagehide', onPageHide);
 			if (writeTimer) {

@@ -19,6 +19,7 @@
 	import { listenForOpenRequests } from '../platform/desktopFiles';
 	import { listenForAndroidShares } from '../platform/android';
 	import { openFiles, openPaths } from '../services/fileService';
+	import { registerOfflineCache } from '../platform/offline';
 
 	import MenuBar from './shell/MenuBar.svelte';
 	import TabBar from './shell/TabBar.svelte';
@@ -162,6 +163,7 @@
 				stopSplashWatch();
 				splash.classList.add('gone');
 				setTimeout(() => splash.remove(), 300);
+				registerOfflineCache();
 			};
 			stopSplashWatch = sessionRestore.subscribe((s) => {
 				if (s.phase !== 'done') return;

@@ -58,6 +58,14 @@ export class DocumentRegistry {
 		this.setActive(doc.id);
 	}
 
+	/** Adds a document as tab `index` without leaving the active one. */
+	openInBackground(doc: ImageDocument, index: number): void {
+		if (this.docs.has(doc.id)) return;
+		this.docs.set(doc.id, doc);
+		this.order.splice(Math.max(0, Math.min(index, this.order.length)), 0, doc.id);
+		this.events.emit(RegistryEvents.opened, doc);
+	}
+
 	close(id: DocId): void {
 		const doc = this.docs.get(id);
 		if (!doc) return;
