@@ -114,13 +114,7 @@
 	// Horizontal swipe on the menu content: left → next category, right →
 	// previous (All, File, View, …). Vertical scrolling is untouched; the chip
 	// row keeps its own horizontal scroll.
-	const order = $derived.by(() => {
-		const labels = sections.map((x) => x.label);
-		if (effectsOnly) return ['All', ...labels];
-		// What a phone is used for most comes first.
-		const first = ['Effects', 'Adjustments'].filter((l) => labels.includes(l));
-		return ['All', ...first, ...labels.filter((l) => !first.includes(l))];
-	});
+	const order = $derived(['All', ...sections.map((x) => x.label)]);
 	let slideDir = $state<0 | 1 | -1>(0);
 	let chipsEl: HTMLDivElement | undefined = $state();
 	let swipeStart: { x: number; y: number } | null = null;

@@ -648,7 +648,9 @@
 	max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
 }
 
-/* ---- effect windows on a phone: a see-through panel at the left edge ----
+/* ---- effect windows on a phone: a see-through panel, bottom left ----
+   Only as tall as its content and standing on the bottom edge: the title with
+   the effect switching and the buttons keep their place under the thumb.
    The picture stays visible behind it (no blur: that would hide the effect),
    and the one button on its edge folds it away completely. */
 .m-dialog.docked {
@@ -656,15 +658,16 @@
 	--text-dim: #dde1e8;
 	--text-faint: #c3c8d1;
 	left: 0;
-	top: 0;
+	top: auto;
 	bottom: 0;
+	max-height: calc(100dvh - env(safe-area-inset-top));
 	width: calc(min(280px, 78vw) + env(safe-area-inset-left));
 	max-width: none;
-	padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+	padding: 0 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
 	background: rgba(14, 16, 20, 0.25);
-	border-width: 0 1px 0 0;
+	border-width: 1px 1px 0 0;
 	border-color: rgba(255, 255, 255, 0.14);
-	border-radius: 0;
+	border-radius: 0 14px 0 0;
 	box-shadow: none;
 	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 	transition: transform 0.2s ease-out;
@@ -685,10 +688,9 @@
 .m-dialog.docked > .m-fold {
 	position: absolute;
 	left: 100%;
-	top: 50%;
+	bottom: calc(16px + env(safe-area-inset-bottom));
 	width: 34px;
 	height: 72px;
-	margin-top: -36px;
 	display: grid;
 	place-items: center;
 	background: rgba(14, 16, 20, 0.72);
@@ -712,14 +714,16 @@
 	flex: none;
 	min-height: 48px;
 	padding: 6px 12px;
+	order: 1;
 	background: none;
-	border-color: rgba(255, 255, 255, 0.1);
+	border: 0;
+	border-top: 1px solid rgba(255, 255, 255, 0.1);
 	border-radius: 0;
 	box-shadow: none;
 	font-size: 14px;
 	cursor: default;
 }
-/* Cancel closes. Changing the effect sits top right: previous, next, list. */
+/* Cancel closes. Changing the effect sits right of the name: previous, next, list. */
 .m-dialog.docked .m-title .m-close {
 	display: none;
 }
@@ -814,11 +818,12 @@
 	opacity: 0.7;
 }
 .m-dialog.docked .m-footer {
+	order: 2;
 	flex: none;
 	flex-wrap: wrap;
-	padding: 10px 12px;
+	padding: 4px 12px 10px;
 	background: none;
-	border-color: rgba(255, 255, 255, 0.1);
+	border: 0;
 	border-radius: 0;
 	box-shadow: none;
 }

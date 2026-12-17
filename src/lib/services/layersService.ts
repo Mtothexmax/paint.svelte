@@ -2,6 +2,7 @@
 // recorded in the doc history so they undo/redo cleanly. Pixel changes stay in
 // their own raster commands (region snapshots).
 
+import { newId } from '../core/id';
 import { documentRegistry } from '../core/document/registry';
 import { createRasterLayer, isLayerBlendMode, LAYER_BLEND_MODES, type Layer } from '../core/layers/Layer';
 import { getEditorRenderer } from '../render/EditorRenderer';
@@ -430,7 +431,7 @@ export function duplicateLayer(id: string): void {
 	});
 	const layer: Layer = {
 		...src,
-		id: `layer-${crypto.randomUUID()}`,
+		id: newId('layer'),
 		surfaceId: copyId,
 		name: `${src.name} copy`,
 		...(src.text ? { text: { ...src.text, color: { ...src.text.color } } } : null)

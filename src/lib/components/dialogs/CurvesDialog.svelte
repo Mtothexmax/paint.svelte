@@ -4,6 +4,7 @@
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
+	import { isMobile } from '../../state/mobile';
 	import EffectBrowserMenu from '../common/EffectBrowserMenu.svelte';
 	import SwitchIcon from '@material-symbols/svg-400/rounded/arrow_drop_down.svg';
 	import PrevIcon from '@material-symbols/svg-400/rounded/chevron_left.svg';
@@ -249,7 +250,7 @@
 			><img src={SwitchIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 			{#if switcherOpen}
 				<EffectBrowserMenu
-					placement="down"
+					placement={$isMobile ? 'up' : 'down'}
 					ariaLabel="Replace adjustment"
 					isEnabled={() => true}
 					groups={switcherGroups}

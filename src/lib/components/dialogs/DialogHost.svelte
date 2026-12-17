@@ -10,24 +10,40 @@
 		LayerEffectDialogPayload
 	} from '../../services/dialogService';
 
-	const NewImageDialog = () => import('./NewImageDialog.svelte');
-	const FilterPopup = () => import('./FilterPopup.svelte');
-	const LayerEffectDialog = () => import('./LayerEffectDialog.svelte');
-	const RasterizeConfirmDialog = () => import('./RasterizeConfirmDialog.svelte');
-	const ImageSizeDialog = () => import('./ImageSizeDialog.svelte');
-	const LayerOpacityDialog = () => import('./LayerOpacityDialog.svelte');
-	const SelectionSizeDialog = () => import('./SelectionSizeDialog.svelte');
-	const PasteDialog = () => import('./PasteDialog.svelte');
-	const CloseConfirmDialog = () => import('./CloseConfirmDialog.svelte');
-	const SvgSizeDialog = () => import('./SvgSizeDialog.svelte');
-	const UpdateSelectionDialog = () => import('./UpdateSelectionDialog.svelte');
-	const SettingsDialog = () => import('./SettingsDialog.svelte');
-	const ConfirmDialog = () => import('./ConfirmDialog.svelte');
-	const CurvesDialog = () => import('./CurvesDialog.svelte');
-	const LevelsDialog = () => import('./LevelsDialog.svelte');
-	const AiBackgroundRemovalDialog = () => import('./AiBackgroundRemovalDialog.svelte');
-	const AiDocShadowDialog = () => import('./AiDocShadowDialog.svelte');
-	const AiUpscaleDialog = () => import('./AiUpscaleDialog.svelte');
+	/** Loads once. Afterwards the module itself is returned, not a promise, so
+	 * {#await} shows it at once: replacing one effect window by the next never
+	 * leaves a frame without a window. */
+	function lazy<T>(load: () => Promise<T>): () => T | Promise<T> {
+		let loaded: T | undefined;
+		return () => loaded ?? load().then((m) => (loaded = m));
+	}
+
+	const NewImageDialog = lazy(() => import('./NewImageDialog.svelte'));
+	const FilterPopup = lazy(() => import('./FilterPopup.svelte'));
+	const LayerEffectDialog = lazy(() => import('./LayerEffectDialog.svelte'));
+	const RasterizeConfirmDialog = lazy(() => import('./RasterizeConfirmDialog.svelte'));
+	const ImageSizeDialog = lazy(() => import('./ImageSizeDialog.svelte'));
+	const LayerOpacityDialog = lazy(() => import('./LayerOpacityDialog.svelte'));
+	const SelectionSizeDialog = lazy(() => import('./SelectionSizeDialog.svelte'));
+	const PasteDialog = lazy(() => import('./PasteDialog.svelte'));
+	const CloseConfirmDialog = lazy(() => import('./CloseConfirmDialog.svelte'));
+	const SvgSizeDialog = lazy(() => import('./SvgSizeDialog.svelte'));
+	const UpdateSelectionDialog = lazy(() => import('./UpdateSelectionDialog.svelte'));
+	const SettingsDialog = lazy(() => import('./SettingsDialog.svelte'));
+	const ConfirmDialog = lazy(() => import('./ConfirmDialog.svelte'));
+	const CurvesDialog = lazy(() => import('./CurvesDialog.svelte'));
+	const LevelsDialog = lazy(() => import('./LevelsDialog.svelte'));
+	const AiBackgroundRemovalDialog = lazy(() => import('./AiBackgroundRemovalDialog.svelte'));
+	const AiDocShadowDialog = lazy(() => import('./AiDocShadowDialog.svelte'));
+	const AiUpscaleDialog = lazy(() => import('./AiUpscaleDialog.svelte'));
+
+	// The effect window steps on to Curves and Levels: have them ready.
+	$effect(() => {
+		if ($dialog.kind === 'effect') {
+			void CurvesDialog();
+			void LevelsDialog();
+		}
+	});
 </script>
 
 {#if $dialog.kind === 'newImage'}

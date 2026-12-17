@@ -10,6 +10,7 @@
 	// (see DialogHost). An adjustment window browses adjustments only.
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
+	import { isMobile } from '../../state/mobile';
 	import EffectBrowserMenu from '../common/EffectBrowserMenu.svelte';
 	import SwitchIcon from '@material-symbols/svg-400/rounded/arrow_drop_down.svg';
 	import PrevIcon from '@material-symbols/svg-400/rounded/chevron_left.svg';
@@ -166,6 +167,7 @@
 		}
 		const s = $state.snapshot(settings) as EffectSettings;
 		const key = cpuKey(s);
+		const first = cpuTimer === null; // just opened: start at once
 		cpuTimer = setTimeout(async () => {
 			const pixels = await computeCpu(s);
 			if (!pixels || !cpuSource || disposed || !previewOn) return;
@@ -174,7 +176,7 @@
 			if (!disposed && previewOn && cpuKey($state.snapshot(settings)) === key)
 				r.setActiveLayerTexturePreview(r.surfaces.getTexture(id));
 			r.surfaces.dispose(id);
-		}, cpuResult ? 0 : 150);
+		}, first || cpuResult ? 0 : 150);
 	}
 
 	async function applyCpu() {
@@ -298,7 +300,7 @@
 				><img src={SwitchIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 				{#if switcherOpen}
 					<EffectBrowserMenu
-						placement="down"
+						placement={$isMobile ? 'up' : 'down'}
 						ariaLabel="Replace {kindWord}"
 						isEnabled={() => true}
 						groups={isAdjustment ? adjustmentSwitcherGroups() : undefined}
