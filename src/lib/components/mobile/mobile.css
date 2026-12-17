@@ -848,3 +848,9 @@
 .m-dialog.docked .lv-actions button {
 	padding-inline: 10px;
 }
+
+/* Scrolled by finger: the bar only shows the position. */
+.mobile-shell ::-webkit-scrollbar {
+	width: 5px;
+	height: 5px;
+}

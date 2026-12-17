@@ -30,6 +30,8 @@
 	--text: #e7e9ee; /* ink */
 	--text-dim: #8d929c; /* ink-dim */
 	--text-faint: #5d626c; /* ink-faint */
+	/* Its own colour: the text greys get lighter in places (see-through panels). */
+	--scroll-thumb: #3d424b;
 	--accent: #2c6fe0;
 	--accent-soft: rgba(44, 111, 224, 0.16);
 	--accent-glow: #3c82ff;
@@ -58,11 +60,17 @@ body {
 	height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-	background: var(--text-faint);
+	background: var(--scroll-thumb);
 	border-radius: 5px;
 }
 ::-webkit-scrollbar-track {
 	background: transparent;
+}
+/* Firefox */
+@supports not selector(::-webkit-scrollbar) {
+	* {
+		scrollbar-color: var(--scroll-thumb) transparent;
+	}
 }
 
 /* ---- layout strips ---- */
