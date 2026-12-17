@@ -689,8 +689,8 @@
 	position: absolute;
 	left: 100%;
 	bottom: calc(16px + env(safe-area-inset-bottom));
-	width: 34px;
-	height: 72px;
+	width: 56px;
+	height: 56px;
 	display: grid;
 	place-items: center;
 	background: rgba(14, 16, 20, 0.72);
@@ -702,8 +702,8 @@
 	left: calc(100% + env(safe-area-inset-left));
 }
 .m-fold img {
-	width: 24px;
-	height: 24px;
+	width: 30px;
+	height: 30px;
 	filter: invert(1);
 	transition: transform 0.2s;
 }
