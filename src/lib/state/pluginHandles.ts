@@ -8,6 +8,7 @@ export interface PluginHandles {
 	points: { x: number; y: number }[];
 	/** Lines between two points (indices). */
 	lines: [number, number][];
-	move: (index: number, x: number, y: number, done: boolean) => void;
+	/** Tells the script; resolves once it has answered with its new points. */
+	move: (index: number, x: number, y: number, done: boolean) => Promise<void>;
 }
 export const pluginHandles = writable<PluginHandles | null>(null);

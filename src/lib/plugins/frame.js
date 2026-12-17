@@ -161,8 +161,13 @@
 		} else if (data.t === 'reset') {
 			Object.assign(paint.values, data.values);
 			emit('reset');
-		} else if (data.t === 'move') onMove?.(data.index, { x: data.x, y: data.y }, data.done);
-		else if (data.t === 'image') {
+		} else if (data.t === 'move') {
+			try {
+				onMove?.(data.index, { x: data.x, y: data.y }, data.done);
+			} finally {
+				send({ t: 'moved' });
+			}
+		} else if (data.t === 'image') {
 			const job = waiting.get(data.id);
 			waiting.delete(data.id);
 			if (data.error) job?.reject(new Error(data.error));

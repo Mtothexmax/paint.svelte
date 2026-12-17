@@ -36,6 +36,7 @@ const MAX_SAVED = 200_000;
 const MAX_DATA = 1024;
 
 type Json = Record<string, unknown>;
+type Move = { index: number; x: number; y: number; done: boolean; answered: () => void };
 type Step = { effect: ResolvedEffect; settings: EffectSettings };
 type Result =
 	| { kind: 'none' }
@@ -169,6 +170,8 @@ export class PluginSession {
 	private port: MessagePort | null = null;
 	private readonly params: EffectParam[];
 	private timer = 0;
+	/** Moves of points for the script; the first one is with it right now. */
+	private moves: Move[] = [];
 
 	constructor(
 		private readonly base: ResolvedEffect,
@@ -287,6 +290,9 @@ export class PluginSession {
 				return this.sendImage(m.id, finite(m.maxSize) ? m.maxSize : 0);
 			case 'handles':
 				return this.showHandles(m.points, m.lines);
+			case 'moved':
+				this.moves.shift()?.answered();
+				return this.sendMove();
 			case 'save':
 				if (typeof m.json !== 'string' || m.json.length > MAX_SAVED) throw new Error('paint.save: that is too much to keep.');
 				return saveSettings(this.storage, { json: m.json });
@@ -332,7 +338,27 @@ export class PluginSession {
 			.slice(0, MAX_HANDLES * 4)
 			.filter((l: unknown): l is [number, number] => Array.isArray(l) && !!points[l[0]] && !!points[l[1]]);
 		pluginHandles.set(
-			points.length ? { points, lines, move: (index, x, y, done) => this.port?.postMessage({ t: 'move', index, x, y, done }) } : null
+			points.length ? { points, lines, move: (index, x, y, done) => this.move(index, x, y, done) } : null
 		);
+	}
+
+	/** A mouse reports faster than a script may calculate: one move at a time
+	 * goes to it, and of those waiting in a drag only the newest counts. */
+	private move(index: number, x: number, y: number, done: boolean): Promise<void> {
+		return new Promise((answered) => {
+			const move = { index, x, y, done, answered };
+			const last = this.moves.length - 1;
+			const waiting = this.moves[last];
+			if (last > 0 && waiting.index === index && !waiting.done) {
+				waiting.answered();
+				this.moves[last] = move;
+			} else if (this.moves.push(move) === 1) this.sendMove();
+		});
+	}
+
+	private sendMove(): void {
+		if (!this.moves.length) return;
+		const { index, x, y, done } = this.moves[0];
+		this.port?.postMessage({ t: 'move', index, x, y, done });
 	}
 }

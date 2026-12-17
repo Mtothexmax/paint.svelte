@@ -10,7 +10,7 @@
 	let view = $state.raw<ViewState | null>(null);
 	let root: HTMLDivElement;
 	let drag: { index: number; pointer: number; dx: number; dy: number } | null = null;
-	/** The dragged point, shown at once without waiting for the plugin. */
+	/** The moved point, shown at once and until the plugin has answered. */
 	let held = $state.raw<{ index: number; x: number; y: number } | null>(null);
 
 	// The view changes from many places (zoom, pan, resize, commands): this
@@ -58,26 +58,27 @@
 		e.stopPropagation();
 		const at = local(e);
 		const p = done && held ? held : screenToImage(view, at.x + drag.dx, at.y + drag.dy);
-		held = { index: drag.index, x: p.x, y: p.y };
-		$pluginHandles?.move(drag.index, p.x, p.y, done);
+		void show(drag.index, p.x, p.y, done);
 		if (done) drag = null;
 	}
 
-	// The plugin answered: from now on its position counts.
-	$effect(() => {
-		void $pluginHandles;
-		if (!drag) held = null;
-	});
+	async function show(index: number, x: number, y: number, done: boolean): Promise<void> {
+		const mine = { index, x, y };
+		held = mine;
+		await $pluginHandles?.move(index, x, y, done);
+		// From now on the plugin's position counts, unless the point moved on.
+		if (done && held === mine) held = null;
+	}
 
 	const STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 	function key(e: KeyboardEvent, index: number): void {
 		const step = STEPS[e.key];
-		const p = $pluginHandles?.points[index];
+		const p = held?.index === index ? held : $pluginHandles?.points[index];
 		if (!step || !p) return;
 		e.preventDefault();
 		e.stopPropagation();
 		const by = e.shiftKey ? 10 : 1;
-		$pluginHandles?.move(index, p.x + step[0] * by, p.y + step[1] * by, true);
+		void show(index, p.x + step[0] * by, p.y + step[1] * by, true);
 	}
 </script>
 
