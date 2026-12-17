@@ -387,7 +387,7 @@
 <svelte:window onkeydown={onEnterKey} />
 
 {#if def}
-	<MovableDialog title="Levels Adjustment" onClose={cancel} width={680}>
+	<MovableDialog title="Levels Adjustment" onClose={cancel} width={680} dock>
 		{#snippet titleLeft()}
 			<span class="filter-switcher">
 				<button

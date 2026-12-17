@@ -129,7 +129,7 @@
 <svelte:window onkeydown={onEnterKey} />
 
 {#if def}
-	<MovableDialog title={`${def.label} — Layer Effect`} onClose={cancel} width={380}>
+	<MovableDialog title={`${def.label} — Layer Effect`} onClose={cancel} width={380} dock>
 		{#each def.params as param (param.key)}
 			{#if param.kind === 'color'}
 				<EffectColorRow

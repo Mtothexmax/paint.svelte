@@ -286,7 +286,7 @@
 <svelte:window onkeydown={onEnterKey} />
 
 {#if def}
-	<MovableDialog title={def.label} onClose={cancel} width={def.script?.width ?? 380} low={!!session}>
+	<MovableDialog title={def.label} onClose={cancel} width={def.script?.width ?? 380} low={!!session} dock>
 		{#snippet titleLeft()}
 			<span class="filter-switcher">
 				<button

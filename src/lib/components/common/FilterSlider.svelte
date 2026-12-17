@@ -53,6 +53,10 @@
 	/** Timestamp of the last track press — a quick second press belongs to a
 	 * double-click (reset) and must not jump the value first. */
 	let lastDownTime = 0;
+	/** Value at the press: restored when the touch turns out to be a scroll. */
+	let startValue = 0;
+	/** A finger is down but has not moved yet (tap, drag or scroll). */
+	let touchWaits = false;
 
 	const range = $derived(max - min);
 	const ratio = $derived(range <= 0 ? 0 : Math.max(0, Math.min(1, (value - min) / range)));
@@ -141,19 +145,26 @@
 		} catch {
 			/* ignore */
 		}
-		setFromClientX(e.clientX, false, e.altKey);
+		startValue = value;
+		touchWaits = e.pointerType === 'touch';
+		if (!touchWaits) setFromClientX(e.clientX, false, e.altKey);
 	}
 	function onTrackMove(e: PointerEvent): void {
 		if (!dragging || !trackEl?.hasPointerCapture(e.pointerId)) return;
+		touchWaits = false;
 		setFromClientX(e.clientX, false, e.altKey);
 		if (!dragNotified) {
 			dragNotified = true;
 			ondragchange?.(true);
 		}
 	}
-	function onTrackUp(): void {
+	function onTrackUp(e: PointerEvent): void {
 		if (!dragging) return;
 		dragging = false;
+		const cancelled = e.type === 'pointercancel';
+		if (cancelled && touchWaits) return; // scrolled: nothing was changed
+		if (cancelled) setValue(startValue, false);
+		else if (touchWaits) setFromClientX(e.clientX, false, e.altKey);
 		if (dragNotified) {
 			dragNotified = false;
 			ondragchange?.(false);

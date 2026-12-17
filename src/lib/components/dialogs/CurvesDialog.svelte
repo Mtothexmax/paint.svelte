@@ -237,7 +237,7 @@
 
 <svelte:window onkeydown={onEnterKey} />
 
-<MovableDialog title="Curves" onClose={cancel} width={420}>
+<MovableDialog title="Curves" onClose={cancel} width={420} dock>
 	{#snippet titleLeft()}
 		<span class="filter-switcher">
 			<button

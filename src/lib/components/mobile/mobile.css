@@ -642,3 +642,134 @@
 .mobile-shell .m-dialog {
 	max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
 }
+
+/* ---- effect windows on a phone: a see-through panel at the left edge ----
+   The picture stays visible behind it (no blur: that would hide the effect),
+   and the one button on its edge folds it away completely. */
+.m-dialog.docked {
+	/* readable on any picture */
+	--text-dim: #dde1e8;
+	--text-faint: #c3c8d1;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: calc(min(280px, 78vw) + env(safe-area-inset-left));
+	max-width: none;
+	padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+	background: rgba(14, 16, 20, 0.45);
+	border-width: 0 1px 0 0;
+	border-color: rgba(255, 255, 255, 0.14);
+	border-radius: 0;
+	box-shadow: none;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+	transition: transform 0.2s ease-out;
+}
+.m-dialog.docked::after {
+	display: none;
+}
+/* A transform only while folded: it would move the colour pop-ups. */
+.m-dialog.docked.folded {
+	transform: translateX(-100%);
+}
+.m-dialog.docked > :not(.m-fold) {
+	transition: visibility 0.2s;
+}
+.m-dialog.docked.folded > :not(.m-fold) {
+	visibility: hidden;
+}
+.m-dialog.docked > .m-fold {
+	position: absolute;
+	left: 100%;
+	top: 50%;
+	width: 34px;
+	height: 72px;
+	margin-top: -36px;
+	display: grid;
+	place-items: center;
+	background: rgba(14, 16, 20, 0.72);
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	border-left: 0;
+	border-radius: 0 12px 12px 0;
+}
+.m-dialog.docked.folded > .m-fold {
+	left: calc(100% + env(safe-area-inset-left));
+}
+.m-fold img {
+	width: 24px;
+	height: 24px;
+	filter: invert(1);
+	transition: transform 0.2s;
+}
+.folded > .m-fold img {
+	transform: rotate(180deg);
+}
+.m-dialog.docked .m-title {
+	flex: none;
+	min-height: 48px;
+	padding: 6px 12px;
+	background: none;
+	border-color: rgba(255, 255, 255, 0.1);
+	border-radius: 0;
+	box-shadow: none;
+	font-size: 14px;
+	cursor: default;
+}
+/* Cancel closes; the menu on the left changes the effect. */
+.m-dialog.docked .m-title :is(.m-title-right, .m-close) {
+	display: none;
+}
+.m-dialog.docked .m-title-left .m-menu-btn {
+	width: 36px;
+	height: 36px;
+}
+.m-dialog.docked .m-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 14px 12px;
+	gap: 16px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	background: none;
+}
+.m-dialog.docked .fsl-track {
+	/* up / down scrolls the list, sideways sets the value */
+	touch-action: pan-y;
+	height: 28px;
+}
+.m-dialog.docked .fsl-track:not(.has-grad) .fsl-well {
+	background: rgba(0, 0, 0, 0.45);
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.m-dialog.docked .fsl-track:not(.has-grad) .fsl-fill {
+	opacity: 0.7;
+}
+.m-dialog.docked .m-footer {
+	flex: none;
+	flex-wrap: wrap;
+	padding: 10px 12px;
+	background: none;
+	border-color: rgba(255, 255, 255, 0.1);
+	border-radius: 0;
+	box-shadow: none;
+}
+.m-dialog.docked .m-footer button {
+	min-height: 40px;
+}
+/* Nothing to paint with meanwhile: the bars make room for the picture. */
+.mobile-shell:has(.m-dialog.docked) :is(.options-strip, .m-tools, .m-top, .m-fab-col, .m-zoom-badge) {
+	visibility: hidden;
+}
+/* Levels: input above output instead of side by side. */
+.m-dialog.docked .lv-main {
+	flex-wrap: wrap;
+	gap: 18px 10px;
+}
+.m-dialog.docked .lv-hist {
+	width: 106px;
+}
+.m-dialog.docked .lv-actions {
+	gap: 6px;
+}
+.m-dialog.docked .lv-actions button {
+	padding-inline: 10px;
+}

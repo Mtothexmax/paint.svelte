@@ -5,6 +5,8 @@
 	// saved position keeps it where the user put it instead of
 	// re-centering every time. Dimensions may still vary per filter.
 	let savedPos: { x: number; y: number } | null = null;
+	/** Docked windows (phone): folded state, kept while stepping through effects. */
+	let savedFolded = false;
 </script>
 
 <script lang="ts">
@@ -13,6 +15,8 @@
 	// button, optional close via Esc. Non-modal → the canvas stays interactive.
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
+	import { isMobile } from '../../state/mobile';
+	import FoldIcon from '@material-symbols/svg-400/rounded/keyboard_arrow_left.svg';
 	import CloseIcon from '@material-symbols/svg-400/rounded/close.svg';
 
 	interface Props {
@@ -32,8 +36,17 @@
 		footerLeft?: Snippet;
 		/** On a phone, open at the bottom: the picture above stays reachable. */
 		low?: boolean;
+		/** On a phone: a see-through panel at the left edge with one button
+		 * that folds it away, instead of a window to drag (effects, adjustments). */
+		dock?: boolean;
 	}
-	let { title, onClose, width = 380, children, actions, titleLeft, titleRight, footerLeft, low = false }: Props = $props();
+	let { title, onClose, width = 380, children, actions, titleLeft, titleRight, footerLeft, low = false, dock = false }: Props = $props();
+
+	const docked = $derived(dock && $isMobile);
+	let folded = $state(savedFolded);
+	function fold(value: boolean) {
+		folded = savedFolded = value;
+	}
 
 	let pos = $state(savedPos ?? { x: 120, y: 80 });
 	let dialogEl: HTMLDivElement | undefined = $state();
@@ -47,6 +60,7 @@
 		// looks dead — while Cancel (in the footer, outside the capture) works.
 		// Leave the gesture alone when it starts on an interactive element.
 		if ((e.target as HTMLElement | null)?.closest('button, a, input, select, textarea')) return;
+		if (docked) return;
 		dragging = true;
 		dragOff = { x: e.clientX - pos.x, y: e.clientY - pos.y };
 		(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -119,7 +133,9 @@
 <div
 	bind:this={dialogEl}
 	class="m-dialog"
-	style="left:{pos.x}px; top:{pos.y}px; width:{width}px;"
+	class:docked
+	class:folded={docked && folded}
+	style={docked ? undefined : `left:${pos.x}px; top:${pos.y}px; width:${width}px;`}
 	role="dialog"
 	aria-modal="false"
 	aria-label={title}
@@ -143,5 +159,12 @@
 			{#if footerLeft}<span class="m-footer-start">{@render footerLeft()}</span>{/if}
 			{@render actions()}
 		</div>
+	{/if}
+	{#if docked}
+		<button
+			class="m-fold"
+			aria-label={folded ? 'Show settings' : 'Hide settings'}
+			aria-expanded={!folded}
+			onclick={() => fold(!folded)}><img src={FoldIcon} alt="" draggable="false" /></button>
 	{/if}
 </div>
