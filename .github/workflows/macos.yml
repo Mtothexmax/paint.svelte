@@ -1,0 +1,40 @@
+# The macOS part of release.yml: one universal app (Apple Silicon + Intel),
+# uploaded to the release of `tag`. Any Mac runner can build it.
+name: macOS build
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tagName: ${{ inputs.tag }}
+          releaseName: Paint ${{ inputs.tag }}
+          args: --target universal-apple-darwin

@@ -54,11 +54,7 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            args: ''
           - os: ubuntu-22.04
-            args: ''
-          - os: macos-latest
-            args: '--target universal-apple-darwin'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -67,8 +63,6 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ startsWith(matrix.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
@@ -85,7 +79,6 @@ jobs:
         with:
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: Paint ${{ needs.prepare.outputs.tag }}
-          args: ${{ matrix.args }}
       # Microsoft Store: an MSIX of the same Paint.svelte.exe (the Store signs MSIX
       # uploads itself). Identity values: Partner Center → Product management
       # → Product identity (Store ID 9PHP2402MSN9).
@@ -102,6 +95,23 @@ jobs:
           if (-not $env:MSIX_IDENTITY_NAME) { Write-Host '::notice::MSIX identity not set yet - skipping the Store package'; exit 0 }
           ./scripts/build-msix.ps1 -IdentityName $env:MSIX_IDENTITY_NAME -Publisher $env:MSIX_PUBLISHER -PublisherDisplayName $env:MSIX_PUBLISHER_DISPLAY_NAME
           gh release upload $env:TAG (Get-Item dist/msix/*.msix).FullName --clobber
+
+  macos:
+    needs: prepare
+    uses: ./.github/workflows/macos.yml
+    with:
+      runner: macos-latest
+      tag: ${{ needs.prepare.outputs.tag }}
+
+  # GitHub drops a job when no ARM Mac is free within 15 minutes ("The job was
+  # not acquired by Runner"). Then build the same universal app on an Intel Mac.
+  macos-intel:
+    needs: [prepare, macos]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.macos.result != 'success' }}
+    uses: ./.github/workflows/macos.yml
+    with:
+      runner: macos-26-intel
+      tag: ${{ needs.prepare.outputs.tag }}
 
   android:
     needs: prepare
