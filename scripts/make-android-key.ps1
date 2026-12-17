@@ -1,16 +1,19 @@
-# Makes the one key every Android release is signed with, and helps to store it
-# as secrets on GitHub (see .github/workflows/release.yml). Android only
+# Makes the one key every Android release is signed with, and stores it as
+# secrets on GitHub (see .github/workflows/release.yml). Android only
 # installs an update that has the same key as the installed app.
 #
 #   .\scripts\make-android-key.ps1
 #
 # The key and its password stay in a folder outside the project. KEEP A COPY:
 # without them no update for installed apps can be made any more. Run again, it
-# keeps the existing key and only copies the values once more.
+# keeps the existing key and only stores the values once more.
+#
+# Needs GitHub's own program gh: installed with winget when it is missing, and
+# signed in once in the browser.
 param(
 	[string]$Folder = (Join-Path $env:USERPROFILE 'paint-android-key'),
 	[string]$Repository = 'Mtothexmax/paint.svelte',
-	# Only make the key: no clipboard, no browser.
+	# Only make the key, do not store it on GitHub.
 	[switch]$KeyOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -52,21 +55,40 @@ if (Test-Path $key) {
 }
 if ($KeyOnly) { return }
 
-Start-Process "https://github.com/$Repository/settings/secrets/actions/new"
+function Find-Gh {
+	$found = Get-Command gh -ErrorAction SilentlyContinue
+	if ($found) { return $found.Source }
+	# Just installed: not in the PATH of this window yet.
+	$installed = Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe'
+	if (Test-Path $installed) { return $installed }
+}
+$gh = Find-Gh
+if (-not $gh) {
+	Write-Host 'Installing the GitHub program gh ...'
+	winget install --id GitHub.cli --exact --source winget
+	$gh = Find-Gh
+	if (-not $gh) { throw 'gh was not installed. The key is made; run this script again to store it.' }
+}
+
+# gh writes to stderr, which must not count as an error here.
+$ErrorActionPreference = 'Continue'
+& $gh auth status --hostname github.com 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+	& $gh auth login --hostname github.com --git-protocol https --web
+	if ($LASTEXITCODE -ne 0) { throw 'Not signed in to GitHub. The key is made; run this script again to store it.' }
+}
+
+# Through the pipe, so no value shows up in a command line. Without a BOM.
+$OutputEncoding = New-Object Text.ASCIIEncoding
 $secrets = [ordered]@{
 	ANDROID_KEYSTORE_BASE64   = [Convert]::ToBase64String([IO.File]::ReadAllBytes($key))
 	ANDROID_KEYSTORE_PASSWORD = [IO.File]::ReadAllText($passwordFile).Trim()
 	ANDROID_KEY_ALIAS         = $alias
 }
-Write-Host ''
-Write-Host 'GitHub opens in the browser. Make three secrets there ("New repository secret"):'
 foreach ($name in $secrets.Keys) {
-	Set-Clipboard $secrets[$name]
-	Write-Host ''
-	Write-Host "  Name:   $name"
-	Write-Host '  Secret: is in the clipboard, paste it with Ctrl+V'
-	Read-Host '  Saved on GitHub? Then press Enter' | Out-Null
+	$secrets[$name] | & $gh secret set $name --repo $Repository
+	if ($LASTEXITCODE -ne 0) { throw "GitHub did not take $name. Run this script again." }
 }
-Set-Clipboard ' '
 Write-Host ''
 Write-Host 'Done. The next release build signs the Android app with this key.'
+Write-Host "Now copy the folder $Folder to a safe place (USB stick, password manager)."
