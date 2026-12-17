@@ -827,9 +827,20 @@
 .m-dialog.docked .m-footer button {
 	min-height: 40px;
 }
-/* Nothing to paint with meanwhile: the bars make room for the picture. */
+/* Nothing to paint with meanwhile: the picture gets the whole screen, behind
+   the panel too. The bars are taken out of the layout but not `display: none`,
+   which would lose how far the tool row was scrolled. */
 .mobile-shell:has(.m-dialog.docked) :is(.options-strip, .m-tools, .m-top, .m-fab-col, .m-zoom-badge) {
 	visibility: hidden;
+}
+.mobile-shell:has(.m-dialog.docked) > :is(.options-strip, .m-tools, .m-top) {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+.mobile-shell:has(.m-dialog.docked) {
+	padding: 0;
 }
 /* Levels: input above output instead of side by side. */
 .m-dialog.docked .lv-main {

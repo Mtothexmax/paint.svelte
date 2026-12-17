@@ -6,6 +6,7 @@
 	// - MenuBar passes an onPick that runs the APPLIED (destructive) command.
 	import { onMount } from 'svelte';
 	import { effectCatalog } from '../../effects';
+	import { isMobile } from '../../state/mobile';
 
 	/** One pickable row. Effects satisfy this, but so does any command
 	 * (Adjustments → Standard / AI use command ids here). */
@@ -286,8 +287,9 @@
 
 	// Focus the filter once the menu is revealed (it is visibility:hidden
 	// until the fitted width lands, and hidden elements can't take focus).
+	// Not on a phone: that would open the keyboard over the list.
 	$effect(() => {
-		if (ready) searchEl?.focus({ preventScroll: true });
+		if (ready && !$isMobile) searchEl?.focus({ preventScroll: true });
 	});
 
 	onMount(() => {
