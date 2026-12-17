@@ -34,10 +34,11 @@ export interface EffectParam {
 	 * `settings[keyY]`; 'angle' renders an AnglePicker (dial) bound to
 	 * `settings[key]`; 'select' renders a dropdown over `options`, storing the
 	 * chosen option's numeric value in `settings[key]`; 'tabs' is the same over a
-	 * row of tab buttons (for a mode switch at the top of the window). min/max/
+	 * row of tab buttons (for a mode switch at the top of the window); 'text'
+	 * (plugins only) is a text field and stores a string. min/max/
 	 * step are ignored for 'color', 'checkbox', 'select' and 'tabs'.
 	 */
-	kind?: 'slider' | 'color' | 'checkbox' | 'xy' | 'angle' | 'select' | 'tabs';
+	kind?: 'slider' | 'color' | 'checkbox' | 'xy' | 'angle' | 'select' | 'tabs' | 'text';
 	/**
 	 * (select only) The choices, in order. `value` is what lands in
 	 * `settings[key]`; `label` is what the dropdown shows. Use a select for a
@@ -168,4 +169,6 @@ export interface ResolvedEffect extends EffectDefinition {
 	menu: string;
 	/** Settings object where every param is at its default. */
 	defaults: EffectSettings;
+	/** Name of the plugin this effect comes from (built-in: absent). */
+	plugin?: string;
 }

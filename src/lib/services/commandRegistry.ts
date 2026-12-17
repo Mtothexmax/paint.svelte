@@ -25,6 +25,10 @@ class CommandRegistry {
 		for (const def of defs) this.register(def);
 	}
 
+	unregister(id: string): void {
+		this.map.delete(id);
+	}
+
 	get(id: string): CommandDef | undefined {
 		return this.map.get(id);
 	}

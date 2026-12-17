@@ -194,6 +194,13 @@ function samePath(a: string, b: string): boolean {
  * file on disk `files[i]` came from (desktop app), if known. */
 export async function openFiles(fileList: FileList | File[], paths?: (string | null)[]): Promise<void> {
 	const files = Array.from(fileList);
+	const isPlugin = files.map((f) => /\.paintjs$/i.test(f.name));
+	if (isPlugin.includes(true)) {
+		// Plugins are offered for installing; images among them still open.
+		await openFiles(files.filter((_, i) => !isPlugin[i]), paths?.filter((_, i) => !isPlugin[i]));
+		const { offerPlugins } = await import('../plugins/pluginService');
+		return offerPlugins(files.filter((_, i) => isPlugin[i]));
+	}
 	if (!files.length) return;
 	let ok = 0;
 	let failed = 0;

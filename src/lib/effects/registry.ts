@@ -43,16 +43,22 @@ export interface EffectCatalog {
 	byId: ReadonlyMap<string, ResolvedEffect>;
 }
 
+/** Submenu titles match regardless of case (plugins name their own). */
 const menuKey = (label: string) => label.toLowerCase().replace(/[^a-z]/g, '');
 
 function buildCatalog(resolved: ResolvedEffect[]): EffectCatalog {
 	const effects = [...resolved].sort((a, b) => a.label.localeCompare(b.label));
 	const groups = new Map<string, ResolvedEffect[]>();
+	const titles = new Map(effects.filter((e) => !e.plugin).map((e) => [menuKey(e.menu), e.menu]));
 	for (const e of effects) {
 		if (NOT_EFFECTS.has(e.menu)) continue;
-		const list = groups.get(e.menu) ?? [];
+		// Built-in spelling of the title first, else the first plugin's.
+		const key = menuKey(e.menu) || e.menu;
+		const label = titles.get(key) ?? e.menu;
+		titles.set(key, label);
+		const list = groups.get(label) ?? [];
 		list.push(e);
-		groups.set(e.menu, list);
+		groups.set(label, list);
 	}
 	const rank = (label: string) => {
 		const i = MENU_ORDER.indexOf(menuKey(label));
@@ -74,29 +80,51 @@ let current: EffectCatalog | null = null;
 let loading: Promise<EffectCatalog> | null = null;
 const store = writable<EffectCatalog | null>(null);
 const readyHooks: ((catalog: EffectCatalog) => void)[] = [];
+let builtIn: ResolvedEffect[] = [];
 
 /**
  * Runs `hook` with the catalog once it has loaded (immediately if it already
- * has) — BEFORE `effectCatalog` subscribers are notified, so e.g. the effect
- * commands exist by the time menus rebuild from the store.
+ * has) and again whenever plugins change it — BEFORE `effectCatalog`
+ * subscribers are notified, so e.g. the effect commands exist by the time
+ * menus rebuild from the store.
  */
 export function onEffectsLoaded(hook: (catalog: EffectCatalog) => void): void {
+	readyHooks.push(hook);
 	if (current) hook(current);
-	else readyHooks.push(hook);
 }
 
 /** The loaded catalog (null until `loadEffects()` has resolved). */
 export const effectCatalog: Readable<EffectCatalog | null> = { subscribe: store.subscribe };
 
+function publish(plugins: ResolvedEffect[]): EffectCatalog {
+	const catalog = buildCatalog([...builtIn, ...plugins]);
+	current = catalog;
+	for (const hook of readyHooks) hook(catalog);
+	store.set(catalog);
+	return catalog;
+}
+
+/** Installed plugins' effects. Never holds up or breaks the built-in ones. */
+function loadPlugins(): Promise<ResolvedEffect[]> {
+	const late = new Promise<ResolvedEffect[]>((resolve) => setTimeout(() => resolve([]), 3000));
+	const found = import('../plugins/pluginService').then((m) => m.loadPluginEffects());
+	return Promise.race([found, late]).catch((err) => {
+		console.error('[plugins] not loaded:', err);
+		return [];
+	});
+}
+
+/** Swaps the plugin part of the catalog (plugin installed, removed, …). */
+export function setPluginEffects(plugins: ResolvedEffect[]): void {
+	if (current) publish(plugins);
+}
+
 /** Loads the effect definitions once; later calls return the same promise. */
 export function loadEffects(): Promise<EffectCatalog> {
-	loading ??= import('./catalog').then(
-		(m) => {
-			const catalog = buildCatalog(m.resolveEffects());
-			current = catalog;
-			for (const hook of readyHooks.splice(0)) hook(catalog);
-			store.set(catalog);
-			return catalog;
+	loading ??= Promise.all([import('./catalog'), loadPlugins()]).then(
+		([m, plugins]) => {
+			builtIn = m.resolveEffects();
+			return publish(plugins);
 		},
 		(err) => {
 			loading = null; // allow a retry (e.g. a flaky network on first load)

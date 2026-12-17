@@ -74,7 +74,8 @@
 			return;
 		}
 		if (!savedPos) {
-			pos.x = Math.round((window.innerWidth - width) / 2);
+			// On a phone the window is narrower than `width` (mobile.css).
+			pos.x = Math.max(8, Math.round((window.innerWidth - width) / 2));
 			pos.y = Math.max(24, Math.round((window.innerHeight - 420) / 2));
 		} else {
 			// Restore last position, clamped into the current viewport
@@ -84,14 +85,20 @@
 		}
 	});
 	// Tall dialogs: keep the footer buttons on screen (the default spot
-	// assumes ~420 px of height). Runs once the element exists.
+	// assumes ~420 px of height) — also when the content grows later, e.g. on
+	// another tab of the settings.
 	$effect(() => {
 		const el = dialogEl;
 		if (!el || typeof window === 'undefined') return;
-		untrack(() => {
-			const h = el.offsetHeight;
-			if (h && pos.y + h > window.innerHeight - 8) pos.y = Math.max(8, window.innerHeight - h - 8);
-		});
+		const fit = () =>
+			untrack(() => {
+				const h = el.offsetHeight;
+				if (h && pos.y + h > window.innerHeight - 8) pos.y = Math.max(8, window.innerHeight - h - 8);
+			});
+		fit();
+		const observer = new ResizeObserver(fit);
+		observer.observe(el);
+		return () => observer.disconnect();
 	});
 	$effect(() => {
 		const onKey = (e: KeyboardEvent) => {

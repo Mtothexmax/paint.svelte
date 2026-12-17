@@ -31,7 +31,8 @@ import { copySelection, cutSelection, copyImage, pasteFromClipboard } from './cl
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
 import { cropToSelection } from '../render/crop';
 import { turnImage, type ImageTurn } from '../render/resize';
-import { onEffectsLoaded, type EffectCatalog } from '../effects';
+import { rememberLastApplied } from '../state/repeat';
+import { applyEffect, onEffectsLoaded, type EffectCatalog, type ResolvedEffect } from '../effects';
 
 function setStatusZoom(view: ViewState): void {
 	statusBar.update((s) => ({ ...s, zoomPct: Math.round(view.zoom * 100) }));
@@ -540,23 +541,34 @@ export { closeDialog };
 export type { NewCanvasRequest } from './fileService';
 export { createNewDocument };
 
+function runEffectNow(effect: ResolvedEffect): void {
+	const apply = () => void applyEffect(getEditorRenderer(), effect, effect.defaults);
+	apply();
+	rememberLastApplied({ menu: effect.menu === 'Adjustments' ? 'adjustments' : 'effects', name: effect.label, effectId: effect.id, apply });
+}
+
 /**
  * Registers one `effects.<id>` command per effect of the (lazily loaded)
  * catalog — every file under src/lib/effects/<menu>/ becomes a command
  * automatically. Adjustments live in the catalog too but surface in their own
  * top-level menu (menuService.ts). Effects with a `dialog` override open their
- * custom dialog instead of the generic slider sheet.
+ * custom dialog instead of the generic slider sheet. Runs again whenever
+ * plugins are installed or removed.
  */
 function registerEffectCommands(catalog: EffectCatalog): void {
+	for (const { id } of commands.all()) if (id.startsWith('effects.plugin.')) commands.unregister(id);
 	commands.registerMany(
 		catalog.effects.map((effect) => ({
 			id: `effects.${effect.id}`,
 			label: effect.params.length ? `${effect.label}…` : effect.label,
-			run: () =>
+			run: () => {
+				// Plugin effects without settings run at once (like paint.js).
+				if (effect.plugin && !effect.params.length) return runEffectNow(effect);
 				openDialog(
 					(effect.dialog ?? 'effect') as NonNullable<import('./dialogService').DialogKind>,
 					effect.dialog ? undefined : { effectId: effect.id }
-				),
+				);
+			},
 			isEnabled: () => !!documentRegistry.active
 		}))
 	);

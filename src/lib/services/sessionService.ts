@@ -492,9 +492,10 @@ function sanitizeEffects(raw: unknown): LayerEffect[] | undefined {
 		const { id, settings, enabled } = e as { id: unknown; settings: unknown; enabled: unknown };
 		if (typeof id !== 'string') continue;
 		const def = effectById(id);
-		if (!def) continue;
+		// A switched-off plugin's effect stays: it works again with the plugin.
+		if (!def && !id.startsWith('plugin.')) continue;
 		if (!settings || typeof settings !== 'object' || Array.isArray(settings)) continue;
-		const clean: Record<string, number> = { ...def.defaults };
+		const clean: Record<string, number> = { ...def?.defaults };
 		for (const [k, v] of Object.entries(settings)) {
 			if (typeof v === 'number' && Number.isFinite(v)) clean[k] = v;
 		}

@@ -1,9 +1,10 @@
 <script lang="ts">
 	// Layer: components. File ▸ Settings: tabs down the left side —
-	// General (layout, checkerboard), Privacy (the privacy policy) and
+	// General (layout, checkerboard), Plugins, Privacy (the privacy policy) and
 	// About (version, links, licence).
 	import { base } from '$app/paths';
 	import MovableDialog from '../common/MovableDialog.svelte';
+	import PluginSettings from './PluginSettings.svelte';
 	import SegButton from '../common/SegButton.svelte';
 	import { closeDialog } from '../../services/dialogService';
 	import { commands } from '../../services/commandRegistry';
@@ -13,9 +14,10 @@
 	import { isDesktopApp } from '../../platform/desktopFiles';
 	import favicon from '$lib/assets/favicon.svg';
 
-	type Tab = 'general' | 'privacy' | 'about';
+	type Tab = 'general' | 'plugins' | 'privacy' | 'about';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'general', label: 'General' },
+		{ id: 'plugins', label: 'Plugins' },
 		{ id: 'privacy', label: 'Privacy' },
 		{ id: 'about', label: 'About' }
 	];
@@ -63,6 +65,8 @@
 					<SegButton on={$checkerTheme === 'dark'} onclick={() => setChecker('dark')} label="Dark" />
 					<SegButton on={$checkerTheme === 'bright'} onclick={() => setChecker('bright')} label="Bright" />
 				</div>
+			{:else if tab === 'plugins'}
+				<PluginSettings />
 			{:else if tab === 'privacy'}
 				<iframe class="st-privacy" title="Privacy policy" src="{base}/privacy.html"></iframe>
 			{:else}
@@ -191,5 +195,21 @@
 	}
 	.st-links a {
 		color: #6fb6ff;
+	}
+	/* Phones: sections above the page instead of beside it. */
+	@media (max-width: 560px) {
+		.st {
+			flex-direction: column;
+		}
+		.st-tabs {
+			flex: 0 0 auto;
+			flex-direction: row;
+			align-self: stretch;
+		}
+		.st-tab {
+			flex: 1 1 auto;
+			padding: 7px 6px;
+			text-align: center;
+		}
 	}
 </style>

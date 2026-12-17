@@ -7,7 +7,9 @@
 	import { onMount } from 'svelte';
 	import { documentRegistry, RegistryEvents } from '../../core/document/registry';
 	import type { LayerEffect } from '../../core/layers/Layer';
-	import { effectById } from '../../effects';
+	import { effectById, effectCatalog } from '../../effects';
+	import EffectIcon from '../common/EffectIcon.svelte';
+	import EffectSelect from '../common/EffectSelect.svelte';
 	import type { EffectSettings } from '../../effects';
 	import { getSettings, saveSettings } from '../../services/settingsService';
 	import FilterSlider from '../common/FilterSlider.svelte';
@@ -244,6 +246,14 @@
 	// --- add-effect flyout (shared FL-Studio-style browser, opens UPWARD).
 	// Picking adds a LIVE layer effect (see EffectBrowserMenu; the MenuBar
 	// uses the same browser to run APPLIED effects instead).
+	/** Only effects with a shader can stay live on a layer; the ones computed
+	 * on the CPU would show nothing here. */
+	const liveGroups = $derived(
+		($effectCatalog?.effectMenusWithEntries ?? [])
+			.map((g) => ({ ...g, effects: g.effects.filter((e) => !e.compute || e.usesCompute) }))
+			.filter((g) => g.effects.length)
+	);
+
 	function toggleAddMenu() {
 		addOpen = !addOpen;
 	}
@@ -297,6 +307,7 @@
 						anchorEl={addBtn}
 						placement="up"
 						ariaLabel="Add layer effect"
+						groups={liveGroups}
 						onPick={addEffect}
 					/>
 				{/if}
@@ -336,7 +347,7 @@
 							toggleEntry(i);
 						}}
 					/>
-					<span class="fx-item-ic">{effectById(eff.id)?.icon ?? ''}</span>
+					<span class="fx-item-ic"><EffectIcon icon={effectById(eff.id)?.icon} /></span>
 					<span class="fx-item-name">{effectById(eff.id)?.label ?? eff.id}</span>
 				</div>
 			{:else}
@@ -358,6 +369,15 @@
 						<EffectCheckbox
 							label={param.label}
 							bind:value={selectedEff.settings[param.key]}
+							oninput={pushSettings}
+							onCommit={commitSettings}
+						/>
+					{:else if param.kind === 'select'}
+						<EffectSelect
+							label={param.label}
+							bind:value={selectedEff.settings[param.key]}
+							options={param.options ?? []}
+							default={param.default}
 							oninput={pushSettings}
 							onCommit={commitSettings}
 						/>
