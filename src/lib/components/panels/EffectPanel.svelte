@@ -249,7 +249,7 @@
 	 * on the CPU would show nothing here. */
 	const liveGroups = $derived(
 		($effectCatalog?.effectMenusWithEntries ?? [])
-			.map((g) => ({ ...g, effects: g.effects.filter((e) => !e.compute || e.usesCompute) }))
+			.map((g) => ({ ...g, effects: g.effects.filter((e) => !e.script && (!e.compute || e.usesCompute)) }))
 			.filter((g) => g.effects.length)
 	);
 

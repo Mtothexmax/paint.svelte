@@ -31,12 +31,13 @@ function isEditableField(target: EventTarget | null): boolean {
 }
 
 /** Elements we must not steal focus from: real text entry, plus the controls
- * the user may still be operating with the keyboard (buttons, links, …). */
+ * the user may still be operating with the keyboard (buttons, links, a
+ * plugin's page, …). */
 function keepsFocus(node: Element | null): boolean {
 	if (!(node instanceof HTMLElement)) return false;
 	if (isEditableField(node)) return true;
 	const tag = node.tagName;
-	if (tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || tag === 'SUMMARY') return true;
+	if (tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || tag === 'SUMMARY' || tag === 'IFRAME') return true;
 	// Anything the page deliberately made tabbable is meant to hold focus.
 	return node.hasAttribute('tabindex');
 }

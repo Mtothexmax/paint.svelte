@@ -24,7 +24,7 @@
 		const input = document.createElement('input');
 		input.type = 'file';
 		// No filter on phones' file pickers: they do not know the extension.
-		if (!matchMedia('(pointer: coarse)').matches) input.accept = '.glsl';
+		if (!matchMedia('(pointer: coarse)').matches) input.accept = '.glsl,.js';
 		input.multiple = true;
 		input.onchange = () => void attempt(() => install([...(input.files ?? [])]));
 		input.click();
@@ -45,7 +45,7 @@
 
 <h2>Plugins</h2>
 <p class="pl-intro">
-	Plugins add effects to <b>Effects ▸ Plugins</b>. A plugin is one <code>.glsl</code> text file with a shader for the graphics card.
+	Plugins add effects to <b>Effects ▸ Plugins</b>. A plugin is one text file: a shader (<code>.glsl</code>) or a script with its own window (<code>.js</code>).
 	<a href="https://github.com/Mtothexmax/paint.svelte/blob/main/PLUGINS.md" target="_blank" rel="noopener noreferrer">How to write one</a>
 </p>
 <button class="btn-primary" disabled={busy} onclick={pick}>{busy ? 'Working…' : 'Install plugin…'}</button>
@@ -71,7 +71,7 @@
 				<button class="btn-secondary pl-remove" disabled={busy} onclick={() => void attempt(() => removePlugin(p.id))}>Remove</button>
 			</div>
 			<p class="pl-meta">
-				Version {p.version}{#if p.author}{' · '}{p.author}{/if}{#if p.license}{' · '}{p.license}{/if}
+				{p.script === null ? 'Shader' : 'Script'} · Version {p.version}{#if p.author}{' · '}{p.author}{/if}{#if p.license}{' · '}{p.license}{/if}
 				{#if p.website}· <a href={p.website} target="_blank" rel="noopener noreferrer">Website</a>{/if}
 			</p>
 			{#if p.description}<p class="pl-desc">{p.description}</p>{/if}
@@ -81,8 +81,8 @@
 	{/each}
 </ul>
 <p class="pl-foot">
-	A plugin can change the picture, but reach neither files nor the internet. A very heavy one can make the app stutter; remove
-	it here.
+	Plugins run shut off from your files and the internet. Still, install scripts only from people you trust. A very heavy plugin
+	can make the app stutter; remove it here.
 </p>
 
 <style>

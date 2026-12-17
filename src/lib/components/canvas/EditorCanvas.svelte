@@ -95,6 +95,8 @@
 	import ColorProbeHud from './ColorProbeHud.svelte';
 	import ShapePreview from './ShapePreview.svelte';
 	import LinePreview from './LinePreview.svelte';
+	import PluginHandles from './PluginHandles.svelte';
+	import { pluginHandles } from '../../state/pluginHandles';
 	import { handleKeyDown, handleKeyUp, isTextTarget, type KeyApi } from './keyboard';
 	import {
 		handleEndPointer,
@@ -524,7 +526,7 @@ let zoomRightHeld = $state(false);
 
 	const isPencil = () => get(activeToolId) === 'pencil' && !!documentRegistry.active;
 	const showRing = $derived(
-		(paintArmed || cloneArmed || recolorArmed) && !panning && !isPencil() && (pointerInside || painting || cloning || recoloring)
+		!$pluginHandles && (paintArmed || cloneArmed || recolorArmed) && !panning && !isPencil() && (pointerInside || painting || cloning || recoloring)
 	);
 
 	// Clone / healing source marker: a ring + crosshair where the pixels are
@@ -1617,6 +1619,8 @@ let zoomRightHeld = $state(false);
 			}
 			return;
 		}
+		// A plugin's point takes the finger itself.
+		if (e.isPrimary && (e.target as Element).closest?.('.plugin-handle')) return;
 		// The primary touch is the first finger of a fresh contact — no other
 		// finger is on the screen. Anything still tracked is stale (an up/cancel
 		// that never reached the host, e.g. released over another element after
@@ -2776,6 +2780,7 @@ function onPointerDown(e: PointerEvent) {
 			></div>
 		{/each}
 	{/if}
+	{#if $pluginHandles}<PluginHandles />{/if}
 	{#if gradientDraft && documentRegistry.active}
 		{@const gd = gradientDraft}
 		{@const gdoc = documentRegistry.active}

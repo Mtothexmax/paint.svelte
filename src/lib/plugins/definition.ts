@@ -1,6 +1,8 @@
-// Layer: plugins. Reads a plugin: ONE text file (.glsl) with a JSON header in
-// a comment, followed by the shader. The effects in ./builtin use exactly the
-// same format as the ones people install. Guide: PLUGINS.md.
+// Layer: plugins. Reads a plugin: ONE text file with a JSON header in a
+// comment. In a .glsl file the shader follows. A .js file ("type": "script" in
+// the header) is a script with a window of its own (see session.ts); its
+// shader, if it has one, is in a second comment. The plugins in ./builtin use
+// exactly the same format as the ones people install. Guide: PLUGINS.md.
 
 import type { EffectParam, EffectSettings, ResolvedEffect } from '../effects/types';
 import { shaderFilters } from './shader';
@@ -29,7 +31,12 @@ export interface PluginDefinition {
 	website: string;
 	description: string;
 	params: EffectParam[];
+	/** Shader passes; a script plugin may do without. */
 	passes: ShaderPass[];
+	/** Script plugins: the whole file (so error messages have its lines). */
+	script: string | null;
+	/** Width of the window, if the plugin asks for one. */
+	width: number | null;
 }
 
 type Json = Record<string, unknown>;
@@ -90,6 +97,19 @@ function toParam(raw: unknown): EffectParam {
 	return param;
 }
 
+/** The passes in `code`, which starts on line `first` of the file. */
+function readPasses(code: string, first: number): ShaderPass[] {
+	const passes: ShaderPass[] = [{ code: '', line: first }];
+	code.split('\n').forEach((line, i) => {
+		if (/^\s*#pass\b/.test(line)) passes.push({ code: '', line: first + i + 1 });
+		else passes[passes.length - 1].code += `${line}\n`;
+	});
+	if (passes.length > MAX_PASSES) throw new Error(`At most ${MAX_PASSES} passes are possible.`);
+	for (const pass of passes)
+		if (!/\bvec4\s+effect\s*\(/.test(pass.code)) throw new Error(`vec4 effect(vec2 p) is missing (pass starting at line ${pass.line}).`);
+	return passes;
+}
+
 /** Reads and checks a plugin file; throws an Error made for showing. */
 export function parsePlugin(source: string): PluginDefinition {
 	if (source.length > MAX_LENGTH) throw new Error('The file is too large for a plugin.');
@@ -113,16 +133,16 @@ export function parsePlugin(source: string): PluginDefinition {
 		if (p.showWhen && !keys.has(p.showWhen.key)) throw new Error(`Control "${p.key}": "showWhen" names an unknown control.`);
 
 	const website = text(json, 'website', 300, '');
-	const lines = source.slice(header[0].length).split('\n');
-	const passes: ShaderPass[] = [{ code: '', line: header[0].split('\n').length }];
-	const first = passes[0].line;
-	lines.forEach((line, i) => {
-		if (/^\s*#pass\b/.test(line)) passes.push({ code: '', line: first + i + 1 });
-		else passes[passes.length - 1].code += `${line}\n`;
-	});
-	if (passes.length > MAX_PASSES) throw new Error(`At most ${MAX_PASSES} passes are possible.`);
-	for (const { code, line } of passes)
-		if (!/\bvec4\s+effect\s*\(/.test(code)) throw new Error(`vec4 effect(vec2 p) is missing (pass starting at line ${line}).`);
+	const type = json.type ?? 'shader';
+	if (type !== 'shader' && type !== 'script') throw new Error('"type" must be "shader" or "script".');
+	const rest = source.slice(header[0].length);
+	const first = header[0].split('\n').length;
+	let passes: ShaderPass[] = [];
+	if (type === 'shader') passes = readPasses(rest, first);
+	else {
+		const shader = /\/\*\s*shader\b([\s\S]*?)\*\//.exec(rest);
+		if (shader) passes = readPasses(shader[1], first + rest.slice(0, shader.index + shader[0].indexOf(shader[1])).split('\n').length - 1);
+	}
 	return {
 		id,
 		name: text(json, 'name', 60),
@@ -133,7 +153,9 @@ export function parsePlugin(source: string): PluginDefinition {
 		website: /^https?:\/\//i.test(website) ? website : '',
 		description: text(json, 'description', 500, ''),
 		params,
-		passes
+		passes,
+		script: type === 'script' ? source : null,
+		width: typeof json.width === 'number' ? Math.max(280, Math.min(900, json.width)) : null
 	};
 }
 
@@ -147,6 +169,7 @@ export function toEffect(plugin: PluginDefinition): ResolvedEffect {
 		icon: plugin.icon,
 		params: plugin.params,
 		defaults,
-		filter: (settings, live) => shaderFilters(plugin, { ...defaults, ...settings }, live)
+		filter: (settings, live) => shaderFilters(plugin, { ...defaults, ...settings }, live),
+		...(plugin.script !== null && { script: plugin })
 	};
 }

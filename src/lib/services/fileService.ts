@@ -194,7 +194,7 @@ function samePath(a: string, b: string): boolean {
  * file on disk `files[i]` came from (desktop app), if known. */
 export async function openFiles(fileList: FileList | File[], paths?: (string | null)[]): Promise<void> {
 	const files = Array.from(fileList);
-	const isPlugin = files.map((f) => /\.glsl$/i.test(f.name));
+	const isPlugin = files.map((f) => /\.(glsl|js)$/i.test(f.name));
 	if (isPlugin.includes(true)) {
 		// Plugins are offered for installing; images among them still open.
 		await openFiles(files.filter((_, i) => !isPlugin[i]), paths?.filter((_, i) => !isPlugin[i]));

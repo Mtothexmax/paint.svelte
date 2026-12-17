@@ -30,8 +30,10 @@
 		/** Optional content at the LEFT of the footer (e.g. a Preview
 		 * checkbox). Rendered before the actions, pushed left. */
 		footerLeft?: Snippet;
+		/** On a phone, open at the bottom: the picture above stays reachable. */
+		low?: boolean;
 	}
-	let { title, onClose, width = 380, children, actions, titleLeft, titleRight, footerLeft }: Props = $props();
+	let { title, onClose, width = 380, children, actions, titleLeft, titleRight, footerLeft, low = false }: Props = $props();
 
 	let pos = $state(savedPos ?? { x: 120, y: 80 });
 	let dialogEl: HTMLDivElement | undefined = $state();
@@ -96,6 +98,11 @@
 				if (h && pos.y + h > window.innerHeight - 8) pos.y = Math.max(8, window.innerHeight - h - 8);
 			});
 		fit();
+		// A wider window than the last one: move it in from the right edge.
+		untrack(() => {
+			if (pos.x + el.offsetWidth > window.innerWidth - 8) pos.x = Math.max(8, window.innerWidth - el.offsetWidth - 8);
+			if (low && window.innerWidth < 700) pos.y = Math.max(8, window.innerHeight - el.offsetHeight - 8);
+		});
 		const observer = new ResizeObserver(fit);
 		observer.observe(el);
 		return () => observer.disconnect();

@@ -2,7 +2,7 @@
 // WebGL pipeline. Mirrors how Pixi's own filters construct themselves:
 //   new Filter({ glProgram, resources: { filterUniforms }, padding })
 
-import { Filter, GlProgram, UniformGroup, defaultFilterVert } from 'pixi.js';
+import { Filter, GlProgram, UniformGroup, defaultFilterVert, type TextureSource } from 'pixi.js';
 import { documentRegistry } from '../core/document/registry';
 
 export type GlUniform =
@@ -97,7 +97,9 @@ export function documentAspect(): number {
 export function makeGlFilter(
 	fragment: string,
 	uniforms: Record<string, GlUniform>,
-	padding = 0
+	padding = 0,
+	/** Further textures, by the name of their sampler. */
+	textures: Record<string, TextureSource> = {}
 ): Filter {
 	const filterUniforms = new UniformGroup(uniforms);
 	const glProgram = GlProgram.from({
@@ -105,5 +107,5 @@ export function makeGlFilter(
 		fragment,
 		name: 'custom-effect'
 	});
-	return new Filter({ glProgram, resources: { filterUniforms }, padding });
+	return new Filter({ glProgram, resources: { filterUniforms, ...textures }, padding });
 }

@@ -6,11 +6,47 @@
 // the first pixel = 0.5, 0.5; y grows downwards), the result is straight RGBA
 // in 0..1. What else a pass can use is listed in PLUGINS.md.
 
-import type { Filter } from 'pixi.js';
+import { BufferImageSource, type Filter } from 'pixi.js';
 import { documentRegistry } from '../core/document/registry';
 import { makeGlFilter, type GlUniform } from '../effects/shaders';
 import type { EffectSettings } from '../effects/types';
 import type { PluginDefinition, ShaderPass } from './definition';
+
+/** A table of numbers a script hands to its shader: 4 per cell. */
+export interface ShaderData {
+	width: number;
+	height: number;
+	values: Float32Array;
+}
+
+const DATA = `
+uniform highp sampler2D uData;
+uniform vec2 uDataSize;
+vec4 data(vec2 cell)
+{
+	return texelFetch(uData, ivec2(clamp(cell, vec2(0.0), uDataSize - 1.0)), 0);
+}
+`;
+
+const NO_DATA: ShaderData = { width: 1, height: 1, values: new Float32Array(4) };
+/** The table on the graphics card; only the newest one is kept there. */
+let uploaded: { data: ShaderData; source: BufferImageSource } | null = null;
+
+function dataSource(data: ShaderData): BufferImageSource {
+	if (uploaded?.data === data) return uploaded.source;
+	uploaded?.source.destroy();
+	const source = new BufferImageSource({
+		resource: data.values,
+		width: data.width,
+		height: data.height,
+		format: 'rgba32float',
+		alphaMode: 'no-premultiply-alpha',
+		scaleMode: 'nearest',
+		autoGenerateMipmaps: false
+	});
+	uploaded = { data, source };
+	return source;
+}
 
 const HELPERS = `
 vec4 pixel(vec2 p)
@@ -78,7 +114,7 @@ uniform sampler2D uTexture;
 uniform vec2 uSize;
 uniform vec4 uSelection;
 ${uniforms}
-${HELPERS}
+${HELPERS}${plugin.script === null ? '' : DATA}
 #line ${pass.line}
 ${pass.code}
 void main()
@@ -111,10 +147,11 @@ export function shaderError(plugin: PluginDefinition): string | null {
 
 /** New filters for the current settings, one per pass. `live` (layer effect):
  * the whole image counts as selected, whatever is selected at the moment. */
-export function shaderFilters(plugin: PluginDefinition, settings: EffectSettings, live = false): Filter[] {
+export function shaderFilters(plugin: PluginDefinition, settings: EffectSettings, live = false, data: ShaderData | null = null): Filter[] {
 	const doc = documentRegistry.active;
 	const size: [number, number] = [doc?.width ?? 1, doc?.height ?? 1];
 	const sel = !live && doc?.selection.active ? doc.selection.bounds : null;
+	const table = plugin.script === null ? null : (data ?? NO_DATA);
 	return plugin.passes.map((pass) => {
 		const uniforms: Record<string, GlUniform> = {
 			uSize: { value: size, type: 'vec2<f32>' },
@@ -127,6 +164,8 @@ export function shaderFilters(plugin: PluginDefinition, settings: EffectSettings
 					? { value: [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255], type: 'vec3<f32>' }
 					: { value: v, type: 'f32' };
 		}
-		return makeGlFilter(fragment(plugin, pass), uniforms);
+		if (!table) return makeGlFilter(fragment(plugin, pass), uniforms);
+		uniforms.uDataSize = { value: [table.width, table.height], type: 'vec2<f32>' };
+		return makeGlFilter(fragment(plugin, pass), uniforms, 0, { uData: dataSource(table) });
 	});
 }

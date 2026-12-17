@@ -7,6 +7,7 @@
 // is built from. Registering a new effect = adding a new file.
 
 import type { Filter } from 'pixi.js';
+import type { PluginDefinition } from '../plugins/definition';
 import type { EditorRenderer } from '../render/EditorRenderer';
 
 /** A single slider/parameter in the generic effect dialog. */
@@ -169,4 +170,7 @@ export interface ResolvedEffect extends EffectDefinition {
 	menu: string;
 	/** Settings object where every param is at its default. */
 	defaults: EffectSettings;
+	/** Script plugins: what the effect window starts (plugins/session.ts).
+	 * They work only in that window, not as live layer effects. */
+	script?: PluginDefinition;
 }

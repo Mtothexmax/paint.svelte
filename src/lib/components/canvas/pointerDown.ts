@@ -49,6 +49,7 @@ import { toolCodeOrLoad } from './toolEngines';
 import { deselect, selectAll } from '../../services/selectionService';
 import { convertTextToRaster } from '../../services/textService';
 import { openDialog } from '../../services/dialogService';
+import { pluginHandles } from '../../state/pluginHandles';
 import { isTextTarget } from './keyboard';
 import { selectionToolKind, type PointerApi } from './pointerRelease';
 import { EYEDROPPER, KIND, PAINT_TOOLS, SELECT_TOOLS } from './tools';
@@ -131,6 +132,8 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	if (!a.ready()) return;
 	// Clicks inside the text-draft editor belong to the textarea.
 	if (isTextTarget(e.target)) return;
+	// A plugin's points are dragged by their own element.
+	if (e.button === 0 && !a.spaceHeld() && e.target instanceof Element && e.target.closest('.plugin-handle')) return;
 	a.movePointer(a.toScreen(e));
 	const tool = get(activeToolId);
 	const hasDoc = !!documentRegistry.active;
@@ -167,6 +170,8 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		a.refreshRing();
 		return;
 	}
+	// While a plugin shows points, a click next to one must not draw.
+	if (get(pluginHandles)) return;
 	// Text tool: a click places the editing nub (committing any open draft
 	// first, Paint.NET behaviour). Space-pan and the zoom tool above still
 	// take precedence. The draft's own drag nub is handled separately.

@@ -24,7 +24,7 @@ No install, no account. Your images never leave your device.
 - ✂️ **Selections** – rectangle, ellipse, lasso and Magic Wand; move and transform selected pixels.
 - 🎚️ **Adjustments** – Curves, Levels, Hue/Saturation, Exposure, Highlights/Shadows, CLAHE and more.
 - ✨ **Effects** – blurs, distortions, noise reduction (including BM3D), sharpening, Content-Aware Fill and more, all with live preview.
-- 🧩 **Plugins** – more than 20 extra effects such as dithering, halftone, gradients and frames, and you can add your own: a plugin is one small shader file ([how to write one](PLUGINS.md)).
+- 🧩 **Plugins** – more than 20 extra effects such as dithering, halftone, grid warp and effect chains, and you can add your own: a plugin is one small file, a shader or a script with its own window ([how to write one](PLUGINS.md)).
 - 📄 **Documents and scans** – remove shadows from photographed pages and turn them into clean black and white (Sauvola, Niblack, Bradley, adaptive and global thresholding).
 - 🤖 **Optional AI tools** – background removal, document shadow removal and upscaling, running locally on your graphics card or CPU.
 - ⚡ **Fast** – demanding filters run on the GPU (WebGPU) where available and fall back to the CPU automatically.

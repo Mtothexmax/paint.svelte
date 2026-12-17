@@ -7,6 +7,9 @@
 		<!-- The app is dark by design: tells browsers (Chrome's auto dark mode on
 		     Android) not to recolour it. -->
 		<meta name="color-scheme" content="dark" />
+		<!-- Frames may only show the app's own pages: the sandboxed page of a
+		     script plugin cannot leave for another address (plugins/session.ts). -->
+		<meta http-equiv="Content-Security-Policy" content="frame-src 'self'" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		%sveltekit.head%
 		<!-- Boot splash: painted with the very first HTML bytes, before the app

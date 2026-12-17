@@ -20,6 +20,7 @@
 	import EffectSelect from '../common/EffectSelect.svelte';
 	import EffectTabs from '../common/EffectTabs.svelte';
 	import { paramVisible, runsCompute } from '../../effects/types';
+	import { PluginSession } from '../../plugins/session';
 	import XYPicker from '../common/XYPicker.svelte';
 	import AnglePicker from '../common/AnglePicker.svelte';
 	import XyParam from '../common/XyParam.svelte';
@@ -53,6 +54,30 @@
 
 	const def = effectById(effectId);
 
+	// --- script plugins: their page is part of this window --------------------
+	/** Counts the results the script sent. */
+	let revision = $state(0);
+	let frameHeight = $state(0);
+	let scriptError = $state('');
+	let frameEl: HTMLIFrameElement | undefined = $state();
+	const session = def?.script
+		? new PluginSession(def, def.script, {
+				onUpdate: () => {
+					revision++;
+					preview();
+				},
+				onSet: (key, value) => {
+					settings[key] = value;
+					preview();
+				},
+				onSize: (height) => (frameHeight = height),
+				onKey: (key) => (key === 'Escape' ? cancel() : noop || apply()),
+				onError: (message) => (scriptError = message)
+			})
+		: null;
+	/** What is previewed and applied: for a script, what it asks for now. */
+	const run = session?.effect ?? def;
+
 	let settings = $state<EffectSettings>(
 		def ? getSettings<EffectSettings>(`effects.${def.id}`, def.defaults) : {}
 	);
@@ -63,11 +88,13 @@
 	function resetAll() {
 		if (!def) return;
 		settings = structuredClone($state.snapshot(def.defaults)) as EffectSettings;
+		session?.changed($state.snapshot(settings), true);
 		preview();
 	}
-	const atDefaults = $derived(!!def && JSON.stringify(settings) === JSON.stringify(def.defaults));
+	// A script may have more to reset than these settings.
+	const atDefaults = $derived(!session && !!def && JSON.stringify(settings) === JSON.stringify(def.defaults));
 
-	const noop = $derived(!!def && !!def.isNoop && def.isNoop(settings));
+	const noop = $derived((void revision, run?.isNoop?.(settings) ?? false));
 
 	// An adjustment window browses ONLY dialog-based adjustments (same ▾ + ‹ ›
 	// chrome as filters, but its own cycle); a filter window browses filters.
@@ -92,7 +119,7 @@
 	// running computation (debounced), the latest result is kept so Apply
 	// does not recompute it.
 	// Per settings: an effect may mix shader and CPU methods (method tabs).
-	const isCpu = () => !!def && runsCompute(def, settings);
+	const isCpu = () => !!run && runsCompute(run, settings);
 	let busy = $state(false);
 	let disposed = false;
 	let cpuSource: CpuImage | null = null;
@@ -100,9 +127,11 @@
 	let cpuTimer: ReturnType<typeof setTimeout> | null = null;
 	let cpuResult: { key: string; pixels: Uint8ClampedArray } | null = null;
 
+	const cpuKey = (s: EffectSettings) => `${revision} ${JSON.stringify(s)}`;
+
 	async function computeCpu(s: EffectSettings): Promise<Uint8ClampedArray | null> {
-		if (!def?.compute) return null;
-		const key = JSON.stringify(s);
+		if (!run?.compute) return null;
+		const key = cpuKey(s);
 		if (cpuResult?.key === key) return cpuResult.pixels;
 		cpuCtrl?.abort();
 		const ctrl = new AbortController();
@@ -111,13 +140,13 @@
 		try {
 			cpuSource ??= readActiveLayerPixels(getEditorRenderer());
 			if (!cpuSource) return null;
-			const pixels = await def.compute(cpuSource, s, ctrl.signal);
+			const pixels = await run.compute(cpuSource, s, ctrl.signal);
 			if (ctrl.signal.aborted) return null;
 			cpuResult = { key, pixels };
 			return pixels;
 		} catch (err) {
 			if (!ctrl.signal.aborted && !disposed)
-				showNotice(`${def.label} failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+				showNotice(`${run.label} failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
 			return null;
 		} finally {
 			if (cpuCtrl === ctrl) {
@@ -136,13 +165,13 @@
 			return;
 		}
 		const s = $state.snapshot(settings) as EffectSettings;
-		const key = JSON.stringify(s);
+		const key = cpuKey(s);
 		cpuTimer = setTimeout(async () => {
 			const pixels = await computeCpu(s);
 			if (!pixels || !cpuSource || disposed || !previewOn) return;
 			const id = await pixelsToSurface(r, pixels, cpuSource.width, cpuSource.height);
 			// Still the newest settings? Otherwise a newer run will show itself.
-			if (!disposed && previewOn && JSON.stringify($state.snapshot(settings)) === key)
+			if (!disposed && previewOn && cpuKey($state.snapshot(settings)) === key)
 				r.setActiveLayerTexturePreview(r.surfaces.getTexture(id));
 			r.surfaces.dispose(id);
 		}, cpuResult ? 0 : 150);
@@ -152,6 +181,7 @@
 		if (!def) return;
 		if (cpuTimer) clearTimeout(cpuTimer);
 		const s = $state.snapshot(settings) as EffectSettings;
+		const done = session?.snapshot() ?? def;
 		const pixels = await computeCpu(s);
 		if (!pixels || !cpuSource || disposed) return;
 		const r = getEditorRenderer();
@@ -161,21 +191,21 @@
 				menu: 'effects',
 				name: def.label,
 				effectId: def.id,
-				apply: () => void applyCpuEffect(getEditorRenderer(), def, s)
+				apply: () => void applyCpuEffect(getEditorRenderer(), done, s)
 			});
 			closeDialog();
 		}
 	}
 
 	function preview() {
-		if (!def) return;
+		if (!run) return;
 		if (isCpu()) return previewCpu();
 		// Switched from a CPU method to a shader one: drop the pending run.
 		if (cpuTimer) clearTimeout(cpuTimer);
 		cpuCtrl?.abort();
 		const r = getEditorRenderer();
-		if (previewOn && !(def.isNoop?.(settings) ?? false))
-			r.setActiveLayerFilterPreview(def.filter(settings));
+		if (previewOn && !(run.isNoop?.(settings) ?? false))
+			r.setActiveLayerFilterPreview(run.filter(settings));
 		else r.setActiveLayerFilterPreview(null);
 	}
 	function togglePreview() {
@@ -191,12 +221,13 @@
 		if (isCpu()) return void applyCpu();
 		const r = getEditorRenderer();
 		r.setActiveLayerFilterPreview(null);
-		if (applyEffect(r, def, settings)) {
+		const done = session?.snapshot() ?? def;
+		if (applyEffect(r, done, settings)) {
 			rememberLastApplied({
 				menu: 'effects',
 				name: def.label,
 				effectId: def.id,
-				apply: () => applyEffect(getEditorRenderer(), def, settings)
+				apply: () => applyEffect(getEditorRenderer(), done, settings)
 			});
 			closeDialog();
 		}
@@ -217,14 +248,22 @@
 		switchAdjustment(id);
 	}
 
+	/** One of the window's own controls was changed by hand. */
+	function changed() {
+		session?.changed($state.snapshot(settings));
+		preview();
+	}
+
 	onMount(() => {
 		preview();
+		if (session && frameEl) session.start(frameEl, $state.snapshot(settings));
 		const detachSwitcher = attachSwitcherDismiss(
 			() => switcherOpen,
 			() => (switcherOpen = false)
 		);
 		return () => {
 			disposed = true;
+			session?.close();
 			if (cpuTimer) clearTimeout(cpuTimer);
 			cpuCtrl?.abort();
 			detachSwitcher();
@@ -247,7 +286,7 @@
 <svelte:window onkeydown={onEnterKey} />
 
 {#if def}
-	<MovableDialog title={def.label} onClose={cancel} width={380}>
+	<MovableDialog title={def.label} onClose={cancel} width={def.script?.width ?? 380} low={!!session}>
 		{#snippet titleLeft()}
 			<span class="filter-switcher">
 				<button
@@ -288,25 +327,25 @@
 
 		{#each def.params.filter((p) => paramVisible(p, settings)) as param (param.key)}
 			{#if param.kind === 'tabs'}
-				<EffectTabs label={param.label} bind:value={settings[param.key]} options={param.options ?? []} oninput={preview} />
+				<EffectTabs label={param.label} bind:value={settings[param.key]} options={param.options ?? []} oninput={changed} />
 			{:else if param.kind === 'color'}
 				<EffectColorRow
 					label={param.label}
 					bind:value={settings[param.key]}
-					oninput={preview}
+					oninput={changed}
 				/>
 			{:else if param.kind === 'checkbox'}
-				<EffectCheckbox label={param.label} bind:value={settings[param.key]} oninput={preview} />
+				<EffectCheckbox label={param.label} bind:value={settings[param.key]} oninput={changed} />
 			{:else if param.kind === 'select'}
 				<EffectSelect
 					label={param.label}
 					bind:value={settings[param.key]}
 					options={param.options ?? []}
 					default={param.default}
-					oninput={preview}
+					oninput={changed}
 				/>
 			{:else if param.kind === 'xy'}
-				<XyParam {param} {settings} onChange={preview} />
+				<XyParam {param} {settings} onChange={changed} />
 			{:else if param.kind === 'angle'}
 				<AnglePicker
 					bind:value={settings[param.key]}
@@ -315,8 +354,8 @@
 					step={param.step ?? 1}
 					default={param.default}
 					label={param.label}
-					oninput={preview}
-					onCommit={preview}
+					oninput={changed}
+					onCommit={changed}
 				/>
 			{:else}
 				<FilterSlider
@@ -326,12 +365,25 @@
 					step={param.step ?? 1}
 					default={param.default}
 					bind:value={settings[param.key]}
-					oninput={preview}
+					oninput={changed}
 					gradient={param.gradient}
 					centerTick={param.centerTick}
 				/>
 			{/if}
 		{/each}
+
+		{#if session}
+			{#if scriptError}<p class="script-error" role="alert">{scriptError}</p>{/if}
+			<iframe
+				bind:this={frameEl}
+				class="script-frame"
+				class:empty={!frameHeight}
+				style:height="{frameHeight}px"
+				title={def.label}
+				sandbox="allow-scripts"
+				referrerpolicy="no-referrer"
+			></iframe>
+		{/if}
 
 		{#snippet footerLeft()}
 			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} onReset={resetAll} resetDisabled={atDefaults} />
@@ -345,3 +397,25 @@
 	</MovableDialog>
 {/if}
 
+<style>
+	.script-frame {
+		display: block;
+		width: 100%;
+		max-height: max(160px, calc(100vh - 330px));
+		border: 0;
+		color-scheme: dark;
+	}
+	.script-frame.empty {
+		position: absolute;
+		visibility: hidden;
+	}
+	.script-error {
+		margin: 0;
+		color: #ff9a8f;
+		font-size: 12px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		user-select: text;
+		-webkit-user-select: text;
+	}
+</style>
