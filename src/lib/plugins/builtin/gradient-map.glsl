@@ -14,7 +14,25 @@
 		{ "key": "light", "label": "Light", "type": "color", "default": "#ffe9a8" },
 		{ "key": "position", "label": "Middle at (%)", "type": "range", "min": 1, "max": 99, "default": 50, "step": 1 },
 		{ "key": "amount", "label": "Strength (%)", "type": "range", "min": 0, "max": 100, "default": 100, "step": 1 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Gradient Map": "Verlaufsumsetzung",
+			"Replaces the brightness (or another channel) with a gradient of three colours.": "Ersetzt die Helligkeit (oder einen anderen Kanal) durch einen Verlauf aus drei Farben.",
+			"Take from": "Ausgehen von",
+			"Brightness": "Helligkeit",
+			"Red": "Rot",
+			"Green": "Grün",
+			"Blue": "Blau",
+			"Saturation": "Sättigung",
+			"Hue": "Farbton",
+			"Dark": "Dunkel",
+			"Middle": "Mitte",
+			"Light": "Hell",
+			"Middle at (%)": "Mitte bei (%)",
+			"Strength (%)": "Stärke (%)"
+		}
+	}
 }
 */
 

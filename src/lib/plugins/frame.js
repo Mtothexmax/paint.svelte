@@ -31,6 +31,7 @@
 	const waiting = new Map();
 	let nextId = 1;
 	let onMove = null;
+	let texts = {};
 
 	const fail = (error) => send({ t: 'error', message: String(error?.message ?? error).slice(0, 2000) });
 	addEventListener('error', (e) => fail(`${e.message}${e.lineno ? ` (line ${e.lineno})` : ''}`));
@@ -43,6 +44,13 @@
 		values: {},
 		effects: [],
 		saved: null,
+		language: 'en',
+
+		/** The text in the app's language, from "translations" in the header. */
+		text(english, ...values) {
+			const found = Object.hasOwn(texts, english) ? texts[english] : english;
+			return found.replace(/\{(\d+)\}/g, (all, i) => (i in values ? values[i] : all));
+		},
 
 		on(name, fn) {
 			if (!listeners[name]) throw new Error(`paint.on: there is no "${name}" (only "change" and "reset").`);
@@ -178,8 +186,9 @@
 	addEventListener('message', function start(e) {
 		if (e.source !== parent || !e.ports[0]) return;
 		removeEventListener('message', start);
-		const { source, init } = e.data;
+		let { source, init } = e.data;
 		port = e.ports[0];
+		({ texts, ...init } = init);
 		Object.assign(paint, init);
 		window.paint = paint;
 		port.onmessage = receive;

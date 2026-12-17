@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Layer: components. "A new version is there": install it (Windows setup)
 	// or open its download page.
+	import { m } from '../../i18n';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { closeDialog, dialog } from '../../services/dialogService';
 	import { persistSession } from '../../services/sessionService';
@@ -36,26 +37,26 @@
 	};
 </script>
 
-<MovableDialog title="New version" onClose={close} width={400}>
-	<p><b>Paint.svelte {update.version}</b> is available. You have {__APP_VERSION__}.</p>
+<MovableDialog title={m.new_version()} onClose={close} width={400}>
+	<p><b>Paint.svelte {update.version}</b> {m.is_available_you_have({ version: __APP_VERSION__ })}</p>
 	{#if update.setup}
-		<p class="up-note">Installing closes the app and opens it again. Your open images come back, their undo history does not.</p>
+		<p class="up-note">{m.installing_closes_the_app_and_opens_it_again()}</p>
 	{:else}
-		<p class="up-note">The download page opens in your browser.</p>
+		<p class="up-note">{m.the_download_page_opens_in_your_browser()}</p>
 	{/if}
-	<p><a href={update.page} target="_blank" rel="noopener noreferrer">What's new</a></p>
+	<p><a href={update.page} target="_blank" rel="noopener noreferrer">{m.whats_new()}</a></p>
 	<div aria-live="polite">
-		{#if busy}<p>Downloading…</p>{/if}
+		{#if busy}<p>{m.downloading()}</p>{/if}
 		{#if error}
-			<p class="error">Could not install the update: {error}</p>
-			<p><a href={update.page} target="_blank" rel="noopener noreferrer">Download it yourself</a></p>
+			<p class="error">{m.could_not_install_the_update({ error })}</p>
+			<p><a href={update.page} target="_blank" rel="noopener noreferrer">{m.download_it_yourself()}</a></p>
 		{/if}
 	</div>
 
 	{#snippet actions()}
-		<button class="btn-secondary" disabled={busy} onclick={skip}>Skip this version</button>
-		<button class="btn-secondary" disabled={busy} onclick={close}>Later</button>
-		<button class="btn-primary" disabled={busy} onclick={install}>{update.setup ? 'Install now' : 'Download'}</button>
+		<button class="btn-secondary" disabled={busy} onclick={skip}>{m.skip_this_version()}</button>
+		<button class="btn-secondary" disabled={busy} onclick={close}>{m.later()}</button>
+		<button class="btn-primary" disabled={busy} onclick={install}>{update.setup ? m.install_now() : m.download_2()}</button>
 	{/snippet}
 </MovableDialog>
 

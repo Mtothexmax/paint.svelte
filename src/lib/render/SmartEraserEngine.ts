@@ -21,6 +21,7 @@
 // starts, every batch rewrites only the touched rectangle of a working copy
 // (the live preview is exactly what gets committed), one undoable step.
 
+import { m as msg } from '../i18n';
 import { CanvasSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { Point } from '../core/geometry';
 import type { ImageDocument } from '../core/document/ImageDocument';
@@ -338,7 +339,7 @@ export class SmartEraserEngine {
 		const { workId, beforeId } = this;
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
-		doc.history.push(layerSwapEntry(renderer, doc, layer, 'Smart Eraser', beforeId, workId));
+		doc.history.push(layerSwapEntry(renderer, doc, layer, msg.smart_eraser(), beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 		this.reset();

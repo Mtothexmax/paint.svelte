@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { Filter, GlProgram, Texture, defaultFilterVert } from 'pixi.js';
 import type { EffectDefinition } from '../types';
 import { ADJUST_GLSL } from '../shaders';
@@ -193,7 +194,7 @@ export function curvesFilter(set: CurveSet): Filter {
 // ---------------------------------------------------------------------------
 
 const definition: EffectDefinition = {
-	label: 'Curves',
+	label: m.curves(),
 	icon: '📈',
 	params: [],
 	dialog: 'curves',

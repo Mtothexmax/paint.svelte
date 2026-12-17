@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './HistoryPanel.css';
 	// Layer: components/panels. History panel — undoable step list with
 	// click-to-travel (Paint.NET behaviour).
@@ -68,17 +69,17 @@
 		const doc = documentRegistry.active;
 		if (!doc || doc.history.length === 0) return;
 		openDialog('confirm', {
-			title: 'Reset All',
-			message: `Undo every step of “${doc.name}” and clear its history?`,
-			detail: 'The image goes back to how it was before the first step in the list. This cannot be undone.',
-			confirmLabel: 'Reset All',
+			title: m.reset_all_2(),
+			message: m.undo_every_step_of_and_clear_its_history({ doc: doc.name }),
+			detail: m.the_image_goes_back_to_how_it_was_before_the(),
+			confirmLabel: m.reset_all_2(),
 			onConfirm: () => {
 				if (documentRegistry.getById(doc.id) !== doc) return;
 				const h = doc.history;
 				while (h.canUndo) h.undo();
 				h.clear();
 				documentRegistry.notifyChange(doc);
-				showNotice('History reset.');
+				showNotice(m.history_reset());
 			}
 		} satisfies ConfirmPayload);
 	}
@@ -98,19 +99,19 @@
 </script>
 <div class="panel-card flex h-[20vh] shrink-0 flex-col">
     <div class="panel-head flex items-center justify-between">
-        <div class="panel-title">History</div>
+        <div class="panel-title">{m.history()}</div>
         <div class="flex gap-0.5">
-            <button class="mini-btn" title={withKeys('Undo', 'edit.undo', $keymapVersion)} aria-label="Undo" disabled={!canUndo} onclick={() => commands.run('edit.undo')}>
+            <button class="mini-btn" title={withKeys(m.undo(), 'edit.undo', $keymapVersion)} aria-label={m.undo()} disabled={!canUndo} onclick={() => commands.run('edit.undo')}>
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M6 3.5L2.5 7 6 10.5" /><path d="M2.5 7h7a4 4 0 0 1 0 8H8" />
                 </svg>
             </button>
-            <button class="mini-btn" title={withKeys('Redo', 'edit.redo', $keymapVersion)} aria-label="Redo" disabled={!canRedo} onclick={() => commands.run('edit.redo')}>
+            <button class="mini-btn" title={withKeys(m.redo(), 'edit.redo', $keymapVersion)} aria-label={m.redo()} disabled={!canRedo} onclick={() => commands.run('edit.redo')}>
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M10 3.5L13.5 7 10 10.5" /><path d="M13.5 7h-7a4 4 0 0 0 0 8H8" />
                 </svg>
             </button>
-            <button class="mini-btn" title="Reset All: undo every step and clear the history" aria-label="Reset all" disabled={labels.length === 0} onclick={resetAll}>
+            <button class="mini-btn" title={m.reset_all_undo_every_step_and_clear_the()} aria-label={m.reset_all()} disabled={labels.length === 0} onclick={resetAll}>
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 3v3.5h3.5" /><path d="M3.4 6.3A5.5 5.5 0 1 1 2.5 9" />
                 </svg>
@@ -121,7 +122,7 @@
     <div class="history-list flex-1 min-h-0 overflow-y-auto" bind:this={listEl}>
         {#if labels.length > 0}
             <button class="history-row history-baseline" class:on={cursor === -1} onclick={() => travel(-1)}>
-                Initial
+                {m.initial()}
             </button>
             {#each labels as label, i (i)}
                 <button class="history-row" class:on={i === cursor} onclick={() => travel(i)}>
@@ -129,7 +130,7 @@
                 </button>
             {/each}
         {:else}
-            <p class="panel-empty p-4 text-center text-sm text-neutral-400 italic">Nothing to undo yet.</p>
+            <p class="panel-empty p-4 text-center text-sm text-neutral-400 italic">{m.nothing_to_undo_yet()}</p>
         {/if}
     </div>
 </div>

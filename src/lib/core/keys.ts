@@ -54,12 +54,12 @@ export function normalizeCombo(text: string): string {
 	return key ? [...MODIFIERS.filter((m) => parts.includes(m)), key].join('+') : '';
 }
 
-/** The combination as people read it. */
-export function showCombo(combo: string): string {
+/** The combination as people read it; `names` has the keys' names in their language. */
+export function showCombo(combo: string, names: Record<string, string> = {}): string {
 	return normalizeCombo(combo)
 		.split('+')
 		.filter(Boolean)
-		.map((p) => SHOWN[p] ?? p[0].toUpperCase() + p.slice(1))
+		.map((p) => names[p] ?? SHOWN[p] ?? p[0].toUpperCase() + p.slice(1))
 		.join('+');
 }
 

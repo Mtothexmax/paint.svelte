@@ -2,6 +2,7 @@
 	// Layer: components/mobile. A bottom sheet: slides up over the canvas, a
 	// tap on the canvas or a downward swipe closes it (on the header zone
 	// anywhere, on the content when it is scrolled to the top).
+	import { m } from '../../i18n';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -135,9 +136,9 @@
 	{#if !headless}<div class="m-sheet-head">
 		{#if head}<div class="m-sheet-headslot">{@render head()}</div>{:else}<h3>{title}</h3>{/if}
 		{#if actions}<div class="m-sheet-actions">{@render actions()}</div>{/if}
-		<button class="m-small-btn" aria-label="Close" onclick={onClose}>✕</button>
+		<button class="m-small-btn" aria-label={m.close()} onclick={onClose}>✕</button>
 	</div>{:else}
-		<button class="m-small-btn m-sheet-x" aria-label="Close" onclick={onClose}>✕</button>
+		<button class="m-small-btn m-sheet-x" aria-label={m.close()} onclick={onClose}>✕</button>
 	{/if}
 	<div class="m-sheet-body" bind:this={bodyEl}>
 		{#if open}{@render children()}{/if}

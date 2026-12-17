@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -151,12 +152,12 @@ const FEATHER_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Feather',
+    label: m.feather(),
     icon: '🪶',
     params: [
         {
             key: 'radius',
-            label: 'Feather Radius',
+            label: m.feather_radius(),
             min: 0,
             max: 25,
             step: 1,
@@ -164,7 +165,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'offset',
-            label: 'Inward Offset',
+            label: m.inward_offset(),
             min: 0,
             max: 25,
             step: 1,
@@ -172,13 +173,13 @@ const definition: EffectDefinition = {
         },
         {
             key: 'colorMatch',
-            label: 'Offset Only Matching Color',
+            label: m.offset_only_matching_color(),
             kind: 'checkbox',
             default: 0
         },
         {
             key: 'matchColor',
-            label: 'Match Color',
+            label: m.match_color(),
             min: 0,
             max: 0xffffff,
             step: 1,
@@ -187,7 +188,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'tolerance',
-            label: 'Tolerance (%)',
+            label: m.tolerance_2(),
             min: 0,
             max: 100,
             step: 1,

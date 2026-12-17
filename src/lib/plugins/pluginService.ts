@@ -2,6 +2,7 @@
 // (IndexedDB), turned into effects, and installed / switched / removed from
 // Settings ▸ Plugins or by dropping a .glsl / .js file on the app.
 
+import { m } from '../i18n';
 import { get, writable, type Readable } from 'svelte/store';
 import { documentRegistry } from '../core/document/registry';
 import { effectById, setPluginEffects } from '../effects/registry';
@@ -30,7 +31,7 @@ function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => 
 	return new Promise((resolve, reject) => {
 		const open = indexedDB.open(DB_NAME, 2);
 		open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-		open.onerror = () => reject(open.error ?? new Error('Plugins cannot be stored in this browser.'));
+		open.onerror = () => reject(open.error ?? new Error(m.plugins_cannot_be_stored_in_this_browser()));
 		open.onsuccess = () => {
 			const db = open.result;
 			const tx = db.transaction(STORE, mode);
@@ -41,7 +42,7 @@ function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => 
 			};
 			tx.onabort = () => {
 				db.close();
-				reject(tx.error ?? new Error('Saving the plugin failed.'));
+				reject(tx.error ?? new Error(m.saving_the_plugin_failed()));
 			};
 		};
 	});
@@ -98,9 +99,9 @@ function update(list: InstalledPlugin[]): void {
 export async function inspectPlugin(file: File): Promise<InstalledPlugin> {
 	const source = await file.text();
 	const definition = parsePlugin(source);
-	if (isBuiltInPlugin(definition.id)) throw new Error(`"${definition.id}" is built in already. Give your version another "id".`);
+	if (isBuiltInPlugin(definition.id)) throw new Error(m.is_built_in_already_give_your_version({ id: definition.id }));
 	const error = definition.passes.length ? shaderError(definition) : null;
-	if (error) throw new Error(`The shader does not work: ${error}`);
+	if (error) throw new Error(m.the_shader_does_not_work({ error }));
 	return { source, enabled: true, definition };
 }
 
@@ -137,20 +138,20 @@ export async function offerPlugins(files: File[]): Promise<void> {
 	if (!found.length) return;
 	const names = found.map((p) => p.definition.name).join(', ');
 	openDialog('confirm', {
-		title: found.length > 1 ? 'Install plugins?' : 'Install plugin?',
+		title: found.length > 1 ? m.install_plugins() : m.install_plugin(),
 		message: found.map(({ definition: d }) => `${d.name} ${d.version}${d.author ? ` by ${d.author}` : ''}`).join(', '),
 		detail:
-			'You find it under Effects ▸ Plugins. ' +
+			m.you_find_it_under_effects_plugins() +
 			(found.some((p) => p.definition.script !== null)
-				? 'It contains a script. Scripts run shut off from the app, your files and the internet, and only while their window is open. Still, install only what you trust.'
-				: 'A plugin is a shader: it can change the picture, but reach neither files nor the internet.'),
-		confirmLabel: 'Install',
+				? m.it_contains_a_script_scripts_run_shut_off()
+				: m.a_plugin_is_a_shader_it_can_change_the()),
+		confirmLabel: m.install(),
 		onConfirm: async () => {
 			try {
 				for (const plugin of found) await installPlugin(plugin);
-				showNotice(`Installed ${names}.`);
+				showNotice(m.installed({ names }));
 			} catch (err) {
-				showNotice(`Installing failed: ${message(err)}`, 'error');
+				showNotice(m.installing_failed({ message: message(err) }), 'error');
 			}
 		}
 	} satisfies ConfirmPayload);

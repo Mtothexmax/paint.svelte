@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -49,12 +50,12 @@ const CRYSTALIZE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Crystalize',
+	label: m.crystalize(),
 	icon: '💎',
 	params: [
 		{
 			key: 'cellSize',
-			label: 'Cell size',
+			label: m.cell_size(),
 			min: 2,
 			max: 60,
 			step: 1,

@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -51,12 +52,12 @@ const SHADOW_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Drop Shadow',
+    label: m.drop_shadow(),
     icon: '⬛',
     params: [
         {
             key: 'offset',
-            label: 'Offset',
+            label: m.offset(),
             kind: 'xy',
             minX: -50,
             maxX: 50,
@@ -69,7 +70,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'blur',
-            label: 'Blur Radius',
+            label: m.blur_radius_2(),
             min: 0,
             max: 20,
             step: 1,
@@ -77,7 +78,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'color',
-            label: 'Color',
+            label: m.color(),
             min: 0,
             max: 0xffffff,
             step: 1,
@@ -86,7 +87,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'intensity',
-            label: 'Opacity',
+            label: m.opacity(),
             min: 0,
             max: 255,
             step: 1,

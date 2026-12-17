@@ -47,6 +47,7 @@ The file starts with `/* paint-plugin`, followed by JSON.
 | `icon` | An emoji. |
 | `version`, `author`, `license`, `website`, `description` | Shown in the settings. |
 | `controls` | The sliders and fields, in order (at most 32). |
+| `translations` | Texts in other languages, see [Translations](#translations) |
 | `type` | `"script"` for a plugin with JavaScript |
 | `width` | Only for scripts: width of the window, 280 to 900 (normally 380) |
 
@@ -67,6 +68,18 @@ A control can be hidden until it is needed. This one shows only while the checkb
 ```json
 { "key": "second", "label": "Second color", "type": "color", "default": "#ffffff", "showWhen": { "key": "fill", "values": [1] } }
 ```
+
+### Translations
+
+The app is available in English and German. Write the plugin in English and add the other languages to the header, by the English text:
+
+```json
+"translations": {
+	"de": { "Warm": "Warm machen", "Strength": "Stärke" }
+}
+```
+
+This works for `name`, `description`, the labels and the options. A text without an entry stays as it is. In a script, `paint.text('Strength')` gives the same translation; with `paint.text('{0} points', 5)` the values are put in for `{0}`, `{1}`, …
 
 ## The shader
 
@@ -194,6 +207,8 @@ When a control from the header changes, the shader runs again by itself. Results
 | `paint.set(key, value)` | Changes one of them from the script |
 | `await paint.image({ maxSize })` | The layer as `ImageData`. With `maxSize` you get a small version, for example for a preview of your own. |
 | `paint.handles(points, { lines, onMove })` | Shows points on the picture to drag: `points` is a list of `{ x, y }`, `lines` a list of `[from, to]` positions in it. `onMove(index, { x, y }, done)` is called while dragging; call `paint.handles` again with the new points. |
+| `paint.text(english, …values)` | The text in the app's language, from `translations` in the header |
+| `paint.language` | `"en"` or `"de"` |
 | `paint.effects` | The app's effects: `{ id, name, icon, menu, controls }` |
 | `paint.controls(controls, values, onChange)` | Returns an element with sliders and fields for a list of controls (as in the header, or of an effect). It writes into `values` and then calls `onChange(key, value)`. |
 | `paint.save(value)`, `paint.saved` | Keeps something for the next time, such as presets: anything that fits into JSON, at most 200,000 characters |

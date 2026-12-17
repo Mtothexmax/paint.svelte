@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m as msg } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './AiBackgroundRemovalDialog.css';
 	// Layer: components. Progress dialog for AI upscaling (Real-ESRGAN or
@@ -45,7 +46,7 @@
 	let cachedMap = $state<Partial<Record<UpscaleModelId, boolean>>>({});
 	const cached = $derived(cachedMap[settings.model] ?? null);
 	const needsConsent = $derived(cached === false && !settings.granted.includes(settings.model));
-	let backendText = $state('Detecting hardware…');
+	let backendText = $state(msg.detecting_hardware());
 	let isCpu = $state(false);
 	let progress = $state<UpscaleProgress | null>(null);
 	/** Ticks while a run is in progress (elapsed-time readout). */
@@ -60,8 +61,10 @@
 		!progress?.backend
 			? null
 			: progress.backend === 'webgpu'
-				? 'GPU (WebGPU)'
-				: `CPU (${progress.cpuThreads ?? 1} thread${(progress.cpuThreads ?? 1) === 1 ? '' : 's'})`
+				? msg.gpu_webgpu()
+				: (progress.cpuThreads ?? 1) === 1
+					? msg.cpu_1_thread()
+					: msg.cpu_threads({ threads: progress.cpuThreads! })
 	);
 	const elapsed = $derived(progress?.startedAt ? Math.max(0, (now - progress.startedAt) / 1000) : null);
 	let error = $state<string | null>(null);
@@ -79,15 +82,15 @@
 	function phaseLabel(p: UpscaleProgress): string {
 		switch (p.phase) {
 			case 'downloading':
-				return `Downloading model (${sizeMB} MB)…`;
+				return msg.downloading_model_mb({ sizeMB });
 			case 'loading':
-				return p.fromCache ? 'Loading cached model…' : 'Loading model…';
+				return p.fromCache ? msg.loading_cached_model_more() : msg.loading_model_more();
 			case 'inferring':
-				return `Upscaling (${p.backend === 'webgpu' ? 'WebGPU' : 'CPU'})${p.detail ? ` — ${p.detail}` : ''}…`;
+				return msg.upscaling({ backend: p.backend === 'webgpu' ? 'WebGPU' : 'CPU', detail: p.detail ? ` — ${p.detail}` : '' });
 			case 'compositing':
-				return 'Assembling the result…';
+				return msg.assembling_the_result();
 			case 'done':
-				return 'Done.';
+				return msg.done();
 		}
 	}
 
@@ -105,8 +108,8 @@
 			isCpu = info.backend !== 'webgpu';
 			backendText =
 				info.backend === 'webgpu'
-					? 'Backend: WebGPU (CPU fallback if the GPU fails).'
-					: `Backend: CPU. ${info.note ?? ''}`;
+					? msg.backend_webgpu_cpu_fallback_if_the_gpu_fails()
+					: msg.backend_cpu_note({ note: info.note ?? '' });
 		});
 	});
 
@@ -139,7 +142,7 @@
 				return;
 			}
 			error =
-				err instanceof AiModelError ? err.message : `Unexpected error (${err instanceof Error ? err.message : 'unknown'}).`;
+				err instanceof AiModelError ? err.message : msg.unexpected_error({ message: err instanceof Error ? err.message : msg.unknown_error() });
 			status = 'error';
 		} finally {
 			if (!stale()) aborter = null;
@@ -160,18 +163,17 @@
 	}
 </script>
 
-<MovableDialog title="AI Upscale" onClose={cancel} width={380}>
+<MovableDialog title={msg.ai_upscale()} onClose={cancel} width={380}>
 	<div class="ai-body">
 		<p class="ai-source">
 			<strong>{docW} × {docH}</strong> → <strong>{docW * scale} × {docH * scale}</strong>
-			{#if layerCount > 1}({layerCount} layers){/if}
+			{#if layerCount > 1}{msg.layers({ layerCount })}{/if}
 		</p>
 		<p class="ai-note">
-			Enlarges the whole image with a super-resolution network: edges and fine detail are reconstructed
-			instead of just interpolated. Runs entirely in this browser — no upload. One undo step reverts it.
+			{msg.enlarges_the_whole_image_with_a_super()}
 		</p>
 
-		<div class="seg ai-quality" role="group" aria-label="Model">
+		<div class="seg ai-quality" role="group" aria-label={msg.model()}>
 			{#each Object.values(UPSCALE_MODELS) as m (m.id)}
 				<button
 					class="seg-btn"
@@ -185,11 +187,11 @@
 		</div>
 		<p class="ai-detail">
 			{settings.model === 'realesrgan'
-				? 'Small and fast (4.9 MB) — also fine on phones. Removes blur, noise and JPEG blocks; can invent some texture.'
-				: 'Heavy transformer (54 MB) — very faithful, but takes minutes per megapixel even with WebGPU.'}
+				? msg.small_and_fast_4_9_mb_also_fine_on_phones()
+				: msg.heavy_transformer_54_mb_very_faithful_but()}
 		</p>
 		{#if model.factors.length > 1}
-			<div class="seg ai-quality" role="group" aria-label="Factor">
+			<div class="seg ai-quality" role="group" aria-label={msg.factor()}>
 				{#each model.factors as f (f)}
 					<button
 						class="seg-btn"
@@ -206,25 +208,23 @@
 		{#if tooBig}
 			<div class="ai-error" role="alert">
 				<p class="ai-error-text">
-					The result would exceed {MAX_OUTPUT_SIDE} px per side. Reduce the image size first.
+					{msg.the_result_would_exceed_px_per_side_reduce({ max: MAX_OUTPUT_SIDE })}
 				</p>
 			</div>
 		{:else if megapixels > 1 && isCpu}
-			<p class="ai-detail">⚠ {megapixels.toFixed(1)} MP on the CPU can take a long time.</p>
+			<p class="ai-detail">{msg.mp_on_the_cpu_can_take_a_long_time({ megapixels: megapixels.toFixed(1) })}</p>
 		{/if}
 
 		{#if needsConsent}
-			<p class="ai-consent" role="group" aria-label="Download consent">
-				First run needs a one-time download: the {model.label.replace(/ \(.*\)$/, '')} model ({sizeMB} MB) from
-				Hugging Face. It is stored in this browser's cache and reused offline — your images never leave this
-				device.
+			<p class="ai-consent" role="group" aria-label={msg.download_consent()}>
+				{msg.first_run_needs_a_one_time_download_the_3({ model: model.label.replace(/ \(.*\)$/, ''), sizeMB })}
 			</p>
 		{/if}
 
 		{#if status === 'working' && runningOn && elapsed !== null}
 			<!-- What is ACTUALLY running (after any GPU → CPU fallback). -->
 			<p class="ai-backend" aria-live="polite">
-				Running on <strong>{runningOn}</strong> · {elapsed.toFixed(1)} s
+				{msg.running_on()} <strong>{runningOn}</strong> · {elapsed.toFixed(1)} s
 			</p>
 		{:else}
 			<p class="ai-backend" aria-live="polite">{backendText}</p>
@@ -232,7 +232,7 @@
 		{#if progress?.fallbackReason}
 			<div class="ai-error" role="alert">
 				<p class="ai-error-text">
-					WebGPU failed ({progress.fallbackReason}) — continuing on the CPU, which is much slower.
+					{msg.webgpu_failed_continuing_on_the_cpu_which_is({ fallbackReason: progress.fallbackReason })}
 				</p>
 			</div>
 		{/if}
@@ -251,7 +251,7 @@
 					{#if progress.phase === 'downloading' && progress.totalBytes}
 						{fmtMB(progress.loadedBytes)} / {fmtMB(progress.totalBytes)}
 					{:else if progress.fromCache && progress.phase === 'loading'}
-						from local cache
+						{msg.from_local_cache()}
 					{/if}
 				</div>
 			</div>
@@ -263,7 +263,7 @@
 			</div>
 		{/if}
 
-		<p class="ai-detail">Model: {model.credit}, {model.license}.</p>
+		<p class="ai-detail">{msg.model_2({ credit: model.credit, license: model.license })}</p>
 	</div>
 
 	{#snippet footerLeft()}
@@ -272,15 +272,15 @@
 
 	{#snippet actions()}
 		{#if status === 'working'}
-			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled>Working…</button>
+			<button class="btn-secondary" onclick={cancel}>{msg.cancel()}</button>
+			<button class="btn-primary" disabled>{msg.working()}</button>
 		{:else if needsConsent}
-			<button class="btn-secondary" onclick={cancel}>Not now</button>
-			<button class="btn-primary" onclick={start} disabled={tooBig}>Download ({sizeMB} MB)</button>
+			<button class="btn-secondary" onclick={cancel}>{msg.not_now()}</button>
+			<button class="btn-primary" onclick={start} disabled={tooBig}>{msg.download_mb({ sizeMB })}</button>
 		{:else}
-			<button class="btn-secondary" onclick={cancel}>Close</button>
+			<button class="btn-secondary" onclick={cancel}>{msg.close()}</button>
 			<button class="btn-primary" onclick={start} disabled={tooBig}>
-				{status === 'error' ? 'Retry' : `Upscale ×${scale}`}
+				{status === 'error' ? msg.retry() : msg.upscale_x({ scale })}
 			</button>
 		{/if}
 	{/snippet}

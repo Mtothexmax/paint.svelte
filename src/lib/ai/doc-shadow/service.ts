@@ -5,6 +5,7 @@
 // Reuses the background-removal plumbing: backend detection, the bundled ORT
 // WASM runtime, the byte-progress downloader and its error type.
 
+import { m } from '../../i18n';
 import * as ort from 'onnxruntime-web';
 import { documentRegistry } from '../../core/document/registry';
 import { createRasterLayer } from '../../core/layers/Layer';
@@ -40,7 +41,7 @@ export interface RemoveDocShadowOptions {
 }
 
 function throwIfStale(isStale?: () => boolean): void {
-	if (isStale?.()) throw new BackgroundRemovalError('aborted', 'Cancelled.');
+	if (isStale?.()) throw new BackgroundRemovalError('aborted', m.cancelled());
 }
 
 // --- model bytes + session ------------------------------------------------
@@ -97,7 +98,7 @@ async function ensureSession(bytes: ArrayBuffer, backend: InferenceBackend): Pro
 	} catch (err) {
 		throw new BackgroundRemovalError(
 			'session-failed',
-			`Could not start the model on ${backend === 'webgpu' ? 'WebGPU' : 'the CPU'} (${err instanceof Error ? err.message : 'unknown error'}).`
+			m.could_not_start_the_model_on({ backend: backend === 'webgpu' ? 'WebGPU' : m.the_cpu(), message: err instanceof Error ? err.message : m.unknown_error() })
 		);
 	}
 }
@@ -106,12 +107,12 @@ async function ensureSession(bytes: ArrayBuffer, backend: InferenceBackend): Pro
 
 function readSourceCanvas(layerId: string): { canvas: HTMLCanvasElement; layerName: string } {
 	const doc = documentRegistry.active;
-	if (!doc) throw new BackgroundRemovalError('empty-source', 'No document is open.');
+	if (!doc) throw new BackgroundRemovalError('empty-source', m.no_document_is_open());
 	const layer = doc.layers.find((l) => l.id === layerId) ?? doc.activeLayer;
-	if (!layer) throw new BackgroundRemovalError('empty-source', 'No layer is selected.');
+	if (!layer) throw new BackgroundRemovalError('empty-source', m.no_layer_is_selected());
 	const renderer = getEditorRenderer();
 	if (!renderer.surfaces.has(layer.surfaceId)) {
-		throw new BackgroundRemovalError('empty-source', 'The source layer has no pixels.');
+		throw new BackgroundRemovalError('empty-source', m.the_source_layer_has_no_pixels());
 	}
 	// Live effects included: the result matches what the canvas shows.
 	const tex = renderer.exportTextureFor(layer) ?? renderer.surfaces.getTexture(layer.surfaceId);
@@ -128,7 +129,7 @@ function commitResultLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 	const renderer = getEditorRenderer();
 	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 	bitmap.close();
-	const layer = createRasterLayer(surfaceId, 'Shadows Removed');
+	const layer = createRasterLayer(surfaceId, m.shadows_removed());
 	const srcIndex = doc.indexOfLayer(sourceLayerId);
 	const index = srcIndex >= 0 ? srcIndex + 1 : doc.layers.length;
 	const prevActive = doc.activeLayerId;
@@ -140,7 +141,7 @@ function commitResultLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: `Remove Document Shadows (${backend === 'webgpu' ? 'WebGPU' : 'CPU'})`,
+		label: m.remove_document_shadows({ backend: backend === 'webgpu' ? 'WebGPU' : 'CPU' }),
 		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -216,5 +217,5 @@ export async function removeDocumentShadows(layerId: string, opts: RemoveDocShad
 	if (backend === 'webgpu' && isMobileDevice()) releaseDocShadowSession();
 	commitResultLayer(await createImageBitmap(canvas), layerId, backend);
 	report('done', backend, fromCache, 1);
-	showNotice(`Document shadows removed (${backend === 'webgpu' ? 'WebGPU' : 'CPU'}) — original layer kept.`, 'info');
+	showNotice(m.document_shadows_removed_original_layer_kept({ backend: backend === 'webgpu' ? 'WebGPU' : 'CPU' }), 'info');
 }

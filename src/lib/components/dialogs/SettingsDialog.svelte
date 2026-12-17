@@ -1,7 +1,9 @@
 <script lang="ts">
 	// Layer: components. File ▸ Settings: tabs down the left side —
-	// General (layout, checkerboard), Shortcuts, Plugins, Privacy (the privacy policy) and
+	// General (language, layout, checkerboard), Shortcuts, Plugins, Privacy (the privacy policy) and
 	// About (version, links, licence).
+	import { changeLanguage, getLocale, LANGUAGE_NAMES, locales, m, type Locale } from '../../i18n';
+	import { persistSession } from '../../services/sessionService';
 	import { base } from '$app/paths';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import ShortcutSettings from './ShortcutSettings.svelte';
@@ -19,29 +21,36 @@
 
 	type Tab = 'general' | 'shortcuts' | 'plugins' | 'privacy' | 'about';
 	const TABS: { id: Tab; label: string }[] = [
-		{ id: 'general', label: 'General' },
-		{ id: 'shortcuts', label: 'Shortcuts' },
-		{ id: 'plugins', label: 'Plugins' },
-		{ id: 'privacy', label: 'Privacy' },
-		{ id: 'about', label: 'About' }
+		{ id: 'general', label: m.general() },
+		{ id: 'shortcuts', label: m.shortcuts() },
+		{ id: 'plugins', label: m.plugins() },
+		{ id: 'privacy', label: m.privacy() },
+		{ id: 'about', label: m.about() }
 	];
 	let tab = $state<Tab>('general');
 
 	const version = __APP_VERSION__;
 	const inApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-	const platform = inApp ? 'Desktop / Android app' : 'Web app';
+	const platform = inApp ? m.desktop_android_app() : m.web_app();
 
 	/** Web app and store installs: nothing to look for here. */
 	let updatable = $state(false);
 	void updateWay().then((way) => (updatable = way !== 'none'), () => {});
 	let updateNote = $state('');
 	async function lookForUpdate(): Promise<void> {
-		updateNote = 'Looking…';
+		updateNote = m.looking();
 		try {
-			if (!(await checkNow())) updateNote = 'You have the latest version.';
+			if (!(await checkNow())) updateNote = m.you_have_the_latest_version();
 		} catch {
-			updateNote = 'Could not reach GitHub.';
+			updateNote = m.could_not_reach_github();
 		}
+	}
+
+	async function switchTo(locale: Locale): Promise<void> {
+		if (locale === getLocale()) return;
+		// The page is loaded anew: the open images have to be safe first.
+		await persistSession().catch(() => {});
+		changeLanguage(locale);
 	}
 
 	function setChecker(theme: 'dark' | 'bright'): void {
@@ -49,9 +58,9 @@
 	}
 </script>
 
-<MovableDialog title="Settings" onClose={closeDialog} width={640}>
+<MovableDialog title={m.settings()} onClose={closeDialog} width={640}>
 	<div class="st">
-		<nav class="st-tabs" aria-label="Settings sections">
+		<nav class="st-tabs" aria-label={m.settings_sections()}>
 			{#each TABS as t (t.id)}
 				<button type="button" class="st-tab" class:on={tab === t.id} aria-current={tab === t.id} onclick={() => (tab = t.id)}>
 					{t.label}
@@ -61,36 +70,44 @@
 
 		<section class="st-page">
 			{#if tab === 'general'}
-				<h2>Layout</h2>
-				<div class="seg" role="group" aria-label="Layout">
-					<SegButton on={$layoutMode === 'auto'} onclick={() => setLayoutMode('auto')} label="Automatic" title="Phone layout on phones and the Android app, desktop layout elsewhere" />
-					<SegButton on={$layoutMode === 'desktop'} onclick={() => setLayoutMode('desktop')} label="Desktop" />
-					<SegButton on={$layoutMode === 'mobile'} onclick={() => setLayoutMode('mobile')} label="Mobile" />
+				<h2>{m.language()}</h2>
+				<div class="seg" role="group" aria-label={m.language()}>
+					{#each locales as l (l)}
+						<SegButton on={getLocale() === l} onclick={() => void switchTo(l)} label={LANGUAGE_NAMES[l]} />
+					{/each}
 				</div>
-				<p class="st-hint">Automatic uses the phone layout on phones and in the Android app.</p>
+				<p class="st-hint">{m.language_hint()}</p>
+
+				<h2>{m.layout()}</h2>
+				<div class="seg" role="group" aria-label={m.layout()}>
+					<SegButton on={$layoutMode === 'auto'} onclick={() => setLayoutMode('auto')} label={m.automatic()} title={m.phone_layout_on_phones_and_the_android_app()} />
+					<SegButton on={$layoutMode === 'desktop'} onclick={() => setLayoutMode('desktop')} label={m.desktop()} />
+					<SegButton on={$layoutMode === 'mobile'} onclick={() => setLayoutMode('mobile')} label={m.mobile()} />
+				</div>
+				<p class="st-hint">{m.automatic_uses_the_phone_layout_on_phones()}</p>
 
 				{#if isDesktopApp()}
-					<h2>Start screen</h2>
+					<h2>{m.start_screen()}</h2>
 					<label class="st-check">
 						<input type="checkbox" bind:checked={$showRecentImages} />
-						Show recently opened images
+						{m.show_recently_opened_images()}
 					</label>
 				{/if}
 
-				<h2>Transparency checkerboard</h2>
-				<div class="seg" role="group" aria-label="Checkerboard">
-					<SegButton on={$checkerTheme === 'dark'} onclick={() => setChecker('dark')} label="Dark" />
-					<SegButton on={$checkerTheme === 'bright'} onclick={() => setChecker('bright')} label="Bright" />
+				<h2>{m.transparency_checkerboard()}</h2>
+				<div class="seg" role="group" aria-label={m.checkerboard()}>
+					<SegButton on={$checkerTheme === 'dark'} onclick={() => setChecker('dark')} label={m.dark()} />
+					<SegButton on={$checkerTheme === 'bright'} onclick={() => setChecker('bright')} label={m.bright()} />
 				</div>
 
 				{#if updatable}
-					<h2>Updates</h2>
+					<h2>{m.updates()}</h2>
 					<label class="st-check">
 						<input type="checkbox" checked={$autoUpdateCheck} onchange={(e) => setAutoUpdateCheck(e.currentTarget.checked)} />
-						Look for a new version when the app starts
+						{m.look_for_a_new_version_when_the_app_starts()}
 					</label>
 					<p class="st-update">
-						<button type="button" class="mini-btn" onclick={lookForUpdate}>Check now</button>
+						<button type="button" class="mini-btn" onclick={lookForUpdate}>{m.check_now()}</button>
 						<span aria-live="polite">{updateNote}</span>
 					</p>
 				{/if}
@@ -99,29 +116,29 @@
 			{:else if tab === 'plugins'}
 				<PluginSettings />
 			{:else if tab === 'privacy'}
-				<iframe class="st-privacy" title="Privacy policy" src="{base}/privacy.html"></iframe>
+				<iframe class="st-privacy" title={m.privacy_policy()} src="{base}/privacy.html"></iframe>
 			{:else}
 				<div class="st-about">
 					<img src={favicon} alt="" class="st-logo" draggable="false" />
 					<div>
 						<h2 class="st-name">Paint.svelte</h2>
-						<p class="st-version">Version {version} · {platform}</p>
+						<p class="st-version">{m.version_2({ version, platform })}</p>
 					</div>
 				</div>
-				<p>A fast, free image editor with layers, selections, adjustments, effects and optional on-device AI. Your images never leave your device.</p>
+				<p>{m.a_fast_free_image_editor_with_layers()}</p>
 				<ul class="st-links">
-					<li><a href="https://mtothexmax.github.io/paint.svelte/" target="_blank" rel="noopener">Web version</a></li>
-					<li><a href="https://github.com/Mtothexmax/paint.svelte" target="_blank" rel="noopener">Source code on GitHub</a></li>
-					<li><a href="https://github.com/Mtothexmax/paint.svelte/issues" target="_blank" rel="noopener">Report a problem</a></li>
+					<li><a href="https://mtothexmax.github.io/paint.svelte/" target="_blank" rel="noopener">{m.web_version()}</a></li>
+					<li><a href="https://github.com/Mtothexmax/paint.svelte" target="_blank" rel="noopener">{m.source_code_on_github()}</a></li>
+					<li><a href="https://github.com/Mtothexmax/paint.svelte/issues" target="_blank" rel="noopener">{m.report_a_problem()}</a></li>
 				</ul>
-				<p class="st-hint">Licensed under the MIT License.</p>
-				<p class="st-hint">Tool icons redrawn after paint.js, © LabyStudio, MIT License.</p>
+				<p class="st-hint">{m.licensed_under_the_mit_license()}</p>
+				<p class="st-hint">{m.tool_icons_redrawn_after_paint_js_labystudio()}</p>
 			{/if}
 		</section>
 	</div>
 
 	{#snippet actions()}
-		<button class="btn-primary" onclick={closeDialog}>Close</button>
+		<button class="btn-primary" onclick={closeDialog}>{m.close()}</button>
 	{/snippet}
 </MovableDialog>
 

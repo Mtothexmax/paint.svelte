@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -37,12 +38,12 @@ const UNFOCUS_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Unfocus',
+	label: m.unfocus(),
 	icon: '🔮',
 	params: [
 		{
 			key: 'radius',
-			label: 'Radius',
+			label: m.radius(),
 			min: 0,
 			max: 1000,
 			step: 1,

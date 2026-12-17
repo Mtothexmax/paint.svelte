@@ -13,7 +13,17 @@
 		{ "key": "strength", "label": "Strength (%)", "type": "range", "min": 0, "max": 100, "default": 60, "step": 1 },
 		{ "key": "round", "label": "Round (%)", "type": "range", "min": 0, "max": 100, "default": 0, "step": 1 },
 		{ "key": "color", "label": "Color", "type": "color", "default": "#000000" }
-	]
+	],
+	"translations": {
+		"de": {
+			"Darkens or colours the edges of a photo.": "Dunkelt die Ränder eines Fotos ab oder färbt sie.",
+			"Size (%)": "Größe (%)",
+			"Softness (%)": "Weichheit (%)",
+			"Strength (%)": "Stärke (%)",
+			"Round (%)": "Rundung (%)",
+			"Color": "Farbe"
+		}
+	}
 }
 */
 

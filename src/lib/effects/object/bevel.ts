@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -51,12 +52,12 @@ const BEVEL_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Bevel',
+	label: m.bevel(),
 	icon: '🔲',
 	params: [
 		{
 			key: 'depth',
-			label: 'Depth',
+			label: m.depth(),
 			min: 0,
 			max: 100,
 			step: 1,
@@ -71,7 +72,7 @@ const definition: EffectDefinition = {
 		// the default look is unchanged (light from the upper right).
 		{
 			key: 'angle',
-			label: 'Light Angle',
+			label: m.light_angle(),
 			min: 0,
 			max: 360,
 			step: 1,

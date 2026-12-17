@@ -8,6 +8,7 @@
 // flattened into their layers (group visibility / opacity applied), layer
 // masks, clipping, adjustment layers and layer styles are ignored.
 
+import { m } from '../i18n';
 import type { BlendMode, Layer as PsdLayer, Psd } from 'ag-psd';
 import { ImageDocument } from '../core/document/ImageDocument';
 import { createRasterLayer, type Layer } from '../core/layers/Layer';
@@ -146,7 +147,7 @@ function flatten(layers: PsdLayer[] | undefined, visible: boolean, opacity: numb
 		}
 		const img = l.imageData;
 		out.push({
-			name: l.name || `Layer ${out.length + 1}`,
+			name: l.name || m.layer_2({ layers: out.length + 1 }),
 			visible: v,
 			opacity: o,
 			blendMode: FROM_PSD[l.blendMode ?? 'normal'] ?? 'normal',
@@ -196,7 +197,7 @@ export async function psdFileToDocument(
 	if (!flat.some((l) => l.pixels) && psd.imageData) {
 		flat.length = 0;
 		flat.push({
-			name: 'Background',
+			name: m.background_2(),
 			visible: true,
 			opacity: 1,
 			blendMode: 'normal',

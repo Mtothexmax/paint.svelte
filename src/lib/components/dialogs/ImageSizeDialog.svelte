@@ -4,6 +4,7 @@
 	// just the canvas (content placed with a 9-position anchor, transparent
 	// beyond). Opened from the document dimensions in the status bar or the
 	// Image menu.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import { documentRegistry } from '../../core/document/registry';
 	import { MAX_DIMENSION, MAX_PIXELS, formatBytes, surfaceBytes, validateSize } from '../../core/limits';
@@ -168,20 +169,20 @@
 <!-- Non-modal on purpose (MovableDialog, like the Selection Size dialog): no
      dimming backdrop, so the canvas stays visible and interactive, with an X
      button and drag-by-title. -->
-<MovableDialog title={mode === 'resize' ? 'Resize Image' : 'Canvas Size'} onClose={closeDialog}>
+<MovableDialog title={mode === 'resize' ? m.resize_image() : m.canvas_size()} onClose={closeDialog}>
 	<div class="space-y-3">
-			<div class="seg" role="group" aria-label="Resize mode">
+			<div class="seg" role="group" aria-label={m.resize_mode()}>
 				<button class="seg-btn" class:on={mode === 'resize'} onclick={() => (mode = 'resize')} type="button">
-					Resize image
+					{m.resize_image_2()}
 				</button>
 				<button class="seg-btn" class:on={mode === 'canvas'} onclick={() => (mode = 'canvas')} type="button">
-					Canvas size
+					{m.canvas_size_2()}
 				</button>
 			</div>
 
 			<div class="dims">
 				<label class="field">
-					<span class="field-label">Width (px)</span>
+					<span class="field-label">{m.width_px()}</span>
 					<input
 						type="number"
 						min="1"
@@ -201,14 +202,14 @@
 					class="lock-btn"
 					class:on={constrain}
 					aria-pressed={constrain}
-					aria-label="Constrain proportions"
-					title="Constrain proportions: {constrain ? 'on' : 'off'}"
+					aria-label={m.constrain_proportions()}
+					title={m.constrain_proportions_2({ constrain: constrain ? m.state_on() : m.state_off() })}
 					onclick={toggleConstrain}
 				>
 					<span class="lock-ic" aria-hidden="true">{@html constrain ? LockIcon : LockOpenIcon}</span>
 				</button>
 				<label class="field">
-					<span class="field-label">Height (px)</span>
+					<span class="field-label">{m.height_px()}</span>
 					<input
 						type="number"
 						min="1"
@@ -224,15 +225,15 @@
 			     with the Width field instead of drifting wider. -->
 			<div class="dims">
 				<label class="field">
-					<span class="field-label">Scale (%)</span>
+					<span class="field-label">{m.scale()}</span>
 					<input type="number" min="1" max="1000" bind:value={scalePct} oninput={liveFromPercent} onchange={updateFromPercent} />
 				</label>
 			</div>
 
 			{#if mode === 'canvas'}
 				<div>
-					<span class="field-label">Anchor</span>
-					<div class="anchor-grid" role="group" aria-label="Content anchor">
+					<span class="field-label">{m.anchor()}</span>
+					<div class="anchor-grid" role="group" aria-label={m.content_anchor()}>
 						{#each anchors as row}
 							{#each anchors as col}
 								<button
@@ -244,7 +245,7 @@
 										ay = row;
 									}}
 									aria-pressed={ax === col && ay === row}
-									aria-label={`Anchor ${row + 1} ${col + 1}`}
+									aria-label={m.anchor_2({ row: row + 1, col: col + 1 })}
 								>
 									<span class="anchor-dot" class:center={col === 0 && row === 0}></span>
 								</button>
@@ -252,15 +253,13 @@
 						{/each}
 					</div>
 					<div class="text-xs" style="color:var(--text-dim);">
-						The area beyond the current image becomes transparent.
+						{m.the_area_beyond_the_current_image_becomes()}
 					</div>
 				</div>
 			{/if}
 
 			<div class="text-xs" style="color:var(--text-dim);">
-				Current: {origW} × {origH} px &middot; New: {Math.round(width || 0)} × {Math.round(height || 0)} px
-				&middot; ~{formatBytes(surfaceBytes(Math.round(width || 0), Math.round(height || 0)))} per layer
-				&middot; limit: {MAX_PIXELS.toLocaleString()} px
+				{m.current_x_px_new_x_px_per_layer_limit_px({ origW, origH, width: Math.round(width || 0), height: Math.round(height || 0), height2: formatBytes(surfaceBytes(Math.round(width || 0), Math.round(height || 0))), max: MAX_PIXELS.toLocaleString() })}
 			</div>
 
 			{#if !validation.ok}
@@ -272,11 +271,11 @@
 		<button
 			class="btn-secondary reset-btn"
 			type="button"
-			title="Back to {origW} × {origH} px (100 %)"
-			onclick={reset}>Reset</button
+			title={m.back_to_x_px_100({ origW, origH })}
+			onclick={reset}>{m.reset_2()}</button
 		>
-		<button class="btn-secondary" onclick={() => closeDialog()}>Cancel</button>
-		<button class="btn-primary" disabled={!validation.ok} onclick={apply}>OK</button>
+		<button class="btn-secondary" onclick={() => closeDialog()}>{m.cancel()}</button>
+		<button class="btn-primary" disabled={!validation.ok} onclick={apply}>{m.ok()}</button>
 	{/snippet}
 </MovableDialog>
 

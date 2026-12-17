@@ -11,7 +11,16 @@
 		{ "key": "color", "label": "Color", "type": "color", "default": "#ffffff" },
 		{ "key": "clear", "label": "Transparent up to (%)", "type": "range", "min": 0, "max": 100, "default": 0, "step": 1 },
 		{ "key": "solid", "label": "Opaque from (%)", "type": "range", "min": 0, "max": 100, "default": 100, "step": 1 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Color to Alpha": "Farbe zu Alpha",
+			"Makes one color transparent and takes it out of mixed colors too, so soft edges and shadows stay clean.": "Macht eine Farbe durchsichtig und nimmt sie auch aus Mischfarben heraus, sodass weiche Kanten und Schatten sauber bleiben.",
+			"Color": "Farbe",
+			"Transparent up to (%)": "Durchsichtig bis (%)",
+			"Opaque from (%)": "Deckend ab (%)"
+		}
+	}
 }
 */
 

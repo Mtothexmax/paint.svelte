@@ -1,6 +1,7 @@
 // Layer: render (pixi). Composites a document (without checkerboard) for
 // PNG download and system-clipboard copies.
 
+import { m } from '../i18n';
 import { Container, Sprite } from 'pixi.js';
 import { createSurfaceTexture, createU8Texture } from './surfaceTexture';
 import { SPRITE_BLENDS } from '../render/SurfaceStore';
@@ -12,7 +13,7 @@ import { saveToDownloads, type SaveResult } from '../platform/saveFile';
 
 function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png'): Promise<Blob> {
 	return new Promise((resolve, reject) => {
-		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode image.'))), type);
+		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(m.failed_to_encode_image()))), type);
 	});
 }
 
@@ -135,7 +136,7 @@ export async function documentToJpegBlob(renderer: EditorRenderer, doc: ImageDoc
 		g.fillRect(0, 0, flat.width, flat.height);
 		g.drawImage(composite.canvas, 0, 0);
 		return await new Promise<Blob>((resolve, reject) =>
-			flat.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode JPEG.'))), 'image/jpeg', quality)
+			flat.toBlob((b) => (b ? resolve(b) : reject(new Error(m.failed_to_encode_jpeg()))), 'image/jpeg', quality)
 		);
 	} finally {
 		destroyComposite(composite);
@@ -148,9 +149,9 @@ export async function documentToWebpBlob(renderer: EditorRenderer, doc: ImageDoc
 	const composite = compositeDocumentToCanvas(renderer, doc);
 	try {
 		const blob = await new Promise<Blob>((resolve, reject) =>
-			composite.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode WebP.'))), 'image/webp', quality)
+			composite.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(m.failed_to_encode_webp()))), 'image/webp', quality)
 		);
-		if (blob.type !== 'image/webp') throw new Error('WebP encoding is not supported here.');
+		if (blob.type !== 'image/webp') throw new Error(m.webp_encoding_is_not_supported_here());
 		return blob;
 	} finally {
 		destroyComposite(composite);
@@ -172,7 +173,7 @@ export async function writeDocumentToSystemClipboard(
 	doc: ImageDocument
 ): Promise<Blob> {
 	if (typeof navigator === 'undefined' || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-		throw new Error('Clipboard API not available in this browser.');
+		throw new Error(m.clipboard_api_not_available_in_this_browser());
 	}
 	const blob = await documentToPngBlob(renderer, doc);
 	await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -250,7 +251,7 @@ export async function writeSurfaceToSystemClipboard(
 	h: number
 ): Promise<void> {
 	if (typeof navigator === 'undefined' || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-		throw new Error('Clipboard API not available in this browser.');
+		throw new Error(m.clipboard_api_not_available_in_this_browser());
 	}
 	const blob = await surfaceToPngBlob(renderer, surfaceId, w, h);
 	await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);

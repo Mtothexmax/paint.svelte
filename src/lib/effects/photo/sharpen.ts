@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -34,12 +35,12 @@ const SHARPEN_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Sharpen',
+	label: m.sharpen(),
 	icon: '💠',
 	params: [
 		{
 			key: 'amount',
-			label: 'Amount',
+			label: m.amount(),
 			min: 0,
 			max: 200,
 			step: 1,

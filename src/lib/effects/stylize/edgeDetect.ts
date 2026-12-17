@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -175,16 +176,16 @@ const EDGE_DETECT_FRAGMENT = `#version 300 es
 `;
 
 const definition: EffectDefinition = {
-    label: 'Edge Detect',
+    label: m.edge_detect(),
     icon: '🔲',
     params: [
         {
             key: 'mode',
-            label: 'Algorithm',
+            label: m.algorithm_2(),
             kind: 'select',
             options: [
-                { label: 'Cosine (Paint.NET)', value: 0 },
-                { label: 'Sobel', value: 1 }
+                { label: m.cosine_paint_net(), value: 0 },
+                { label: m.sobel(), value: 1 }
             ],
             default: 0
         },
@@ -193,7 +194,7 @@ const definition: EffectDefinition = {
         // keeps the classic Paint.NET look). Only used by Cosine mode.
         {
             key: 'angle',
-            label: 'Angle',
+            label: m.angle(),
             kind: 'angle',
             min: 0,
             max: 360,
@@ -202,7 +203,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'radius',
-            label: 'Edge Radius',
+            label: m.edge_radius(),
             min: 1,
             max: 10,
             step: 1,
@@ -210,7 +211,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'blur',
-            label: 'Pre-Blur',
+            label: m.pre_blur(),
             min: 0,
             max: 10,
             step: 1,
@@ -218,13 +219,13 @@ const definition: EffectDefinition = {
         },
         {
             key: 'blackBg',
-            label: 'Black Background',
+            label: m.black_background(),
             kind: 'checkbox',
             default: 0
         },
         {
             key: 'bwOnly',
-            label: 'Black & White Only',
+            label: m.black_white_only(),
             kind: 'checkbox',
             default: 0
         }

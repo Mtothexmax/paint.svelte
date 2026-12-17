@@ -5,6 +5,7 @@
 // The reader walks any NRBF graph and picks out what we need; the writer
 // emits exactly the objects Paint.NET expects. Layers are bottom first.
 
+import { m as msg } from '../../i18n';
 import { compress, decompress } from './compress';
 
 export interface PdnLayer {
@@ -75,7 +76,7 @@ class NrbfReader {
 
 	object(v: Value | undefined): Obj {
 		const o = this.resolve(v);
-		if (!o || typeof o !== 'object' || !('members' in o)) throw new Error('Damaged PDN structure.');
+		if (!o || typeof o !== 'object' || !('members' in o)) throw new Error(msg.damaged_pdn_structure());
 		return o as Obj;
 	}
 
@@ -268,7 +269,7 @@ class Nulls {
 	constructor(readonly count: number) {}
 }
 function fail(): never {
-	throw new Error('Damaged or unsupported PDN file.');
+	throw new Error(msg.damaged_or_unsupported_pdn_file());
 }
 
 // --- reading ----------------------------------------------------------------

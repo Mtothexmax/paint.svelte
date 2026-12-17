@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition } from '../types';
 
@@ -9,7 +10,7 @@ import type { EffectDefinition } from '../types';
 // alpha. (Fully transparent pixels become fully opaque *with the same colour*,
 // which is the expected Paint.NET behaviour.)
 const definition: EffectDefinition = {
-	label: 'Invert Alpha',
+	label: m.invert_alpha(),
 	icon: '🏁',
 	params: [],
 	filter: () => {

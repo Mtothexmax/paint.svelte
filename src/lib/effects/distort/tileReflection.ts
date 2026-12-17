@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -28,12 +29,12 @@ const TILE_REFLECTION_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Tile Reflection',
+	label: m.tile_reflection(),
 	icon: '🪞',
 	params: [
 		{
 			key: 'tileCount',
-			label: 'Tiles',
+			label: m.tiles(),
 			min: 1,
 			max: 12,
 			step: 1,

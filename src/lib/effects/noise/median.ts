@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -93,13 +94,13 @@ void main()
 `;
 
 const definition: EffectDefinition = {
-    label: 'Median',
+    label: m.median(),
     icon: '🧂',
 
     params: [
         {
             key: 'radius',
-            label: 'Radius',
+            label: m.radius(),
             min: 1,
             max: 100,
             step: 1,
@@ -107,7 +108,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'percentile',
-            label: 'Percentile',
+            label: m.percentile(),
             min: 0,
             max: 100,
             step: 1,
@@ -115,7 +116,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'quality',
-            label: 'Quality',
+            label: m.quality(),
             min: 1,
             max: 5,
             step: 1,

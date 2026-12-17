@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -79,7 +80,7 @@ const MOTION_BLUR_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Motion Blur',
+    label: m.motion_blur(),
     icon: '🎞️',
     params: [
         // Angle as a rotation dial. The dial reads 0 = up, clockwise (the
@@ -90,7 +91,7 @@ const definition: EffectDefinition = {
         // (0 -> vertical, 90 -> horizontal), instead of 0 -> horizontal.
         {
             key: 'angle',
-            label: 'Angle',
+            label: m.angle(),
             kind: 'angle',
             min: 0,
             max: 360,
@@ -99,7 +100,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'distance',
-            label: 'Distance',
+            label: m.distance(),
             min: 0,
             max: 200,
             step: 1,
@@ -107,7 +108,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'centered',
-            label: 'Centered',
+            label: m.centered(),
             kind: 'checkbox',
             min: 0,
             max: 1,
@@ -116,17 +117,17 @@ const definition: EffectDefinition = {
         },
         {
             key: 'edgeBehavior',
-            label: 'Edge Behavior',
+            label: m.edge_behavior(),
             kind: 'select',
             // A dropdown, not a slider: this is a fixed set of four named
             // choices. As a slider the label had to spell the options out
             // ("Edge Behavior (0:Clamp, 1:Wrap, 2:Mirror, 3:Transparent)")
             // because a range track cannot show them.
             options: [
-                { value: 0, label: 'Clamp' },
-                { value: 1, label: 'Wrap' },
-                { value: 2, label: 'Mirror' },
-                { value: 3, label: 'Transparent' }
+                { value: 0, label: m.clamp() },
+                { value: 1, label: m.wrap() },
+                { value: 2, label: m.mirror() },
+                { value: 3, label: m.transparent() }
             ],
             min: 0,
             max: 3,

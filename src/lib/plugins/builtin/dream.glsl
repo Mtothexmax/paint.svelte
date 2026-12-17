@@ -12,7 +12,16 @@
 		{ "key": "strength", "label": "Strength (%)", "type": "range", "min": 0, "max": 100, "default": 60, "step": 1 },
 		{ "key": "saturation", "label": "Color boost (%)", "type": "range", "min": 0, "max": 100, "default": 20, "step": 1 },
 		{ "key": "vignette", "label": "Vignette", "type": "checkbox", "default": true }
-	]
+	],
+	"translations": {
+		"de": {
+			"Dream": "Traum",
+			"A soft, glowing look for photos.": "Ein weicher, leuchtender Look für Fotos.",
+			"Softness": "Weichheit",
+			"Strength (%)": "Stärke (%)",
+			"Color boost (%)": "Farbverstärkung (%)"
+		}
+	}
 }
 */
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m as msg } from '../../i18n';
 	import './LayersPanel.css';
 	// Layer: components/panels. Layers panel — list, selection, visibility,
 	// opacity, add/duplicate/delete/reorder. All ops go through the service
@@ -164,13 +165,13 @@
 		openMenu(e.clientX, e.clientY, [
 			{
 				type: 'action',
-				label: 'Copy Effects',
+				label: msg.copy_effects(),
 				disabled: row.effectCount === 0,
 				action: () => copyLayerEffects(row.id)
 			},
 			{
 				type: 'action',
-				label: many ? `Paste Effects to ${targets.length} Layers` : 'Paste Effects',
+				label: many ? msg.paste_effects_to_layers({ targets: targets.length }) : msg.paste_effects(),
 				disabled: !hasCopiedEffects(),
 				action: () => {
 					for (const t of targets) pasteLayerEffects(t.id);
@@ -431,10 +432,10 @@
 		const items: import('../../state/contextMenu').ContextItem[] = [];
 
 		// --- Add Effect list ---
-		const objectMenu = getEffectCatalog()?.effectMenusWithEntries.find((m) => m.label.toLowerCase() === 'object');
+		const objectMenu = getEffectCatalog()?.effectMenusWithEntries.find((m) => m.id === 'object');
 		if (objectMenu && objectMenu.effects.length) {
 			items.push({ type: 'separator' });
-			items.push({ type: 'action', label: '─ Add Layer Effect ─', disabled: true, action: () => {} });
+			items.push({ type: 'action', label: msg.add_layer_effect(), disabled: true, action: () => {} });
 			for (const eff of objectMenu.effects) {
 				items.push({
 					type: 'action',
@@ -463,7 +464,7 @@
 				});
 				items.push({
 					type: 'action',
-					label: `   Edit ${eff.id}…`,
+					label: msg.edit_more({ id: eff.id }),
 					action: () =>
 						openDialog('layerEffect', {
 							layerId: row.id,
@@ -473,14 +474,14 @@
 				});
 				items.push({
 					type: 'action',
-					label: `   Remove ${eff.id}`,
+					label: msg.remove_2({ id: eff.id }),
 					action: () => removeLayerEffect(row.id, i)
 				});
 			}
 			items.push({ type: 'separator' });
 			items.push({
 				type: 'action',
-				label: 'Render Effects to Layer',
+				label: msg.render_effects_to_layer(),
 				action: () => bakeLayerEffects(row.id)
 			});
 		}
@@ -489,7 +490,7 @@
 			if (items.length) items.push({ type: 'separator' });
 			items.push({
 				type: 'action',
-				label: 'Convert to Raster Layer',
+				label: msg.convert_to_raster_layer(),
 				action: () => convertTextToRaster(row.id)
 			});
 		}
@@ -524,43 +525,43 @@
 
 <div class="panel-card flex h-full flex-col">
 	<div class="panel-head flex items-center justify-between">
-		<div class="panel-title">Layers</div>
+		<div class="panel-title">{msg.layers_2()}</div>
 		<div class="flex gap-0.5">
 			<!-- Paint.NET order, colour-coded so each is found at a glance:
 			     add green, delete red, copy / move blue, merge purple. -->
-			<button class="mini-btn lp-act lp-add" title="Add layer" aria-label="Add layer" onclick={() => addLayer()}>{@html AddIcon}</button>
+			<button class="mini-btn lp-act lp-add" title={msg.add_layer()} aria-label={msg.add_layer()} onclick={() => addLayer()}>{@html AddIcon}</button>
 			<button
 				class="mini-btn lp-act lp-del"
-				title={selectedIds.length > 1 ? 'Delete selected layers' : 'Delete layer'}
-				aria-label="Delete layer"
+				title={selectedIds.length > 1 ? msg.delete_selected_layers() : msg.delete_layer()}
+				aria-label={msg.delete_layer()}
 				disabled={rows.length <= 1}
 				onclick={deleteSelected}
 			>{@html DeleteIcon}</button>
 			<button
 				class="mini-btn lp-act lp-blue"
-				title={selectedIds.length > 1 ? 'Duplicate selected layers' : 'Duplicate active layer'}
-				aria-label="Duplicate layer"
+				title={selectedIds.length > 1 ? msg.duplicate_selected_layers() : msg.duplicate_active_layer()}
+				aria-label={msg.duplicate_layer()}
 				disabled={!activeRow()}
 				onclick={duplicateSelected}
 			>{@html DuplicateIcon}</button>
 			<button
 				class="mini-btn lp-act lp-merge"
-				title="Merge layer down"
-				aria-label="Merge layer down"
+				title={msg.merge_layer_down()}
+				aria-label={msg.merge_layer_down()}
 				disabled={!canMergeDown()}
 				onclick={() => mergeDown()}
 			>{@html MergeIcon}</button>
 			<button
 				class="mini-btn lp-act lp-blue"
-				title="Move active layer up"
-				aria-label="Move layer up"
+				title={msg.move_active_layer_up()}
+				aria-label={msg.move_layer_up()}
 				disabled={!canMoveUp()}
 				onclick={() => moveActive(1)}
 			>{@html UpIcon}</button>
 			<button
 				class="mini-btn lp-act lp-blue"
-				title="Move active layer down"
-				aria-label="Move layer down"
+				title={msg.move_active_layer_down()}
+				aria-label={msg.move_layer_down()}
 				disabled={!canMoveDown()}
 				onclick={() => moveActive(-1)}
 			>{@html DownIcon}</button>
@@ -600,7 +601,7 @@
 						type="checkbox"
 						class="layer-vis"
 						checked={row.visible}
-						title={row.visible ? 'Hide layer' : 'Show layer'}
+						title={row.visible ? msg.hide_layer() : msg.show_layer()}
 						onclick={(e) => e.stopPropagation()}
 						onchange={() => setLayerVisibility(row.id, !row.visible)}
 					/>
@@ -630,9 +631,9 @@
 								<span
 									class="layer-name"
 									class:renameable={!row.isText}
-									title={row.isText ? 'Text layers cannot be renamed' : 'Click to rename'}
+									title={row.isText ? msg.text_layers_cannot_be_renamed() : msg.click_to_rename()}
 									onclick={(e) => startRename(row, e)}
-								>{#if row.isText}<span class="layer-text-ic" aria-label="Text layer">{@html TextLayerIcon}</span>{row.name.replace(/^Text Layer:\s*/, '')}{:else}{row.name}{/if}</span>
+								>{#if row.isText}<span class="layer-text-ic" aria-label={msg.text_layer_2()}>{@html TextLayerIcon}</span>{row.name.replace(/^Text Layer:\s*/, '')}{:else}{row.name}{/if}</span>
 							{/if}
 						</div>
 						<div class="layer-line">
@@ -641,7 +642,7 @@
 								<select
 									class="layer-blend"
 									value={row.blendMode}
-									title="Blend mode"
+									title={msg.blend_mode()}
 									onclick={(e) => e.stopPropagation()}
 									onpointerdown={(e) => e.stopPropagation()}
 									onfocus={() => (focusedBlendId = row.id)}
@@ -665,7 +666,7 @@
 						class="layer-fx"
 						class:on={$layerEffectsPanelOpen}
 						class:hasFx={row.effectCount > 0}
-						title="Toggle the layer-effects panel (right-click: copy / paste effects)"
+						title={msg.toggle_the_layer_effects_panel_right_click()}
 						onclick={(e) => {
 							e.stopPropagation();
 							anchorId = row.id;
@@ -683,12 +684,12 @@
 			{/each}
 		</div>
 	{:else}
-		<p class="panel-empty">No layers.</p>
+		<p class="panel-empty">{msg.no_layers()}</p>
 	{/if}
 
 	<div class="layer-opacity">
 		<FilterSlider
-			label="Opacity"
+			label={msg.opacity()}
 			min={0}
 			max={100}
 			step={1}

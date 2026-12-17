@@ -3,6 +3,7 @@
 	// changes (Ctrl+W, Ctrl+F4, the tab's close button). Shows the image being
 	// closed large, and the other open images beside it, so it is clear which
 	// one is meant. "Close All Without Saving" closes every open image.
+	import { m } from '../../i18n';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { dialog, closeDialog, type CloseConfirmPayload } from '../../services/dialogService';
 	import { documents } from '../../state/documents';
@@ -67,9 +68,9 @@
 
 <svelte:window onkeydown={onKey} />
 
-<MovableDialog title="Close Image" onClose={cancel} {width}>
-	<p class="cc-body">Save changes to “{payload?.docName}” before closing?</p>
-	<p class="cc-hint">It is saved as a PNG. Without saving, the changes are lost.</p>
+<MovableDialog title={m.close_image()} onClose={cancel} {width}>
+	<p class="cc-body">{m.save_changes_to_before_closing({ docName: payload?.docName ?? '' })}</p>
+	<p class="cc-hint">{m.it_is_saved_as_a_png_without_saving_the()}</p>
 
 	<div class="cc-preview checkerboard" style="height:{previewH}px">
 		{#if main}
@@ -79,7 +80,7 @@
 
 	{#if others.length > 1}
 		<div class="cc-strip-label">
-			Open images · {unsavedCount} with unsaved changes
+			{m.open_images_with_unsaved_changes({ unsavedCount })}
 		</div>
 		<div class="cc-strip">
 			{#each others as d (d.id)}
@@ -87,7 +88,7 @@
 					<div class="cc-tile-img checkerboard">
 						{#if d.url}<img src={d.url} alt="" draggable="false" />{/if}
 					</div>
-					<span class="cc-tile-name">{#if d.dirty}<span class="cc-dot" aria-label="unsaved">●</span>{/if}{d.name}</span>
+					<span class="cc-tile-name">{#if d.dirty}<span class="cc-dot" aria-label={m.unsaved()}>●</span>{/if}{d.name}</span>
 				</div>
 			{/each}
 		</div>
@@ -95,16 +96,16 @@
 
 	{#snippet footerLeft()}
 		{#if others.length > 1}
-			<button class="btn-secondary cc-danger" onclick={discardAll} title="Close every open image; unsaved changes are lost">
-				{width < 560 ? 'Close All' : 'Close All Without Saving'}
+			<button class="btn-secondary cc-danger" onclick={discardAll} title={m.close_every_open_image_unsaved_changes_are()}>
+				{width < 560 ? m.close_all() : m.close_all_without_saving()}
 			</button>
 		{/if}
 	{/snippet}
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={cancel}>Cancel</button>
-		<button class="btn-secondary" onclick={discard}>Don't Save</button>
-		<button class="btn-primary" onclick={save}>Save</button>
+		<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+		<button class="btn-secondary" onclick={discard}>{m.dont_save()}</button>
+		<button class="btn-primary" onclick={save}>{m.save()}</button>
 	{/snippet}
 </MovableDialog>
 

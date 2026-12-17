@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -70,12 +71,12 @@ const GLOW_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Glow',
+    label: m.glow(),
     icon: '💡',
     params: [
         {
             key: 'radius',
-            label: 'Radius',
+            label: m.radius(),
             min: 1,
             max: 20,
             step: 1,
@@ -83,7 +84,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'brightness',
-            label: 'Brightness',
+            label: m.brightness(),
             min: -100,
             max: 100,
             step: 1,
@@ -92,7 +93,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'contrast',
-            label: 'Contrast',
+            label: m.contrast(),
             min: -100,
             max: 100,
             step: 1,

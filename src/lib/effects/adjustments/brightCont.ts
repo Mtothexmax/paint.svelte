@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
@@ -55,12 +56,12 @@ ${ADJUST_GLSL}
 `;
 
 const definition: EffectDefinition = {
-	label: 'Brightness / Contrast',
+	label: m.brightness_contrast(),
 	icon: '☀️',
 	params: [
 		{
 			key: 'brightness',
-			label: 'Brightness',
+			label: m.brightness(),
 			min: -100,
 			max: 100,
 			step: 1,
@@ -70,7 +71,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'contrast',
-			label: 'Contrast',
+			label: m.contrast(),
 			min: -100,
 			max: 100,
 			step: 1,

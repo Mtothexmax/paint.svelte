@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './PdnSlider.css';
 	// Paint.NET-style slider: label + ":", then [−] track-with-inner-value [+].
 	// The inner number is rendered twice: light text underneath, dark text on top
@@ -66,7 +67,7 @@
 
 <div class="pdn-slider" class:fit={fit}>
 	<span class="pdn-label">{label}:</span>
-	<button class="pdn-btn" title="Decrease" onclick={() => nudge(-1)}>−</button>
+	<button class="pdn-btn" title={m.decrease_2()} onclick={() => nudge(-1)}>−</button>
 	<div
 		bind:this={track}
 		class="pdn-track"
@@ -86,5 +87,5 @@
 		<span class="pdn-text">{display}</span>
 		<span class="pdn-text pdn-text-dark" style="clip-path: inset(0 {100 - pct}% 0 0);">{display}</span>
 	</div>
-	<button class="pdn-btn" title="Increase" onclick={() => nudge(1)}>+</button>
+	<button class="pdn-btn" title={m.increase_2()} onclick={() => nudge(1)}>+</button>
 </div>

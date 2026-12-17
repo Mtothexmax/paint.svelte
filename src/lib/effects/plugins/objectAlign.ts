@@ -1,20 +1,21 @@
+import { m } from '../../i18n';
 import type { CpuImage, EffectDefinition } from '../types';
 
 // Moves everything visible on the layer to a place on the canvas. Finding the
 // object's bounds means looking at every pixel, so this runs on the processor
 // (a single pass, a few milliseconds).
 const PLACES: [label: string, x: number | null, y: number | null][] = [
-	['Center', 0.5, 0.5],
-	['Center horizontally', 0.5, null],
-	['Center vertically', null, 0.5],
-	['Left', 0, null],
-	['Right', 1, null],
-	['Top', null, 0],
-	['Bottom', null, 1],
-	['Top left', 0, 0],
-	['Top right', 1, 0],
-	['Bottom left', 0, 1],
-	['Bottom right', 1, 1]
+	[m.center(), 0.5, 0.5],
+	[m.center_horizontally(), 0.5, null],
+	[m.center_vertically(), null, 0.5],
+	[m.left(), 0, null],
+	[m.right(), 1, null],
+	[m.top(), null, 0],
+	[m.bottom(), null, 1],
+	[m.top_left(), 0, 0],
+	[m.top_right(), 1, 0],
+	[m.bottom_left(), 0, 1],
+	[m.bottom_right(), 1, 1]
 ];
 
 function align({ pixels, width, height }: CpuImage, place: number): Uint8ClampedArray {
@@ -44,10 +45,10 @@ function align({ pixels, width, height }: CpuImage, place: number): Uint8Clamped
 }
 
 const definition: EffectDefinition = {
-	label: 'Object Align',
+	label: m.object_align(),
 	icon: '🎯',
 	params: [
-		{ key: 'place', label: 'Place', kind: 'select', default: 0, options: PLACES.map(([label], value) => ({ value, label })) }
+		{ key: 'place', label: m.place(), kind: 'select', default: 0, options: PLACES.map(([label], value) => ({ value, label })) }
 	],
 	filter: () => [],
 	compute: async (input, settings) => align(input, settings.place)

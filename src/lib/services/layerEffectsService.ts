@@ -5,6 +5,7 @@
 // `bakeLayerEffects`, which renders them into the layer's base surface and
 // clears the effects array.
 
+import { m } from '../i18n';
 import { Sprite } from 'pixi.js';
 import { documentRegistry } from '../core/document/registry';
 import type { Layer, LayerEffect } from '../core/layers/Layer';
@@ -216,7 +217,7 @@ export function bakeLayerEffects(layerId: string): boolean {
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Render Layer Effects',
+		label: m.render_layer_effects(),
 		swaps: [{ before: beforeId, after: afterId }],
 		undo: () => {
 			if (layer.surfaceId === afterId) {

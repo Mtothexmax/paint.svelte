@@ -3,6 +3,7 @@
 	// Brush tools: Paint.NET-style sliders + anti-alias toggle. Selection tools:
 	// a Replace/Add/Subtract mode switch; the lasso family additionally exposes a
 	// Freehand/Polygon mode switch and a Finish action while drawing a polygon.
+	import { m as msg } from '../../i18n';
 	import {
 		activeToolId,
 		brushSize,
@@ -47,12 +48,12 @@
 	import FilterSlider from '../common/ToolSlider.svelte';
 	import ExposureMenu from './ExposureMenu.svelte';
 	import ToolMenuButton from './ToolMenuButton.svelte';
-	const WARP_LABELS = { push: 'Distort', blur: 'Blur', bulge: 'Bulge', pinch: 'Shrink' } as const;
+	const WARP_LABELS = { push: msg.distort(), blur: msg.blur(), bulge: msg.bulge(), pinch: msg.shrink() } as const;
 	const WARP_HINTS = {
-		push: 'Pushes the pixels along the stroke.',
-		blur: 'Softens what the brush passes over (keeps working while held).',
-		bulge: 'Magnifies from the brush centre outwards (keeps working while held).',
-		pinch: 'Pulls the pixels towards the brush centre (keeps working while held).'
+		push: msg.pushes_the_pixels_along_the_stroke(),
+		blur: msg.softens_what_the_brush_passes_over_keeps(),
+		bulge: msg.magnifies_from_the_brush_centre_outwards(),
+		pinch: msg.pulls_the_pixels_towards_the_brush_centre()
 	} as const;
 	import BrushModeIcon from '@material-symbols/svg-400/rounded/brush.svg';
 	import ExposureModeIcon from '@material-symbols/svg-400/rounded/exposure.svg';
@@ -175,30 +176,30 @@
 		warp: '⌗'
 	};
 	const MOVE_MODE_TITLES: Record<MoveToolMode, string> = {
-		move: 'Move the selection',
-		rotate: 'Rotate in 3D — drag the red / green / blue axis rings',
-		distort: 'Distort — drag the four corners; the image stretches to match',
-		warp: 'Warp — drag any of the 16 grid points to bend the image (like Free Transform ▸ Warp)'
+		move: msg.move_the_selection(),
+		rotate: msg.rotate_in_3d_drag_the_red_green_blue_axis(),
+		distort: msg.distort_drag_the_four_corners_the_image(),
+		warp: msg.warp_drag_any_of_the_16_grid_points_to_bend()
 	};
 
 	const LINE_STYLE_OPTIONS = [
 		{
 			id: 'solid',
 			icon: OPTION_ICONS.solid,
-			label: 'Solid',
-			description: 'Continuous line'
+			label: msg.solid(),
+			description: msg.continuous_line()
 		},
 		{
 			id: 'dashed',
 			icon: OPTION_ICONS.dashed,
-			label: 'Dashed',
-			description: 'Dashed line'
+			label: msg.dashed(),
+			description: msg.dashed_line()
 		},
 		{
 			id: 'dotted',
 			icon: OPTION_ICONS.dotted,
-			label: 'Dotted',
-			description: 'Dotted line'
+			label: msg.dotted(),
+			description: msg.dotted_line()
 		}
 	];
 
@@ -206,14 +207,14 @@
 		{
 			id: 'off',
 			icon: OPTION_ICONS.startPlain,
-			label: 'No Start Arrow',
-			description: 'Plain start point'
+			label: msg.no_start_arrow(),
+			description: msg.plain_start_point()
 		},
 		{
 			id: 'on',
 			icon: OPTION_ICONS.startArrow,
-			label: 'Start Arrow',
-			description: 'Arrow head at the start point'
+			label: msg.start_arrow(),
+			description: msg.arrow_head_at_the_start_point()
 		}
 	];
 
@@ -221,14 +222,14 @@
 		{
 			id: 'off',
 			icon: OPTION_ICONS.endPlain,
-			label: 'No End Arrow',
-			description: 'Plain end point'
+			label: msg.no_end_arrow(),
+			description: msg.plain_end_point()
 		},
 		{
 			id: 'on',
 			icon: OPTION_ICONS.endArrow,
-			label: 'End Arrow',
-			description: 'Arrow head at the end point'
+			label: msg.end_arrow(),
+			description: msg.arrow_head_at_the_end_point()
 		}
 	];
 
@@ -272,14 +273,14 @@
 		{
 			id: 'pixel',
 			icon: OPTION_ICONS.pixel,
-			label: 'Pixel-Perfect',
-			description: 'Hard pixel edges — no anti-aliasing when painting'
+			label: msg.pixel_perfect(),
+			description: msg.hard_pixel_edges_no_anti_aliasing_when()
 		},
 		{
 			id: 'smooth',
 			icon: OPTION_ICONS.smooth,
-			label: 'Smooth',
-			description: 'Soft anti-aliased edges (uses hardness)'
+			label: msg.smooth(),
+			description: msg.soft_anti_aliased_edges_uses_hardness()
 		}
 	];
 
@@ -287,20 +288,20 @@
 		{
 			id: 'normal',
 			icon: OPTION_ICONS.freeRatio,
-			label: 'Free Ratio',
-			description: 'Unconstrained rectangle size'
+			label: msg.free_ratio(),
+			description: msg.unconstrained_rectangle_size()
 		},
 		{
 			id: 'fixedRatio',
 			icon: OPTION_ICONS.fixedRatio,
-			label: 'Fixed Ratio',
-			description: 'Keep a fixed width-to-height ratio'
+			label: msg.fixed_ratio(),
+			description: msg.keep_a_fixed_width_to_height_ratio()
 		},
 		{
 			id: 'fixedSize',
 			icon: OPTION_ICONS.fixedSize,
-			label: 'Fixed Size',
-			description: 'Always select the same size'
+			label: msg.fixed_size(),
+			description: msg.always_select_the_same_size()
 		}
 	];
 
@@ -326,14 +327,14 @@
 		{
 			id: 'exclude',
 			icon: OPTION_ICONS.noAlpha,
-			label: 'Hex without alpha',
-			description: 'Sampled hex excludes alpha (#RRGGBB)'
+			label: msg.hex_without_alpha(),
+			description: msg.sampled_hex_excludes_alpha_rrggbb()
 		},
 		{
 			id: 'include',
 			icon: OPTION_ICONS.alpha,
-			label: 'Hex with alpha',
-			description: 'Sampled hex includes alpha (#RRGGBBAA)'
+			label: msg.hex_with_alpha(),
+			description: msg.sampled_hex_includes_alpha_rrggbbaa()
 		}
 	];
 
@@ -494,7 +495,7 @@
 			class="brush-preview-pop"
 			class:on-dark={previewOnDark}
 			role="presentation"
-			title="Brush preview"
+			title={msg.brush_preview()}
 			style="left:{brushPreviewPos.left}px; top:{brushPreviewPos.top}px; width:{previewPopSize}px; height:{previewPopSize}px;"
 		>
 			<span
@@ -559,37 +560,37 @@
 
 	<div class="flex h-full w-full items-center gap-4 px-2 text-xs select-none" style="color:var(--text-dim);">
 	{#if isPaint && $activeLayerIsText}
-		<span class="hint">This is a text layer — rasterize it before painting on it.</span>
+		<span class="hint">{msg.this_is_a_text_layer_rasterize_it_before()}</span>
 		<button
 			class="tb-btn primary"
-			title="Convert this text layer to a plain raster layer so paint tools can edit it"
+			title={msg.convert_this_text_layer_to_a_plain_raster()}
 			onclick={rasterizeTextLayer}
 		>
-			Render Layer to Raster Layer
+			{msg.render_layer_to_raster_layer()}
 		</button>
 	{:else if isPaint && !isPencil}
 		{#if $activeToolId === 'brush'}
-			<div class="seg" role="group" aria-label="Brush mode" style="flex: 0 0 auto">
+			<div class="seg" role="group" aria-label={msg.brush_mode()} style="flex: 0 0 auto">
 				<SegButton
 					on={$brushMode === 'paint'}
-					title="Brush: paints with the foreground colour (right button: background colour)"
-					ariaLabel="Paint brush"
+					title={msg.brush_paints_with_the_foreground_colour()}
+					ariaLabel={msg.paint_brush()}
 					onclick={() => brushMode.set('paint')}
 					img={BrushModeIcon}
 					imgClass="shape-kind-ic"
 				/>
 				<SegButton
 					on={$brushMode === 'exposure'}
-					title="Exposure: brightens (positive) or darkens (negative) what you paint over (right button: the opposite)"
-					ariaLabel="Exposure brush"
+					title={msg.exposure_brightens_positive_or_darkens()}
+					ariaLabel={msg.exposure_brush_2()}
 					onclick={() => brushMode.set('exposure')}
 					img={ExposureModeIcon}
 					imgClass="shape-kind-ic"
 				/>
 				<SegButton
 					on={$brushMode === 'warp'}
-					title="Warp: pushes the pixels along the stroke"
-					ariaLabel="Warp brush"
+					title={msg.warp_pushes_the_pixels_along_the_stroke()}
+					ariaLabel={msg.warp_brush_2()}
 					onclick={() => brushMode.set('warp')}
 					img={WarpModeIcon}
 					imgClass="shape-kind-ic"
@@ -603,38 +604,38 @@
 					labelChars={7}
 					value="{$brushWarpStrength}%"
 					valueChars={5}
-					title="Warp settings: what the brush does and how strongly"
+					title={msg.warp_settings_what_the_brush_does_and_how()}
 				>
-					<div class="seg" role="group" aria-label="Warp mode">
+					<div class="seg" role="group" aria-label={msg.warp_mode()}>
 						{#each WARP_MODES as m (m)}
 							<SegButton on={$brushWarpMode === m} onclick={() => brushWarpMode.set(m)} label={WARP_LABELS[m]} title={WARP_HINTS[m]} />
 						{/each}
 					</div>
 					<p class="tmb-hint">{WARP_HINTS[$brushWarpMode]}</p>
-					<FilterSlider label="Strength" min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
+					<FilterSlider label={msg.strength()} min={0} max={100} step={1} unit="%" default={50} bind:value={$brushWarpStrength} />
 				</ToolMenuButton>
 			{/if}
 			<span class="tb-divider" aria-hidden="true"></span>
 		{:else if $activeToolId === 'eraser'}
-			<div class="seg" role="group" aria-label="Eraser mode" style="flex: 0 0 auto">
+			<div class="seg" role="group" aria-label={msg.eraser_mode()} style="flex: 0 0 auto">
 				<SegButton
 					on={$eraserMode === 'normal'}
-					title="Eraser: removes everything under the brush"
+					title={msg.eraser_removes_everything_under_the_brush()}
 					onclick={() => eraserMode.set('normal')}
 					icon="🧽"
-					label="Normal"
+					label={msg.normal()}
 				/>
 				<SegButton
 					on={$eraserMode === 'smart'}
-					title="Smart Eraser: removes only the colour under the brush centre and keeps everything else; edges (hair, anti-aliasing) are decided with a Random Walker, so they come out soft. Run along an object's edge to remove its background."
+					title={msg.smart_eraser_removes_only_the_colour_under()}
 					onclick={() => eraserMode.set('smart')}
 					icon="✨"
-					label="Smart"
+					label={msg.smart()}
 				/>
 			</div>
 			{#if $eraserMode === 'smart'}
 				<FilterSlider
-					label="Tolerance"
+					label={msg.tolerance()}
 					min={0}
 					max={100}
 					step={1}
@@ -647,7 +648,7 @@
 		{/if}
 		<span class="brush-preview-anchor" bind:this={anchorSize}>
 			<FilterSlider
-				label="Size"
+				label={msg.size()}
 				min={1}
 				max={300}
 				step={1}
@@ -657,7 +658,7 @@
 		</span>
 		<span class="brush-preview-anchor" bind:this={anchorOpacity}>
 			<FilterSlider
-				label="Opacity"
+				label={msg.opacity()}
 				min={0}
 				max={100}
 				step={1}
@@ -668,7 +669,7 @@
 		</span>
 		<span class="brush-preview-anchor" bind:this={anchorHardness}>
 			<FilterSlider
-				label="Hardness"
+				label={msg.hardness()}
 				min={0}
 				max={100}
 				step={1}
@@ -678,45 +679,45 @@
 			/>
 		</span>
 		{@render dabPreview()}
-		<FilterSlider label="Spacing" min={1} max={300} step={1} unit="%" default={15} bind:value={$brushSpacing} />
+		<FilterSlider label={msg.spacing()} min={1} max={300} step={1} unit="%" default={15} bind:value={$brushSpacing} />
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="aa-label">Anti-alias:</span>
-		<IconSplitButton options={AA_OPTIONS} bind:value={aa} title="Anti-aliased rendering" />
+		<span class="aa-label">{msg.anti_alias()}</span>
+		<IconSplitButton options={AA_OPTIONS} bind:value={aa} title={msg.anti_aliased_rendering()} />
 	{:else if isPencil}
-		<span class="tooloptions-placeholder">Pencil — 1 px, hard-edged, foreground color only.</span>
+		<span class="tooloptions-placeholder">{msg.pencil_1_px_hard_edged_foreground_color_only()}</span>
 	{:else if isSelection}
-		<span class="aa-label">Mode:</span>
+		<span class="aa-label">{msg.mode()}</span>
 		<div class="seg">
 			<SegButton
 				on={$selectionMode === 'replace'}
-				title="Replace the selection"
+				title={msg.replace_the_selection()}
 				onclick={() => selectionMode.set('replace')}
 				icon="⛶"
-				label="Replace"
+				label={msg.replace()}
 			/>
 			<SegButton
 				on={$selectionMode === 'add'}
-				title="Add to the selection"
+				title={msg.add_to_the_selection()}
 				onclick={() => selectionMode.set('add')}
 				icon="+"
-				label="Add"
+				label={msg.add_to_selection_short()}
 			/>
 			<SegButton
 				on={$selectionMode === 'subtract'}
-				title="Subtract from the selection"
+				title={msg.subtract_from_the_selection()}
 				onclick={() => selectionMode.set('subtract')}
 				icon="−"
-				label="Subtract"
+				label={msg.subtract()}
 			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		{#if $activeToolId === 'select-rect'}
-			<span class="aa-label">Ratio:</span>
+			<span class="aa-label">{msg.ratio()}</span>
 			<IconSplitButton
 				options={RATIO_OPTIONS}
 				titleInButton
 				bind:value={ratio}
-				title="Rectangle aspect ratio"
+				title={msg.rectangle_aspect_ratio()}
 			/>
 			{#if ratio === 'fixedRatio'}
 				<span class="aa-label">W:</span>
@@ -730,8 +731,8 @@
 				/>
 				<button
 					class="tb-btn tb-icon-only"
-					title="Swap width and height"
-					aria-label="Swap width and height"
+					title={msg.swap_width_and_height()}
+					aria-label={msg.swap_width_and_height()}
 					onclick={() => swapSizeFields('ratio')}
 				>
 					⇄
@@ -757,8 +758,8 @@
 				/>
 				<button
 					class="tb-btn tb-icon-only"
-					title="Swap width and height"
-					aria-label="Swap width and height"
+					title={msg.swap_width_and_height()}
+					aria-label={msg.swap_width_and_height()}
 					onclick={() => swapSizeFields('size')}
 				>
 					⇄
@@ -775,63 +776,63 @@
 			{/if}
 		{/if}
 		{#if $activeToolId === 'select-rect' || $activeToolId === 'select-ellipse'}
-			<span class="hint" title="Hold Shift while dragging to constrain to square proportions">Shift: square</span>
+			<span class="hint" title={msg.hold_shift_while_dragging_to_constrain_to()}>{msg.shift_square()}</span>
 		{/if}
 		{#if isLasso}
 			<span class="tb-divider" aria-hidden="true"></span>
-			<span class="aa-label">Tool:</span>
+			<span class="aa-label">{msg.tool()}</span>
 			<div class="seg">
 				<SegButton
 					on={$activeToolId === 'lasso'}
 					onclick={() => activeToolId.set('lasso')}
-					label="Freehand"
+					label={msg.freehand()}
 				/>
 				<SegButton
 					on={$activeToolId === 'select-poly'}
 					onclick={() => activeToolId.set('select-poly')}
-					label="Polygon"
+					label={msg.polygon()}
 				/>
 			</div>
 			{#if $activeToolId === 'select-poly'}
-				<button class="tb-btn" onclick={requestPolygonFinish} title="Finish the polygon selection">
-					✓ Finish
+				<button class="tb-btn" onclick={requestPolygonFinish} title={msg.finish_the_polygon_selection()}>
+					{msg.finish()}
 				</button>
 			{/if}
 		{/if}
 		{#if $selectionActive}
 			<button
 				class="tb-btn primary"
-				title="Crop the image to the selection bounding box"
+				title={msg.crop_the_image_to_the_selection_bounding_box()}
 				onclick={() => commands.run('image.cropToSelection')}
 			>
-				✂ Crop to Selection
+				{msg.crop_to_selection()}
 			</button>
 			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
 				class="tb-btn tb-icon-only"
-				title="Update Selection — expand or shrink the selection by a number of pixels"
-				aria-label="Update Selection"
+				title={msg.update_selection_expand_or_shrink_the()}
+				aria-label={msg.update_selection()}
 				onclick={() => commands.run('edit.updateSelection')}
 			>
 				⬚
 			</button>
 			<button
 				class="tb-btn tb-icon-only"
-				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
-				aria-label="Content-Aware Fill"
+				title={msg.content_aware_fill_fill_the_selection_with()}
+				aria-label={msg.content_aware_fill()}
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
 				🩹
 			</button>
 		{/if}
 	{:else if isText}
-		<span class="aa-label">Font:</span>
+		<span class="aa-label">{msg.font_2()}</span>
 		<FontDropdown bind:value={$textFontFamily} />
 		<!-- Same slider (desktop) / tap tile + slider bar (phone) as the brush
 		     size, with a live "Ag" preview while dragging. -->
 		<span class="brush-preview-anchor" bind:this={anchorTextSize}>
 			<FilterSlider
-				label="Size"
+				label={msg.size()}
 				min={8}
 				max={200}
 				step={1}
@@ -846,120 +847,120 @@
 				use:portal
 				class="brush-preview-pop"
 				role="presentation"
-				title="Text size preview"
+				title={msg.text_size_preview()}
 				style="left:{textPreviewPos.left}px; top:{textPreviewPos.top}px;"
 			>
 				<span class="text-preview-sample" style={textPreviewStyle}>Ag</span>
 			</span>
 		{/if}
 		<span class="tb-divider" aria-hidden="true"></span>
-		<div class="seg" role="group" aria-label="Weight and decorations">
+		<div class="seg" role="group" aria-label={msg.weight_and_decorations()}>
 			<SegButton
 				on={$textBold}
 				labelStyle="font-weight:bold;"
-				title="Bold"
+				title={msg.bold()}
 				onclick={() => textBold.update((v) => !v)}
 				label="B"
 			/>
 			<SegButton
 				on={$textItalic}
 				labelStyle="font-style:italic;"
-				title="Italic"
+				title={msg.italic()}
 				onclick={() => textItalic.update((v) => !v)}
 				label="I"
 			/>
 			<SegButton
 				on={$textUnderline}
 				labelStyle="text-decoration:underline;"
-				title="Underline"
+				title={msg.underline()}
 				onclick={() => textUnderline.update((v) => !v)}
 				label="U"
 			/>
 			<SegButton
 				on={$textStrike}
 				labelStyle="text-decoration:line-through;"
-				title="Strikethrough"
+				title={msg.strikethrough()}
 				onclick={() => textStrike.update((v) => !v)}
 				label="S"
 			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<div class="seg" role="group" aria-label="Text alignment">
+		<div class="seg" role="group" aria-label={msg.text_alignment()}>
 			<SegButton
 				on={$textAlign === 'left'}
-				title="Align left"
-				ariaLabel="Align left"
+				title={msg.align_left()}
+				ariaLabel={msg.align_left()}
 				onclick={() => setAlign('left')}
 				img={AlignLeftIcon}
 			/>
 			<SegButton
 				on={$textAlign === 'center'}
-				title="Align center"
-				ariaLabel="Align center"
+				title={msg.align_center()}
+				ariaLabel={msg.align_center()}
 				onclick={() => setAlign('center')}
 				img={AlignCenterIcon}
 			/>
 			<SegButton
 				on={$textAlign === 'right'}
-				title="Align right"
-				ariaLabel="Align right"
+				title={msg.align_right()}
+				ariaLabel={msg.align_right()}
 				onclick={() => setAlign('right')}
 				img={AlignRightIcon}
 			/>
 		</div>
-		<button class="tb-btn primary" onclick={requestTextCommit} title="Render the text into the layer"> ✓ Finish </button>
-		<button class="tb-btn" onclick={requestTextCancel} title="Discard the text draft"> ✕ </button>
+		<button class="tb-btn primary" onclick={requestTextCommit} title={msg.render_the_text_into_the_layer()}> {msg.finish()} </button>
+		<button class="tb-btn" onclick={requestTextCancel} title={msg.discard_the_text_draft()}> ✕ </button>
 	{:else if isFill}
-		<FilterSlider label="Tolerance" min={0} max={100} step={1} unit="%" bind:value={$fillTolerance} />
+		<FilterSlider label={msg.tolerance()} min={0} max={100} step={1} unit="%" bind:value={$fillTolerance} />
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="aa-label">Flood Mode:</span>
-		<div class="seg" role="group" aria-label="Flood mode">
+		<span class="aa-label">{msg.flood_mode()}</span>
+		<div class="seg" role="group" aria-label={msg.flood_mode_2()}>
 			<SegButton
 				on={$fillFloodMode === 'contiguous'}
-				title="Fill the connected region around the click"
+				title={msg.fill_the_connected_region_around_the_click()}
 				onclick={() => fillFloodMode.set('contiguous')}
 				icon="⛶"
-				label="Contiguous"
+				label={msg.contiguous()}
 			/>
 			<SegButton
 				on={$fillFloodMode === 'global'}
-				title="Fill every matching pixel on the layer"
+				title={msg.fill_every_matching_pixel_on_the_layer()}
 				onclick={() => fillFloodMode.set('global')}
 				icon="🌐"
-				label="Global"
+				label={msg.global()}
 			/>
 		</div>
-		<span class="hint" title="Changing tolerance or flood mode re-applies the last fill">
-			Tolerance edits re-apply the last fill.
+		<span class="hint" title={msg.changing_tolerance_or_flood_mode_re_applies()}>
+			{msg.tolerance_edits_re_apply_the_last_fill()}
 		</span>
 	{:else if isWand}
-		<span class="aa-label">Algorithm:</span>
-		<div class="seg" role="group" aria-label="Magic wand algorithm">
+		<span class="aa-label">{msg.algorithm()}</span>
+		<div class="seg" role="group" aria-label={msg.magic_wand_algorithm()}>
 			<SegButton
 				on={$wandAlgorithm === 'classic'}
-				title="Classic — every pixel close to the clicked colour (like the paint bucket)"
+				title={msg.classic_every_pixel_close_to_the_clicked()}
 				onclick={() => wandAlgorithm.set('classic')}
 				icon="🪄"
-				label="Classic"
+				label={msg.classic()}
 			/>
 			<SegButton
 				on={$wandAlgorithm === 'smart'}
-				title="Smart — like Classic, but compares colours as the eye sees them (CIELAB, ΔE 2000) instead of in RGB"
+				title={msg.smart_like_classic_but_compares_colours_as()}
 				onclick={() => wandAlgorithm.set('smart')}
 				icon="✨"
-				label="Smart"
+				label={msg.smart()}
 			/>
 			<SegButton
 				on={$wandAlgorithm === 'supersmart'}
-				title="Super Smart — selects the clicked MATERIAL: groups the image into superpixels, learns the clicked colours (textures count as one), follows smooth gradients, decides with a random walker and gives soft, matted edges"
+				title={msg.super_smart_selects_the_clicked_material()}
 				onclick={() => wandAlgorithm.set('supersmart')}
 				icon="🧠"
-				label="Super"
+				label={msg.super_action()}
 			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		<FilterSlider
-			label="Tolerance"
+			label={msg.tolerance()}
 			min={0}
 			max={100}
 			step={1}
@@ -967,52 +968,52 @@
 			bind:value={$fillTolerance}
 		/>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="aa-label">Flood Mode:</span>
-		<div class="seg" role="group" aria-label="Flood mode">
+		<span class="aa-label">{msg.flood_mode()}</span>
+		<div class="seg" role="group" aria-label={msg.flood_mode_2()}>
 			<SegButton
 				on={$fillFloodMode === 'contiguous'}
-				title="Select the connected region around the click"
+				title={msg.select_the_connected_region_around_the_click()}
 				onclick={() => fillFloodMode.set('contiguous')}
 				icon="⛶"
-				label="Contiguous"
+				label={msg.contiguous()}
 			/>
 			<SegButton
 				on={$fillFloodMode === 'global'}
-				title="Select every matching pixel on the layer"
+				title={msg.select_every_matching_pixel_on_the_layer()}
 				onclick={() => fillFloodMode.set('global')}
 				icon="🌐"
-				label="Global"
+				label={msg.global()}
 			/>
 		</div>
 		{#if $selectionActive}
 			<button
 				class="tb-btn primary"
-				title="Crop the image to the selection bounding box"
+				title={msg.crop_the_image_to_the_selection_bounding_box()}
 				onclick={() => commands.run('image.cropToSelection')}
 			>
-				✂ Crop to Selection
+				{msg.crop_to_selection()}
 			</button>
 			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
 				class="tb-btn tb-icon-only"
-				title="Update Selection — expand or shrink the selection by a number of pixels"
-				aria-label="Update Selection"
+				title={msg.update_selection_expand_or_shrink_the()}
+				aria-label={msg.update_selection()}
 				onclick={() => commands.run('edit.updateSelection')}
 			>
 				⬚
 			</button>
 			<button
 				class="tb-btn tb-icon-only"
-				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
-				aria-label="Content-Aware Fill"
+				title={msg.content_aware_fill_fill_the_selection_with()}
+				aria-label={msg.content_aware_fill()}
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
 				🩹
 			</button>
 		{/if}
 	{:else if isShape}
-		<span class="aa-label">Shape:</span>
-		<div class="seg" role="group" aria-label="Shape type">
+		<span class="aa-label">{msg.shape()}</span>
+		<div class="seg" role="group" aria-label={msg.shape_type()}>
 			{#each SHAPE_KINDS as k (k.id)}
 				<SegButton
 					on={$shapeKind === k.id}
@@ -1025,116 +1026,116 @@
 			{/each}
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<FilterSlider label="Brush Width" min={1} max={50} step={1} bind:value={$shapeWidth} />
-		<span class="aa-label">Line Style:</span>
-		<IconSplitButton options={LINE_STYLE_OPTIONS} bind:value={lineStyle} title="Line style" />
-		<div class="seg" role="group" aria-label="Draw style">
+		<FilterSlider label={msg.brush_width()} min={1} max={50} step={1} bind:value={$shapeWidth} />
+		<span class="aa-label">{msg.line_style()}</span>
+		<IconSplitButton options={LINE_STYLE_OPTIONS} bind:value={lineStyle} title={msg.line_style_2()} />
+		<div class="seg" role="group" aria-label={msg.draw_style()}>
 			<SegButton
 				on={$shapeDrawStyle === 'outline'}
-				title="Draw shape outline (foreground)"
+				title={msg.draw_shape_outline_foreground()}
 				onclick={() => shapeDrawStyle.set('outline')}
 				icon="☐"
-				label="Outline"
+				label={msg.outline()}
 			/>
 			<SegButton
 				on={$shapeDrawStyle === 'fill'}
-				title="Draw filled shape (background)"
+				title={msg.draw_filled_shape_background()}
 				onclick={() => shapeDrawStyle.set('fill')}
 				icon="■"
-				label="Filled"
+				label={msg.filled()}
 			/>
 			<SegButton
 				on={$shapeDrawStyle === 'fill-outline'}
-				title="Draw filled shape with outline"
+				title={msg.draw_filled_shape_with_outline()}
 				onclick={() => shapeDrawStyle.set('fill-outline')}
 				icon="❚"
-				label="Both"
+				label={msg.both()}
 			/>
 		</div>
-		<span class="hint" title="Hold Shift while dragging to constrain to square proportions">Shift: square</span>
+		<span class="hint" title={msg.hold_shift_while_dragging_to_constrain_to()}>{msg.shift_square()}</span>
 	{:else if isLine}
-		<FilterSlider label="Brush Width" min={1} max={50} step={1} bind:value={$lineWidth} />
-		<IconSplitButton options={ARROW_START_OPTIONS} bind:value={startArrowState} title="Start arrow" />
-		<IconSplitButton options={LINE_STYLE_OPTIONS} bind:value={curveStyle} title="Line style" />
-		<IconSplitButton options={ARROW_END_OPTIONS} bind:value={endArrowState} title="End arrow" />
+		<FilterSlider label={msg.brush_width()} min={1} max={50} step={1} bind:value={$lineWidth} />
+		<IconSplitButton options={ARROW_START_OPTIONS} bind:value={startArrowState} title={msg.start_arrow_2()} />
+		<IconSplitButton options={LINE_STYLE_OPTIONS} bind:value={curveStyle} title={msg.line_style_2()} />
+		<IconSplitButton options={ARROW_END_OPTIONS} bind:value={endArrowState} title={msg.end_arrow_2()} />
 		<span class="tb-divider" aria-hidden="true"></span>
-		<button class="tb-btn primary" onclick={requestLineCommit} title="Render the line into the layer"> ✓ Finish </button>
-		<button class="tb-btn" onclick={requestLineCancel} title="Discard the line draft"> ✕ </button>
+		<button class="tb-btn primary" onclick={requestLineCommit} title={msg.render_the_line_into_the_layer()}> {msg.finish()} </button>
+		<button class="tb-btn" onclick={requestLineCancel} title={msg.discard_the_line_draft()}> ✕ </button>
 	{:else if isGradient}
-		<span class="aa-label">Mode:</span>
-		<div class="seg" role="group" aria-label="Gradient mode">
+		<span class="aa-label">{msg.mode()}</span>
+		<div class="seg" role="group" aria-label={msg.gradient_mode()}>
 			<SegButton
 				on={$gradientMode === 'linear'}
-				title="Linear gradient"
+				title={msg.linear_gradient()}
 				onclick={() => gradientMode.set('linear')}
 				img={GradientLinearIcon}
 			/>
 			<SegButton
 				on={$gradientMode === 'radial'}
-				title="Radial gradient"
+				title={msg.radial_gradient()}
 				onclick={() => gradientMode.set('radial')}
 				img={GradientRadialIcon}
 			/>
 			<SegButton
 				on={$gradientMode === 'diamond'}
-				title="Diamond gradient"
+				title={msg.diamond_gradient()}
 				onclick={() => gradientMode.set('diamond')}
 				img={GradientDiamondIcon}
 			/>
 			<SegButton
 				on={$gradientMode === 'conical'}
-				title="Conical gradient"
+				title={msg.conical_gradient()}
 				onclick={() => gradientMode.set('conical')}
 				img={GradientConicalIcon}
 			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="aa-label">Repeat:</span>
-		<div class="seg" role="group" aria-label="Gradient repeat">
+		<span class="aa-label">{msg.repeat_2()}</span>
+		<div class="seg" role="group" aria-label={msg.gradient_repeat()}>
 			<SegButton
 				on={$gradientRepeat === 'none'}
-				title="No repeat (clamped)"
+				title={msg.no_repeat_clamped()}
 				onclick={() => gradientRepeat.set('none')}
-				label="None"
+				label={msg.none()}
 			/>
 			<SegButton
 				on={$gradientRepeat === 'wrapped'}
-				title="Repeat wrapped (tiled)"
+				title={msg.repeat_wrapped_tiled()}
 				onclick={() => gradientRepeat.set('wrapped')}
-				label="Wrapped"
+				label={msg.wrapped()}
 			/>
 			<SegButton
 				on={$gradientRepeat === 'mirrored'}
-				title="Repeat mirrored"
+				title={msg.repeat_mirrored()}
 				onclick={() => gradientRepeat.set('mirrored')}
-				label="Mirrored"
+				label={msg.mirrored()}
 			/>
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<button class="tb-btn primary" onclick={requestGradientCommit} title="Render the gradient into the layer"> ✓ Finish </button>
-		<button class="tb-btn" onclick={requestGradientCancel} title="Discard the gradient draft"> ✕ </button>
+		<button class="tb-btn primary" onclick={requestGradientCommit} title={msg.render_the_gradient_into_the_layer()}> {msg.finish()} </button>
+		<button class="tb-btn" onclick={requestGradientCancel} title={msg.discard_the_gradient_draft()}> ✕ </button>
 	{:else if isClone}
-		<div class="seg" role="group" aria-label="Stamp mode" style="flex: 0 0 auto">
+		<div class="seg" role="group" aria-label={msg.stamp_mode()} style="flex: 0 0 auto">
 			<SegButton
 				on={$cloneMode === 'clone'}
-				title="Clone Stamp: copies the source exactly (Alt+click sets the source)"
-				ariaLabel="Clone Stamp"
+				title={msg.clone_stamp_copies_the_source_exactly_alt()}
+				ariaLabel={msg.clone_stamp()}
 				onclick={() => cloneMode.set('clone')}
 				img={CloneModeIcon}
 				imgClass="shape-kind-ic"
 			/>
 			<SegButton
 				on={$cloneMode === 'heal'}
-				title="Healing Brush: copies the source's texture, then matches colour and brightness to the painted spot (Alt+click sets the source)"
-				ariaLabel="Healing Brush"
+				title={msg.healing_brush_copies_the_sources_texture()}
+				ariaLabel={msg.healing_brush()}
 				onclick={() => cloneMode.set('heal')}
 				img={HealModeIcon}
 				imgClass="shape-kind-ic"
 			/>
 			<SegButton
 				on={$cloneMode === 'spot'}
-				title="Spot Healing Brush: no source needed — paint over a blemish and it is filled from its surroundings"
-				ariaLabel="Spot Healing Brush"
+				title={msg.spot_healing_brush_no_source_needed_paint()}
+				ariaLabel={msg.spot_healing_brush()}
 				onclick={() => cloneMode.set('spot')}
 				img={SpotHealModeIcon}
 				imgClass="shape-kind-ic"
@@ -1142,87 +1143,87 @@
 		</div>
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span class="brush-preview-anchor" bind:this={anchorCloneSize}>
-			<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$cloneSize} ondragchange={(d) => previewDrag(anchorCloneSize, d)} />
+			<FilterSlider label={msg.size()} min={1} max={400} step={1} bind:value={$cloneSize} ondragchange={(d) => previewDrag(anchorCloneSize, d)} />
 		</span>
 		<span class="brush-preview-anchor" bind:this={anchorCloneOpacity}>
-			<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$cloneOpacity} ondragchange={(d) => previewDrag(anchorCloneOpacity, d)} />
+			<FilterSlider label={msg.opacity()} min={0} max={100} step={1} unit="%" bind:value={$cloneOpacity} ondragchange={(d) => previewDrag(anchorCloneOpacity, d)} />
 		</span>
 		<span class="brush-preview-anchor" bind:this={anchorCloneHardness}>
-			<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$cloneHardness} ondragchange={(d) => previewDrag(anchorCloneHardness, d)} />
+			<FilterSlider label={msg.hardness()} min={0} max={100} step={1} unit="%" bind:value={$cloneHardness} ondragchange={(d) => previewDrag(anchorCloneHardness, d)} />
 		</span>
 		{@render dabPreview()}
 		<span class="tb-divider" aria-hidden="true"></span>
 		{#if $cloneMode === 'spot'}
-			<span class="hint" title="Paint over the spot; it is filled from its surroundings when you release">
-				Paint over the spot.
+			<span class="hint" title={msg.paint_over_the_spot_it_is_filled_from_its()}>
+				{msg.paint_over_the_spot()}
 			</span>
 		{:else}
-			<span class="hint" title="Hold Alt and click to set the source (shown as a dashed ring)">
-				Alt+click sets the source.
+			<span class="hint" title={msg.hold_alt_and_click_to_set_the_source_shown()}>
+				{msg.alt_click_sets_the_source()}
 			</span>
 		{/if}
 	{:else if isRecolor}
 		<span class="brush-preview-anchor" bind:this={anchorRecolorSize}>
-			<FilterSlider label="Size" min={1} max={400} step={1} bind:value={$recolorSize} ondragchange={(d) => previewDrag(anchorRecolorSize, d)} />
+			<FilterSlider label={msg.size()} min={1} max={400} step={1} bind:value={$recolorSize} ondragchange={(d) => previewDrag(anchorRecolorSize, d)} />
 		</span>
 		<span class="brush-preview-anchor" bind:this={anchorRecolorOpacity}>
-			<FilterSlider label="Opacity" min={0} max={100} step={1} unit="%" bind:value={$recolorOpacity} ondragchange={(d) => previewDrag(anchorRecolorOpacity, d)} />
+			<FilterSlider label={msg.opacity()} min={0} max={100} step={1} unit="%" bind:value={$recolorOpacity} ondragchange={(d) => previewDrag(anchorRecolorOpacity, d)} />
 		</span>
 		<span class="brush-preview-anchor" bind:this={anchorRecolorHardness}>
-			<FilterSlider label="Hardness" min={0} max={100} step={1} unit="%" bind:value={$recolorHardness} ondragchange={(d) => previewDrag(anchorRecolorHardness, d)} />
+			<FilterSlider label={msg.hardness()} min={0} max={100} step={1} unit="%" bind:value={$recolorHardness} ondragchange={(d) => previewDrag(anchorRecolorHardness, d)} />
 		</span>
-		<FilterSlider label="Tolerance" min={0} max={100} step={1} unit="%" bind:value={$recolorTolerance} />
+		<FilterSlider label={msg.tolerance()} min={0} max={100} step={1} unit="%" bind:value={$recolorTolerance} />
 		{@render dabPreview()}
 		<span class="tb-divider" aria-hidden="true"></span>
 		<span
 			class="hint rc-swap"
-			title="Left button: the background colour becomes the foreground colour. Right button: the other way round. Shading and alpha are kept."
+			title={msg.left_button_the_background_colour_becomes()}
 		>
 			<span class="rc-chip" style="background:{rgbaToCss({ ...$backgroundColor, a: 255 })}"></span>
 			<span aria-hidden="true">→</span>
 			<span class="rc-chip" style="background:{rgbaToCss({ ...$foregroundColor, a: 255 })}"></span>
-			<span>Right-click reverses</span>
+			<span>{msg.right_click_reverses()}</span>
 		</span>
 	{:else if isEyedropper}
-		<label class="radio" title="Also copy the sampled colour to the system clipboard as a hex string">
+		<label class="radio" title={msg.also_copy_the_sampled_colour_to_the_system()}>
 			<input
 				type="checkbox"
 				bind:checked={$eyedropperCopyHex}
 			/>
-			Copy color to clipboard as hex
+			{msg.copy_color_to_clipboard_as_hex()}
 		</label>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="aa-label">Sample:</span>
-		<div class="seg" role="group" aria-label="Eyedropper sample source">
+		<span class="aa-label">{msg.sample()}</span>
+		<div class="seg" role="group" aria-label={msg.eyedropper_sample_source()}>
 			<SegButton
 				on={$eyedropperSampleMode === 'merged'}
-				title="Sample the merged composite — the colour you see under the pointer (WYSIWYG)"
+				title={msg.sample_the_merged_composite_the_colour_you()}
 				onclick={() => eyedropperSampleMode.set('merged')}
 				icon="▦"
-				label="Merged"
+				label={msg.merged()}
 			/>
 			<SegButton
 				on={$eyedropperSampleMode === 'layer'}
-				title="Sample the active layer alone at that position (live effects included)"
+				title={msg.sample_the_active_layer_alone_at_that()}
 				onclick={() => eyedropperSampleMode.set('layer')}
 				icon="▤"
-				label="Layer"
+				label={msg.layer()}
 			/>
 		</div>
-		<span class="aa-label">Alpha:</span>
+		<span class="aa-label">{msg.alpha_3()}</span>
 		<IconSplitButton
 			options={ALPHA_OPTIONS}
 			titleInButton
 			bind:value={alphaMode}
-			title="Include alpha in sampled hex"
+			title={msg.include_alpha_in_sampled_hex()}
 		/>
 		<span class="tb-divider" aria-hidden="true"></span>
-		<span class="hint" title="Left click samples the foreground slot, right click the background slot">
-			Left click → foreground, right click → background.
+		<span class="hint" title={msg.left_click_samples_the_foreground_slot_right()}>
+			{msg.left_click_foreground_right_click_background()}
 		</span>
 	{:else if isMovePixels}
-		<span class="aa-label">Transform:</span>
-		<div class="seg" role="group" aria-label="Transform mode">
+		<span class="aa-label">{msg.transform()}</span>
+		<div class="seg" role="group" aria-label={msg.transform_mode()}>
 			{#each MOVE_TOOL_MODES as mode (mode)}
 				<SegButton
 					on={$moveToolMode === mode}
@@ -1237,66 +1238,66 @@
 		{#if $moveTransformFloating}
 			<!-- No Apply / Cancel: the float stays until it is finished by
 			     Deselect / Enter / Escape / any other action; Undo steps back. -->
-			<span class="hint" title="Enter, Escape, Ctrl+D or any other action places the pixels; Ctrl+Z steps back">
-				Floating — Enter places it, Ctrl+Z undoes.
+			<span class="hint" title={msg.enter_escape_ctrl_d_or_any_other_action()}>
+				{msg.floating_enter_places_it_ctrl_z_undoes()}
 			</span>
 			<span class="tb-divider" aria-hidden="true"></span>
 		{/if}
 		{#if $selectionActive}
 			<button
 				class="tb-btn primary"
-				title="Crop the image to the selection bounding box"
+				title={msg.crop_the_image_to_the_selection_bounding_box()}
 				onclick={() => commands.run('image.cropToSelection')}
 			>
-				✂ Crop to Selection
+				{msg.crop_to_selection()}
 			</button>
 			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
 				class="tb-btn tb-icon-only"
-				title="Update Selection — expand or shrink the selection by a number of pixels"
-				aria-label="Update Selection"
+				title={msg.update_selection_expand_or_shrink_the()}
+				aria-label={msg.update_selection()}
 				onclick={() => commands.run('edit.updateSelection')}
 			>
 				⬚
 			</button>
 			<button
 				class="tb-btn tb-icon-only"
-				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
-				aria-label="Content-Aware Fill"
+				title={msg.content_aware_fill_fill_the_selection_with()}
+				aria-label={msg.content_aware_fill()}
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
 				🩹
 			</button>
 		{/if}
 	{:else if isMoveSelection}
-		<span class="hint">Drag inside the selection to move its outline.</span>
+		<span class="hint">{msg.drag_inside_the_selection_to_move_its()}</span>
 		{#if $selectionActive}
 			<button
 				class="tb-btn primary"
-				title="Crop the image to the selection bounding box"
+				title={msg.crop_the_image_to_the_selection_bounding_box()}
 				onclick={() => commands.run('image.cropToSelection')}
 			>
-				✂ Crop to Selection
+				{msg.crop_to_selection()}
 			</button>
 			<!-- Icon only (the name is in the tooltip) to keep the strip short. -->
 			<button
 				class="tb-btn tb-icon-only"
-				title="Update Selection — expand or shrink the selection by a number of pixels"
-				aria-label="Update Selection"
+				title={msg.update_selection_expand_or_shrink_the()}
+				aria-label={msg.update_selection()}
 				onclick={() => commands.run('edit.updateSelection')}
 			>
 				⬚
 			</button>
 			<button
 				class="tb-btn tb-icon-only"
-				title="Content-Aware Fill — fill the selection with structure and texture from its surroundings"
-				aria-label="Content-Aware Fill"
+				title={msg.content_aware_fill_fill_the_selection_with()}
+				aria-label={msg.content_aware_fill()}
 				onclick={() => commands.run('effects.contentAwareFill')}
 			>
 				🩹
 			</button>
 		{/if}
 	{:else}
-		<span class="tooloptions-placeholder no-options">No tool options for the selected tool yet.</span>
+		<span class="tooloptions-placeholder no-options">{msg.no_tool_options_for_the_selected_tool_yet()}</span>
 	{/if}
 </div>

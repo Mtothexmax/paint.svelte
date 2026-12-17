@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './AnglePicker.css';
 	// Layer: components. Reusable angle picker (dial): a circle with a draggable
 	// handle on its edge plus a reset button and a live degree read-out.
@@ -123,7 +124,7 @@
 				max={max}
 				step={step}
 				value={Math.round(value)}
-				title="Angle (degrees)"
+				title={m.angle_degrees()}
 				onchange={(e) => commitText((e.currentTarget as HTMLInputElement).value)}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') commitText((e.currentTarget as HTMLInputElement).value);
@@ -133,8 +134,8 @@
 			<button
 				class="ang-reset"
 				type="button"
-				title="Reset angle to default"
-				aria-label="Reset angle to default"
+				title={m.reset_angle_to_default()}
+				aria-label={m.reset_angle_to_default()}
 				disabled={value === dflt}
 				onclick={reset}
 			>↺</button>

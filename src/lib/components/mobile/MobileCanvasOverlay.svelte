@@ -2,6 +2,7 @@
 	// Layer: components/mobile. Floating controls over the canvas on phones:
 	// zoom readout (tap = fit to screen), Layers, History and Effects buttons, and a
 	// short gesture hint that fades out after the first few seconds.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import EffectsIcon from '@material-symbols/svg-400/rounded/wand_stars.svg';
 	import { statusBar } from '../../state/ui';
@@ -22,7 +23,7 @@
 	});
 </script>
 
-<button class="m-zoom-badge" title="Fit to screen" onclick={() => commands.run('view.fitWindow')}>
+<button class="m-zoom-badge" title={m.fit_to_screen()} onclick={() => commands.run('view.fitWindow')}>
 	{$statusBar.zoomPct ?? 100} %
 </button>
 
@@ -30,8 +31,8 @@
 	<button
 		class="m-fab"
 		class:on={$mobileSheet === 'layers'}
-		aria-label="Layers"
-		title="Layers"
+		aria-label={m.layers_2()}
+		title={m.layers_2()}
 		onclick={() => toggleMobileSheet('layers')}
 	>
 		▤{#if layerCount}<span class="m-fab-n">{layerCount}</span>{/if}
@@ -39,20 +40,20 @@
 	<button
 		class="m-fab"
 		class:on={$mobileSheet === 'history'}
-		aria-label="History"
-		title="History"
+		aria-label={m.history()}
+		title={m.history()}
 		onclick={() => toggleMobileSheet('history')}>🕘</button
 	>
 	<!-- Lowest = closest to the thumb: effects are what a phone is used for most. -->
 	<button
 		class="m-fab"
 		class:on={$mobileSheet === 'effects'}
-		aria-label="Effects"
-		title="Effects"
+		aria-label={m.effects()}
+		title={m.effects()}
 		onclick={() => toggleMobileSheet('effects')}><img src={EffectsIcon} alt="" draggable="false" /></button
 	>
 </div>
 
 {#if showHint}
-	<div class="m-hint">1 finger: tool · 2 fingers: zoom &amp; pan</div>
+	<div class="m-hint">{m.n1_finger_tool_2_fingers_zoom_pan()}</div>
 {/if}

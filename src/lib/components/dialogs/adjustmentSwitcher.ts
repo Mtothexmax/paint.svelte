@@ -4,6 +4,7 @@
 // current window plus ‹ › steppers that cycle), but scoped to adjustments that
 // actually open a dialog. Instant-apply adjustments (Auto-Level, Black and
 // White, Sepia, Invert Alpha) have no window to replace and are excluded.
+import { m } from '../../i18n';
 import { getEditorRenderer } from '../../render/EditorRenderer';
 import { effectById, getEffectCatalog } from '../../effects';
 import type { ResolvedEffect } from '../../effects';
@@ -20,10 +21,10 @@ export function adjustmentDialogs(): ResolvedEffect[] {
 }
 
 /** Groups for the ▾ switcher of an adjustment window. */
-export function adjustmentSwitcherGroups(): { label: string; effects: ResolvedEffect[] }[] {
+export function adjustmentSwitcherGroups(): { id: string; label: string; effects: ResolvedEffect[] }[] {
 	return [
-		{ label: 'Standard', effects: adjustmentDialogs() },
-		{ label: 'Segmentation', effects: [...(getEffectCatalog()?.segmentationEffects ?? [])] }
+		{ id: 'standard', label: m.standard(), effects: adjustmentDialogs() },
+		{ id: 'segmentation', label: m.segmentation(), effects: [...(getEffectCatalog()?.segmentationEffects ?? [])] }
 	];
 }
 

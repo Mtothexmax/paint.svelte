@@ -3,6 +3,7 @@
 // pipeline lives in the effects module so both legacy adjustments and the
 // auto-registered effect system share one implementation.
 
+import { m } from '../i18n';
 import { BlurFilter, ColorMatrixFilter, Sprite, Texture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import { applyFilterSwap } from '../effects/apply';
@@ -23,12 +24,12 @@ import { layerSwapEntry } from './surfaceHistory';
  */
 export function gaussianBlurActiveLayer(renderer: EditorRenderer, strength: number): boolean {
 	if (!(strength > 0)) return false;
-	return applyFilterSwap(renderer, 'Gaussian Blur', () => new BlurFilter({ strength, resolution: 1 }));
+	return applyFilterSwap(renderer, m.gaussian_blur(), () => new BlurFilter({ strength, resolution: 1 }));
 }
 
 /** Inverts the colours of the active layer (photographic negative). */
 export function invertColorsActiveLayer(renderer: EditorRenderer): boolean {
-	return applyFilterSwap(renderer, 'Invert Colors', () => {
+	return applyFilterSwap(renderer, m.invert_colors(), () => {
 		const cm = new ColorMatrixFilter();
 		// Straight RGBA color inversion (Paint.NET semantics): R' = 1 - R, G' = 1 - G, B' = 1 - B, A' = A
 		cm.matrix = [
@@ -91,26 +92,26 @@ export function invertColorsScoped(renderer: EditorRenderer): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push(layerSwapEntry(renderer, doc, layer, 'Invert Colors', beforeId, afterId));
+	doc.history.push(layerSwapEntry(renderer, doc, layer, m.invert_colors(), beforeId, afterId));
 	return true;
 }
 
 /** Applies Auto-Level to the active layer instantly (no dialog). */
 export function autoLevelScoped(renderer: EditorRenderer): boolean {
-	return applyFilterSwap(renderer, 'Auto-Level', () => autoLevelDef.filter({}));
+	return applyFilterSwap(renderer, m.auto_level(), () => autoLevelDef.filter({}));
 }
 
 /** Converts the active layer to greyscale instantly (no dialog). */
 export function blackAndWhiteScoped(renderer: EditorRenderer): boolean {
-	return applyFilterSwap(renderer, 'Black and White', () => blackAndWhiteDef.filter({}));
+	return applyFilterSwap(renderer, m.black_and_white(), () => blackAndWhiteDef.filter({}));
 }
 
 /** Applies a sepia tone to the active layer instantly (no dialog). */
 export function sepiaScoped(renderer: EditorRenderer): boolean {
-	return applyFilterSwap(renderer, 'Sepia', () => sepiaDef.filter({}));
+	return applyFilterSwap(renderer, m.sepia(), () => sepiaDef.filter({}));
 }
 
 /** Inverts the alpha channel of the active layer instantly (no dialog). */
 export function invertAlphaScoped(renderer: EditorRenderer): boolean {
-	return applyFilterSwap(renderer, 'Invert Alpha', () => invertAlphaDef.filter({}));
+	return applyFilterSwap(renderer, m.invert_alpha(), () => invertAlphaDef.filter({}));
 }

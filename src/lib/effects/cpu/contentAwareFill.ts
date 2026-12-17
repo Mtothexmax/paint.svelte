@@ -25,6 +25,8 @@
 // Only hole pixels change; the app blends the result through the selection
 // mask, so soft selection edges blend smoothly.
 
+import { m } from '../../i18n';
+
 export interface ContentAwareOptions {
 	/** Patch size in pixels (odd; 7 is the classic choice). */
 	patchSize: number;
@@ -366,7 +368,7 @@ export function prepareFill(
 	h: number,
 	o: ContentAwareOptions
 ): FillPlan {
-	if (!mask) throw new Error('Select the area to fill first.');
+	if (!mask) throw new Error(m.select_the_area_to_fill_first());
 	const n = w * h;
 	const r = Math.max(1, Math.floor(Math.max(3, Math.round(o.patchSize)) / 2));
 	const rand = rng(Math.round(o.seed) + 1);
@@ -389,8 +391,8 @@ export function prepareFill(
 			if (y > by1) by1 = y;
 		}
 	}
-	if (holeCount === 0) throw new Error('Select the area to fill first.');
-	if (holeCount === n) throw new Error('The selection covers the whole image — nothing left to sample from.');
+	if (holeCount === 0) throw new Error(m.select_the_area_to_fill_first());
+	if (holeCount === n) throw new Error(m.the_selection_covers_the_whole_image_nothing());
 
 	const img0 = new Float32Array(n * 4);
 	for (let i = 0; i < n * 4; i++) img0[i] = src[i];

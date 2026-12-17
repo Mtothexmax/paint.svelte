@@ -14,6 +14,7 @@
 // NOTHING here is committed to git — these descriptors only point at Hugging
 // Face, which serves as the model CDN at runtime.
 
+import { m } from '../../i18n';
 import type { BackgroundRemovalQuality } from './types';
 
 export interface PinnedModel {
@@ -45,8 +46,8 @@ function urlOf(m: Pick<PinnedModel, 'repo' | 'revision' | 'file'>): string {
 const BALANCED: PinnedModel = {
 	id: 'birefnet-lite-512-fp16',
 	quality: 'balanced',
-	label: 'Balanced',
-	detail: '512 × 512 · ~94 MB download · fast, runs on WebGPU and CPU',
+	label: m.balanced(),
+	detail: m.n512_x_512_94_mb_download_fast_runs_on_webgpu(),
 	repo: 'studioludens/birefnet-lite-512',
 	revision: '4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7',
 	file: 'onnx/model_fp16.onnx',
@@ -60,8 +61,8 @@ const BALANCED: PinnedModel = {
 const HIGH: PinnedModel = {
 	id: 'birefnet-lite-1024-fp16',
 	quality: 'high',
-	label: 'High quality',
-	detail: '1024 × 1024 · ~115 MB download · WebGPU only, slower, finer edges',
+	label: m.high_quality(),
+	detail: m.n1024_x_1024_115_mb_download_webgpu_only(),
 	// PARKED (2026-09-22): runes/birefnet-lite-webgpu was trialled here and
 	// produces a correct matte in headless SwiftShader, but on real GPUs it
 	// yields confident, NON-DETERMINISTIC garbage (unrelated textured output

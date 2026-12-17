@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition } from '../types';
 import { runCpuAlgorithm } from '../cpu/run';
 
@@ -7,13 +8,13 @@ import { runCpuAlgorithm } from '../cpu/run';
 // WebGPU compute shaders when available (../gpu/docShadowGpu.ts), otherwise
 // — or if the GPU run fails — the CPU worker.
 const definition: EffectDefinition = {
-	label: 'Document Shadow Removal',
+	label: m.document_shadow_removal(),
 	icon: '📃',
 	params: [
-		{ key: 'dilateRadius', label: 'Text Erase Radius (dilate)', min: 0, max: 15, step: 1, default: 3 },
-		{ key: 'medianRadius', label: 'Background Radius (median)', min: 1, max: 40, step: 1, default: 10 },
-		{ key: 'normalize', label: 'Normalize contrast', kind: 'checkbox', default: 1 },
-		{ key: 'gpu', label: 'Use WebGPU (faster)', kind: 'checkbox', default: 1 }
+		{ key: 'dilateRadius', label: m.text_erase_radius_dilate(), min: 0, max: 15, step: 1, default: 3 },
+		{ key: 'medianRadius', label: m.background_radius_median(), min: 1, max: 40, step: 1, default: 10 },
+		{ key: 'normalize', label: m.normalize_contrast(), kind: 'checkbox', default: 1 },
+		{ key: 'gpu', label: m.use_webgpu_faster(), kind: 'checkbox', default: 1 }
 	],
 	filter: () => [],
 	isNoop: () => false,

@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -32,7 +33,7 @@ const EMBOSS_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Emboss',
+	label: m.emboss(),
 	icon: '🏔',
 	params: [
 		// Rotation dial. The dial reads 0 = up, clockwise (the AnglePicker
@@ -47,7 +48,7 @@ const definition: EffectDefinition = {
 		// where the light comes from.
 		{
 			key: 'angle',
-			label: 'Angle',
+			label: m.angle(),
 			kind: 'angle',
 			min: 0,
 			max: 360,
@@ -56,7 +57,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'strength',
-			label: 'Strength',
+			label: m.strength(),
 			min: 0,
 			max: 100,
 			step: 1,

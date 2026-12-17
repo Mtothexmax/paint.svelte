@@ -4,6 +4,7 @@
 	// marker (blue veil and dashed outline) while the dialog is open. The
 	// marker always comes back when the dialog closes. With `onReset`, a
 	// third button puts every setting of the dialog back to its default.
+	import { m } from '../../i18n';
 	import { onDestroy } from 'svelte';
 	import VisibilityIcon from '@material-symbols/svg-400/rounded/visibility.svg';
 	import VisibilityOffIcon from '@material-symbols/svg-400/rounded/visibility_off.svg';
@@ -47,8 +48,8 @@
 			class="dvt-btn"
 			class:off={!previewOn}
 			aria-pressed={previewOn}
-			title={previewOn ? 'Preview on: the canvas shows the result. Click to show the original.' : 'Preview off: the canvas shows the original. Click to show the result.'}
-			aria-label="Preview"
+			title={previewOn ? m.preview_on_the_canvas_shows_the_result_click() : m.preview_off_the_canvas_shows_the_original()}
+			aria-label={m.preview()}
 			onclick={togglePreview}
 		><img src={previewOn ? VisibilityIcon : VisibilityOffIcon} alt="" draggable="false" /></button>
 	{/if}
@@ -59,9 +60,9 @@
 			class:off={markerHidden}
 			aria-pressed={markerHidden}
 			title={markerHidden
-				? 'Selection marker hidden while this dialog is open. Click to show it again.'
-				: 'Hide the selection marker (blue area and dashed outline) while this dialog is open, to judge the result unobstructed.'}
-			aria-label="Hide selection marker"
+				? m.selection_marker_hidden_while_this_dialog_is()
+				: m.hide_the_selection_marker_blue_area_and()}
+			aria-label={m.hide_selection_marker()}
 			onclick={() => setMarker(!markerHidden)}
 		><img src={markerHidden ? DeselectIcon : SelectIcon} alt="" draggable="false" /></button>
 	{/if}
@@ -70,8 +71,8 @@
 			type="button"
 			class="dvt-btn"
 			disabled={resetDisabled}
-			title={resetDisabled ? 'All settings are at their defaults.' : 'Reset all settings to their defaults.'}
-			aria-label="Reset all settings"
+			title={resetDisabled ? m.all_settings_are_at_their_defaults() : m.reset_all_settings_to_their_defaults()}
+			aria-label={m.reset_all_settings()}
 			onclick={() => onReset?.()}
 		><img src={ResetIcon} alt="" draggable="false" /></button>
 	{/if}

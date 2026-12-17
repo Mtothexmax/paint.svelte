@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { documentAspect, makeGlFilter } from '../shaders';
 
@@ -38,12 +39,12 @@ const JULIA_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Julia Fractal',
+	label: m.julia_fractal(),
 	icon: '🌀',
 	params: [
 		{
 			key: 'iterations',
-			label: 'Iterations',
+			label: m.iterations(),
 			min: 1,
 			max: 150,
 			step: 1,
@@ -51,7 +52,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'zoom',
-			label: 'Zoom',
+			label: m.zoom(),
 			min: 1,
 			max: 200,
 			step: 1,
@@ -63,7 +64,7 @@ const definition: EffectDefinition = {
 		// the content moves up).
 		{
 			key: 'center',
-			label: 'Center',
+			label: m.center(),
 			kind: 'xy',
 			minX: -100,
 			maxX: 100,

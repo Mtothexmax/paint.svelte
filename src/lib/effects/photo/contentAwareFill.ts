@@ -1,3 +1,4 @@
+import { m as msg } from '../../i18n';
 import type { EffectDefinition } from '../types';
 import { runCpuAlgorithm } from '../cpu/run';
 import { edt2d } from '../../core/edt';
@@ -22,18 +23,18 @@ import { structure } from '../cpu/structure';
 // real photos — Structure adds local contrast (like the Structure filter),
 // Noise adds fine grain, both only inside the selection.
 const definition: EffectDefinition = {
-	label: 'Content-Aware Fill',
+	label: msg.content_aware_fill(),
 	icon: '🩹',
 	params: [
-		{ key: 'patchSize', label: 'Patch Size (px)', min: 3, max: 21, step: 2, default: 7 },
-		{ key: 'expand', label: 'Expand Selection (px)', min: 0, max: 20, step: 1, default: 2 },
-		{ key: 'feather', label: 'Inner Feather (px)', min: 0, max: 50, step: 1, default: 4 },
-		{ key: 'match', label: 'Match color & brightness of the surroundings', kind: 'checkbox', default: 1 },
-		{ key: 'structure', label: 'Structure', min: 0, max: 100, step: 1, default: 0 },
-		{ key: 'noise', label: 'Noise', min: 0, max: 100, step: 1, default: 0 },
-		{ key: 'sampleRadius', label: 'Sample Area (px around, 0 = whole image)', min: 0, max: 2000, step: 10, default: 0 },
-		{ key: 'seed', label: 'Variation (seed)', min: 0, max: 99, step: 1, default: 0 },
-		{ key: 'gpu', label: 'Use WebGPU (faster)', kind: 'checkbox', default: 1 }
+		{ key: 'patchSize', label: msg.patch_size_px(), min: 3, max: 21, step: 2, default: 7 },
+		{ key: 'expand', label: msg.expand_selection_px(), min: 0, max: 20, step: 1, default: 2 },
+		{ key: 'feather', label: msg.inner_feather_px(), min: 0, max: 50, step: 1, default: 4 },
+		{ key: 'match', label: msg.match_color_brightness_of_the_surroundings(), kind: 'checkbox', default: 1 },
+		{ key: 'structure', label: msg.structure(), min: 0, max: 100, step: 1, default: 0 },
+		{ key: 'noise', label: msg.noise(), min: 0, max: 100, step: 1, default: 0 },
+		{ key: 'sampleRadius', label: msg.sample_area_px_around_0_whole_image(), min: 0, max: 2000, step: 10, default: 0 },
+		{ key: 'seed', label: msg.variation_seed(), min: 0, max: 99, step: 1, default: 0 },
+		{ key: 'gpu', label: msg.use_webgpu_faster(), kind: 'checkbox', default: 1 }
 	],
 	filter: () => [],
 	isNoop: () => false,

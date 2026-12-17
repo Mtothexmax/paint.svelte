@@ -2,6 +2,7 @@
 // to exactly one tool/gesture (pan, zoom, selection, move, paint, ...). Pure
 // over a caller-supplied API object; the armed-state checks are computed here
 // from the active tool + open document instead of mirroring component flags.
+import { m } from '../../i18n';
 import { get } from 'svelte/store';
 import type { Point } from '../../core/geometry';
 import { rgbaToHex, rgbaToHexA, type RGBA } from '../../core/color';
@@ -264,7 +265,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		const doc = documentRegistry.active;
 		if (!doc) return;
 		if (!doc.selection.active) {
-			showNotice('Draw a selection first.');
+			showNotice(m.draw_a_selection_first());
 			return;
 		}
 		if (!a.moveSelEngine()) {
@@ -310,7 +311,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		const img = a.toImage(e);
 		const doc = documentRegistry.active;
 		if (!doc || img.x < 0 || img.y < 0 || img.x >= doc.width || img.y >= doc.height) {
-			showNotice('Outside canvas.');
+			showNotice(m.outside_canvas());
 			return;
 		}
 		const sampled =
@@ -318,7 +319,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 				? sampleLayerColorAt(getEditorRenderer(), doc, doc.activeLayer, img.x, img.y)
 				: sampleCompositeColorAt(getEditorRenderer(), doc, img.x, img.y);
 		if (!sampled) {
-			showNotice('Could not sample colour.', 'error');
+			showNotice(m.could_not_sample_colour(), 'error');
 			return;
 		}
 		// Hex carries the alpha byte only when the eyedropper's include-alpha
@@ -327,17 +328,17 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			get(eyedropperIncludeAlpha) ? rgbaToHexA(c) : rgbaToHex(c);
 		if (e.button === 2) {
 			backgroundColor.set(sampled);
-			showNotice(`Background ${hexOf(sampled)}`);
+			showNotice(m.background({ sampled: hexOf(sampled) }));
 		} else {
 			foregroundColor.set(sampled);
-			showNotice(`Foreground ${hexOf(sampled)}`);
+			showNotice(m.foreground({ sampled: hexOf(sampled) }));
 		}
 		if (get(eyedropperCopyHex)) {
 			const hex = hexOf(sampled);
 			if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 				navigator.clipboard
 					.writeText(hex)
-					.catch(() => showNotice('Could not copy to clipboard.', 'error'));
+					.catch(() => showNotice(m.could_not_copy_to_clipboard(), 'error'));
 			}
 		}
 		return;
@@ -351,10 +352,10 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		if (!code) return;
 		const img = a.toImage(e);
 		const result = code.applyFill(img.x, img.y, e.button === 2 ? get(backgroundColor) : get(foregroundColor));
-		if (result === 'out-of-bounds') showNotice('Outside canvas.');
-		else if (result === 'outside-selection') showNotice('Outside the selection.', 'error');
-		else if (result === 'transparent') showNotice('Fill colour is fully transparent.', 'error');
-		else if (result === 'failed') showNotice('Nothing to fill.', 'error');
+		if (result === 'out-of-bounds') showNotice(m.outside_canvas());
+		else if (result === 'outside-selection') showNotice(m.outside_the_selection(), 'error');
+		else if (result === 'transparent') showNotice(m.fill_colour_is_fully_transparent(), 'error');
+		else if (result === 'failed') showNotice(m.nothing_to_fill(), 'error');
 		return;
 	}
 	// Magic wand: same flood region as the bucket (tolerance + contiguous/global
@@ -368,10 +369,10 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		const code = toolCodeOrLoad();
 		if (!code) return;
 		const result = code.applyWandSelection(img.x, img.y, selMode);
-		if (result === 'out-of-bounds') showNotice('Outside canvas.');
-		else if (result === 'empty') showNotice('No matching pixels.', 'error');
-		else if (result === 'no-selection') showNotice('Nothing to subtract from.', 'error');
-		else if (result === 'failed') showNotice('Could not select.', 'error');
+		if (result === 'out-of-bounds') showNotice(m.outside_canvas());
+		else if (result === 'empty') showNotice(m.no_matching_pixels(), 'error');
+		else if (result === 'no-selection') showNotice(m.nothing_to_subtract_from(), 'error');
+		else if (result === 'failed') showNotice(m.could_not_select(), 'error');
 		return;
 	}
 	// Shapes tool: drag defines the bounding box (any direction); release
@@ -438,11 +439,11 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			cloneEngine.setSource(p);
 			const doc = documentRegistry.active;
 			if (doc) cloneSource.set({ docId: doc.id, x: Math.round(p.x), y: Math.round(p.y) });
-			showToast('Source set — now paint where it should be copied to.', 2500);
+			showToast(m.source_set_now_paint_where_it_should_be(), 2500);
 		};
 		if (e.altKey) {
 			if (mode === 'spot') {
-				showToast('Spot Heal needs no source — just paint over the spot.');
+				showToast(m.spot_heal_needs_no_source_just_paint_over());
 				return;
 			}
 			setSourceAt(img);
@@ -454,10 +455,10 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 				armLongPress(
 					e,
 					() => setSourceAt(img),
-					() => showToast('Long-press on the image first to set where to copy from.')
+					() => showToast(m.long_press_on_the_image_first_to_set_where())
 				);
 			} else {
-				showToast('Alt+click on the image first to set where to copy from.');
+				showToast(m.alt_click_on_the_image_first_to_set_where_to());
 			}
 			return;
 		}
@@ -472,11 +473,11 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			img
 		);
 		if (started === 'no-source') {
-			showToast('Alt+click on the image first to set where to copy from.');
+			showToast(m.alt_click_on_the_image_first_to_set_where_to());
 			return;
 		}
 		if (started === 'busy') {
-			showNotice('Still healing the last stroke…');
+			showNotice(m.still_healing_the_last_stroke());
 			return;
 		}
 		if (started === 'none') return;

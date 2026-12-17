@@ -5,6 +5,7 @@
 	// picker for the tapped slot) and the colour picker's header (switches
 	// the slot being edited; the active one is ringed) — so the picker shows
 	// the very element that was tapped to open it.
+	import { m } from '../../i18n';
 	import { rgbaToCss } from '../../core/color';
 	import { foregroundColor, backgroundColor, type ColorTarget } from '../../state/ui';
 
@@ -26,9 +27,9 @@
 		class="csp-sq csp-bg"
 		class:on={active === 'bg'}
 		style="background:{rgbaToCss($backgroundColor)}"
-		aria-label="Background colour"
+		aria-label={m.background_colour()}
 		aria-pressed={active === 'bg'}
-		title="Background colour"
+		title={m.background_colour()}
 		onclick={() => onpick('bg')}
 	></button>
 	<button
@@ -36,9 +37,9 @@
 		class="csp-sq csp-fg"
 		class:on={active === 'fg'}
 		style="background:{rgbaToCss($foregroundColor)}"
-		aria-label="Foreground colour"
+		aria-label={m.foreground_colour()}
 		aria-pressed={active === 'fg'}
-		title="Foreground colour"
+		title={m.foreground_colour()}
 		onclick={() => onpick('fg')}
 	></button>
 </span>

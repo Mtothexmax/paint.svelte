@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -97,12 +98,12 @@ const CLOUDS_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Clouds',
+    label: m.clouds(),
     icon: '☁️',
     params: [
         {
             key: 'scale',
-            label: 'Scale',
+            label: m.scale_2(),
             min: 2,
             max: 1000,
             step: 1,
@@ -110,7 +111,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'power',
-            label: 'Power',
+            label: m.power(),
             min: 0,
             max: 100,
             step: 1,
@@ -118,7 +119,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'seed',
-            label: 'Seed',
+            label: m.seed(),
             min: 0,
             max: 255,
             step: 1,

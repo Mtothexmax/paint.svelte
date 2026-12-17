@@ -4,6 +4,8 @@
 // us ("Send to", "Open with"). The Android WebView ignores `<a download>`,
 // and the desktop commands (src-tauri/src/lib.rs) are not built there.
 
+import { m } from '../i18n';
+
 interface PaintAndroidBridge {
 	saveFile(base64: string, name: string, mime: string): string;
 	takeOpenFiles(): string;
@@ -69,7 +71,7 @@ export async function saveOnAndroid(blob: Blob, filename: string): Promise<strin
 		path?: string;
 		error?: string;
 	};
-	if (!res.ok) throw new Error(res.error || 'Could not save the file.');
+	if (!res.ok) throw new Error(res.error || m.could_not_save_the_file());
 	return res.path ?? filename;
 }
 

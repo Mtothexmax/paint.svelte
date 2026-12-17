@@ -14,6 +14,7 @@
 //   and, on release, filled from its surroundings by Content-Aware Fill.
 // heal/spot read back only the painted region (plus context) on release.
 
+import { m } from '../i18n';
 import { CanvasSource, Container, Mesh, MeshGeometry, Sprite, Texture } from 'pixi.js';
 import type { Point } from '../core/geometry';
 import type { ImageDocument } from '../core/document/ImageDocument';
@@ -292,7 +293,7 @@ export class CloneEngine {
 		}
 		const mode = this.settings?.mode ?? 'clone';
 		if (mode === 'clone') {
-			this.commit(this.doc, this.layer, this.beforeId, this.workId, 'Clone Stamp');
+			this.commit(this.doc, this.layer, this.beforeId, this.workId, m.clone_stamp());
 			this.reset();
 			return true;
 		}
@@ -410,7 +411,7 @@ export class CloneEngine {
 			layer.surfaceId = resultId;
 			surfaces.dispose(workId);
 			renderer.rebuildActiveLayers();
-			this.commit(doc, layer, beforeId, resultId, job.mode === 'heal' ? 'Healing Brush' : 'Spot Healing Brush');
+			this.commit(doc, layer, beforeId, resultId, job.mode === 'heal' ? m.healing_brush() : m.spot_healing_brush());
 		} catch (err) {
 			if (!(err instanceof Error && err.message === 'empty stroke')) console.error('[stamp] healing failed:', err);
 			// Fall back to the plain stroke (clone) or nothing (spot).
@@ -420,7 +421,7 @@ export class CloneEngine {
 					surfaces.dispose(workId);
 					renderer.rebuildActiveLayers();
 				} else {
-					this.commit(doc, layer, beforeId, workId, 'Clone Stamp');
+					this.commit(doc, layer, beforeId, workId, m.clone_stamp());
 				}
 			}
 		} finally {

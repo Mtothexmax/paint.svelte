@@ -2,6 +2,7 @@
 // Shortcuts): what they changed, on top of each command's default keys.
 
 import { writable } from 'svelte/store';
+import { m } from '../i18n';
 import { comboFromEvent, normalizeCombo, showCombo } from '../core/keys';
 import { getSettings, saveSettings } from './settingsService';
 import { commands, type CommandDef } from './commandRegistry';
@@ -38,9 +39,24 @@ export function combosOf(def: CommandDef): string[] {
 	return [def.shortcut, ...(def.altShortcuts ?? [])].filter((s) => !!s).map((s) => normalizeCombo(s!));
 }
 
+const KEY_NAMES = {
+	ctrl: m.key_ctrl(),
+	alt: m.key_alt(),
+	shift: m.key_shift(),
+	delete: m.key_delete(),
+	insert: m.key_insert(),
+	home: m.key_home(),
+	end: m.key_end(),
+	pageup: m.key_page_up(),
+	pagedown: m.key_page_down(),
+	backspace: m.key_backspace()
+};
+/** A combination as it is written on the keyboard of the app's language. */
+export const showKeys = (combo: string): string => showCombo(combo, KEY_NAMES);
+
 commands.shortcutSource = (def) => {
 	const [first] = combosOf(def);
-	return first && showCombo(first);
+	return first && showKeys(first);
 };
 
 /** The command a combination runs, if any. */

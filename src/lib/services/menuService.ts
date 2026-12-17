@@ -6,6 +6,7 @@
 // derived store: Adjustments and Effects fill in once it has arrived (a
 // "Loading…" placeholder until then); everything else is static.
 
+import { m } from '../i18n';
 import { derived, type Readable } from 'svelte/store';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { effectCatalog, type EffectCatalog } from '../effects';
@@ -30,6 +31,7 @@ export type MenuEntry =
 	| { type: 'split'; icon?: string; parts: { commandId: string; label: string }[] };
 
 export interface MenuDef {
+	id: 'file' | 'view' | 'edit' | 'image' | 'layers' | 'adjustments' | 'effects';
 	label: string;
 	enabled: boolean;
 	entries: MenuEntry[];
@@ -43,9 +45,9 @@ interface AdjustmentItem {
 
 /** AI tools (run fully in the browser). Listed under Adjustments → AI. */
 const AI_ADJUSTMENTS: AdjustmentItem[] = [
-	{ label: 'Remove Background…', commandId: 'ai.removeBackground', icon: '🪄' },
-	{ label: 'Remove Document Shadows…', commandId: 'ai.removeDocShadows', icon: '📄' },
-	{ label: 'AI Upscale…', commandId: 'ai.upscale', icon: '🔍' }
+	{ label: m.remove_background_more(), commandId: 'ai.removeBackground', icon: '🪄' },
+	{ label: m.remove_document_shadows_more(), commandId: 'ai.removeDocShadows', icon: '📄' },
+	{ label: m.ai_upscale_more(), commandId: 'ai.upscale', icon: '🔍' }
 ];
 
 /** Adjustments as command ids, sorted by label. The four simple (no-param)
@@ -57,7 +59,7 @@ function standardAdjustments(c: EffectCatalog | null): AdjustmentItem[] {
 			commandId: INSTANT_ADJUSTMENTS[e.id] ?? `effects.${e.id}`,
 			icon: e.icon
 		})),
-		{ label: 'Invert Colors', commandId: 'adjustments.invertColors', icon: '🔁' }
+		{ label: m.invert_colors(), commandId: 'adjustments.invertColors', icon: '🔁' }
 	].sort((a, b) => a.label.localeCompare(b.label));
 }
 
@@ -67,6 +69,7 @@ function segmentationAdjustments(c: EffectCatalog | null): AdjustmentItem[] {
 }
 
 export interface MenuGroup {
+	id: string;
 	label: string;
 	effects: { id: string; label: string; icon?: string }[];
 }
@@ -79,26 +82,27 @@ const asGroupItems = (items: AdjustmentItem[]) => items.map((a) => ({ id: a.comm
  */
 export const adjustmentGroups: Readable<MenuGroup[]> = derived(effectCatalog, (c) =>
 	[
-		{ label: 'Standard', effects: asGroupItems(standardAdjustments(c)) },
-		{ label: 'Segmentation', effects: asGroupItems(segmentationAdjustments(c)) },
-		{ label: 'AI', effects: asGroupItems(AI_ADJUSTMENTS) }
+		{ id: 'standard', label: m.standard(), effects: asGroupItems(standardAdjustments(c)) },
+		{ id: 'segmentation', label: m.segmentation(), effects: asGroupItems(segmentationAdjustments(c)) },
+		{ id: 'ai', label: m.ai(), effects: asGroupItems(AI_ADJUSTMENTS) }
 	].filter((g) => g.effects.length > 0)
 );
 
-const LOADING: MenuEntry = { type: 'disabled', label: 'Loading…' };
+const LOADING: MenuEntry = { type: 'disabled', label: m.loading() };
 
 const MORE_FORMATS: MenuEntry = {
 	type: 'split',
 	icon: '🗂️',
 	parts: [
-		{ commandId: 'file.savePdn', label: 'Save as PDN (Layers)' },
+		{ commandId: 'file.savePdn', label: m.save_as_pdn_layers() },
 		{ commandId: 'file.saveTiff', label: 'TIFF' },
 		{ commandId: 'file.saveTga', label: 'TGA' }
 	]
 };
 
 const FILE_MENU: MenuDef = {
-	label: 'File',
+	id: 'file',
+	label: m.file(),
 	enabled: true,
 	entries: [
 		{ type: 'command', commandId: 'file.new' },
@@ -123,7 +127,7 @@ const FILE_MENU: MenuDef = {
 						type: 'split',
 						icon: '💾',
 						parts: [
-							{ commandId: 'file.save', label: 'Save as PNG' },
+							{ commandId: 'file.save', label: m.save_as_png() },
 							{ commandId: 'file.saveJpg', label: 'JPG' }
 						]
 					},
@@ -139,7 +143,8 @@ const FILE_MENU: MenuDef = {
 };
 
 const VIEW_MENU: MenuDef = {
-	label: 'View',
+	id: 'view',
+	label: m.view(),
 	enabled: true,
 	entries: [
 		{ type: 'command', commandId: 'view.zoomIn' },
@@ -158,7 +163,8 @@ const VIEW_MENU: MenuDef = {
 
 function editMenu(c: EffectCatalog | null): MenuDef {
 	return {
-		label: 'Edit',
+		id: 'edit',
+		label: m.edit(),
 		enabled: true,
 		entries: [
 			{ type: 'command', commandId: 'edit.undo' },
@@ -183,7 +189,8 @@ function editMenu(c: EffectCatalog | null): MenuDef {
 }
 
 const IMAGE_MENU: MenuDef = {
-	label: 'Image',
+	id: 'image',
+	label: m.image(),
 	enabled: true,
 	entries: [
 		{ type: 'command', commandId: 'image.resize' },
@@ -202,7 +209,8 @@ const IMAGE_MENU: MenuDef = {
 };
 
 const LAYERS_MENU: MenuDef = {
-	label: 'Layers',
+	id: 'layers',
+	label: m.layers_2(),
 	enabled: true,
 	entries: [
 		{ type: 'command', commandId: 'layers.add' },
@@ -220,7 +228,8 @@ const LAYERS_MENU: MenuDef = {
 function adjustmentsMenu(c: EffectCatalog | null): MenuDef {
 	const cmd = (items: AdjustmentItem[]) => items.map((e) => ({ type: 'command' as const, commandId: e.commandId }));
 	return {
-		label: 'Adjustments',
+		id: 'adjustments',
+		label: m.adjustments(),
 		enabled: true,
 		// Rendered by MenuBar as the browser menu (adjustmentGroups); these
 		// flat entries remain the plain-list fallback / command reference.
@@ -236,7 +245,8 @@ function adjustmentsMenu(c: EffectCatalog | null): MenuDef {
 
 function effectsMenu(c: EffectCatalog | null): MenuDef {
 	return {
-		label: 'Effects',
+		id: 'effects',
+		label: m.effects(),
 		enabled: true,
 		entries: c
 			? c.effectMenusWithEntries.map(({ label, effects }) => ({

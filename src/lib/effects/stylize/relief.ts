@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -40,7 +41,7 @@ const RELIEF_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Relief',
+	label: m.relief(),
 	icon: '🗿',
 	params: [
 		// Rotation dial (0 = up, clockwise) pointing at the LIGHT. Unlike
@@ -51,7 +52,7 @@ const definition: EffectDefinition = {
 		// the default look is unchanged (light from the lower right).
 		{
 			key: 'angle',
-			label: 'Angle',
+			label: m.angle(),
 			kind: 'angle',
 			min: 0,
 			max: 360,
@@ -60,7 +61,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'strength',
-			label: 'Strength',
+			label: m.strength(),
 			min: 0,
 			max: 100,
 			step: 1,

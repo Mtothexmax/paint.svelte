@@ -10,6 +10,7 @@
 // sampling is distance-based (independent of pointer event frequency and
 // velocity).
 
+import { m } from '../i18n';
 import { CanvasSource, Container, Sprite, Texture, type RenderTexture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import type { Point, Rect } from '../core/geometry';
@@ -619,7 +620,7 @@ export class BrushEngine {
 			this.clipTex = null;
 		}
 
-		const label = s.kind === 'eraser' ? 'Eraser Stroke' : s.kind === 'pencil' ? 'Pencil Stroke' : 'Brush Stroke';
+		const label = s.kind === 'eraser' ? m.eraser_stroke() : s.kind === 'pencil' ? m.pencil_stroke() : m.brush_stroke();
 		if (PENCIL_TRACE && s.kind === 'pencil') {
 			tracePencil({
 				phase: 'finish',

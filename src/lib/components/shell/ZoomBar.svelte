@@ -2,6 +2,7 @@
 	// Layer: components. Bottom-right zoom bar (Paint.NET style): Fit to Window,
 	// 1:1 (100%), step zoom, a logarithmic zoom slider and a zoom % readout that
 	// on click zooms to 100% and re-centres the document.
+	import { m } from '../../i18n';
 	import './ZoomBar.css';
 	import { getEditorRenderer, hasEditorRenderer } from '../../render/EditorRenderer';
 	import { zoomTo, fitView } from '../../render/Viewport';
@@ -94,30 +95,30 @@
 	}
 </script>
 
-<div class="zoombar" aria-label="Zoom">
-	<button type="button" class="zb-btn" title={withKeys('Fit to Window', 'view.fitWindow', $keymapVersion)} disabled={!hasDoc} onclick={fitWindow}>⛶</button>
-	<button type="button" class="zb-btn" title={withKeys('Zoom Out', 'view.zoomOut', $keymapVersion)} disabled={!hasDoc} onclick={() => applyZoom(zoomPct / 1.2)}>−</button>
+<div class="zoombar" aria-label={m.zoom()}>
+	<button type="button" class="zb-btn" title={withKeys(m.fit_to_window(), 'view.fitWindow', $keymapVersion)} disabled={!hasDoc} onclick={fitWindow}>⛶</button>
+	<button type="button" class="zb-btn" title={withKeys(m.zoom_out(), 'view.zoomOut', $keymapVersion)} disabled={!hasDoc} onclick={() => applyZoom(zoomPct / 1.2)}>−</button>
 	<input
 		type="range"
 		class="zb-slider"
-		aria-label="Zoom"
+		aria-label={m.zoom()}
 		min="0"
 		max="1000"
 		step="1"
 		value={sliderPos}
 		style="--zb-fill:{fillPct}%;"
 		disabled={!hasDoc}
-		title="Double-click to reset to 100%"
+		title={m.double_click_to_reset_to_100()}
 		oninput={onSliderInput}
 		onpointerdown={(e) => (e.currentTarget as HTMLElement)?.blur()}
 		ondblclick={onClick}
 		onkeydown={onSliderKey}
 	/>
-	<button type="button" class="zb-btn" title={withKeys('Zoom In', 'view.zoomIn', $keymapVersion)} disabled={!hasDoc} onclick={() => applyZoom(zoomPct * 1.2)}>+</button>
+	<button type="button" class="zb-btn" title={withKeys(m.zoom_in(), 'view.zoomIn', $keymapVersion)} disabled={!hasDoc} onclick={() => applyZoom(zoomPct * 1.2)}>+</button>
 	<button
 		type="button"
 		class="zb-btn zb-pct"
-		title="Zoom to 100% and centre"
+		title={m.zoom_to_100_and_centre()}
 		disabled={!hasDoc}
 		onclick={onClick}
 	>{zoomPct}%</button>

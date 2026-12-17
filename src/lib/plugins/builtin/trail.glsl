@@ -13,7 +13,18 @@
 		{ "key": "spacing", "label": "Spacing", "type": "range", "min": 1, "max": 100, "default": 1, "step": 1 },
 		{ "key": "strength", "label": "Opacity (%)", "type": "range", "min": 1, "max": 100, "default": 50, "step": 1 },
 		{ "key": "fade", "label": "Fade out", "type": "checkbox", "default": true }
-	]
+	],
+	"translations": {
+		"de": {
+			"Trail": "Schweif",
+			"An object leaves a trail of fading copies behind it.": "Ein Objekt zieht einen Schweif aus verblassenden Kopien hinter sich her.",
+			"Length": "Länge",
+			"Direction": "Richtung",
+			"Spacing": "Abstand",
+			"Opacity (%)": "Deckkraft (%)",
+			"Fade out": "Ausblenden"
+		}
+	}
 }
 */
 

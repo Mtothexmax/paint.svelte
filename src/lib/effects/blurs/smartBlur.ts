@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -47,12 +48,12 @@ const SMART_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Smart Blur',
+	label: m.smart_blur(),
 	icon: '🧠',
 	params: [
 		{
 			key: 'radius',
-			label: 'Radius',
+			label: m.radius(),
 			min: 1,
 			max: 10,
 			step: 1,
@@ -60,7 +61,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'threshold',
-			label: 'Threshold',
+			label: m.threshold(),
 			min: 0,
 			max: 100,
 			step: 1,

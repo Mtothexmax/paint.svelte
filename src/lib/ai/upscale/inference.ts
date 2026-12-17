@@ -10,6 +10,7 @@
 // written — the full native-size image never exists in memory.
 // Alpha is not modelled — it is scaled bilinearly and re-attached.
 
+import { m } from '../../i18n';
 import * as ort from 'onnxruntime-web';
 import { BackgroundRemovalError } from '../background-removal/types';
 import type { UpscaleModel } from './models';
@@ -44,7 +45,7 @@ export async function runUpscale(
 ): Promise<HTMLCanvasElement> {
 	const W = source.width;
 	const H = source.height;
-	if (W < 1 || H < 1) throw new BackgroundRemovalError('empty-source', 'The layer has no pixels.');
+	if (W < 1 || H < 1) throw new BackgroundRemovalError('empty-source', m.the_layer_has_no_pixels());
 	const native = model.nativeScale;
 	const down = native / outScale; // integer by construction (factors divide nativeScale)
 	const inv = 1 / (down * down);
@@ -71,7 +72,7 @@ export async function runUpscale(
 	let done = 0;
 	for (let ty = 0; ty < H; ty += TILE) {
 		for (let tx = 0; tx < W; tx += TILE) {
-			if (isStale()) throw new BackgroundRemovalError('aborted', 'Cancelled.');
+			if (isStale()) throw new BackgroundRemovalError('aborted', m.cancelled());
 			const x0 = Math.max(0, tx - OVERLAP);
 			const y0 = Math.max(0, ty - OVERLAP);
 			const x1 = Math.min(W, tx + TILE + OVERLAP);
@@ -103,7 +104,7 @@ export async function runUpscale(
 				if (err instanceof BackgroundRemovalError) throw err;
 				throw new BackgroundRemovalError(
 					'inference-failed',
-					`Upscaling failed (${err instanceof Error ? err.message : 'unknown error'}).`
+					m.upscaling_failed({ message: err instanceof Error ? err.message : m.unknown_error() })
 				);
 			}
 			// Write the tile core (averaging down×down native pixels per output pixel).

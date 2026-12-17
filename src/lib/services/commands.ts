@@ -1,5 +1,6 @@
 // Layer: services. Registers the built-in Slice 1 commands (File/View).
 
+import { m } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import { cycleBrushSize, foregroundColor, showNotice, statusBar } from '../state/ui';
 import { pickTool, TOOLS } from '../state/tools';
@@ -71,83 +72,83 @@ export function registerBuiltinCommands(): void {
 	commands.registerMany([
 		{
 			id: 'file.new',
-			label: 'New…',
+			label: m.new_action_more(),
 			shortcut: 'Ctrl+Alt+N',
 			run: () => openDialog('newImage')
 		},
 		{
 			id: 'file.newFromClipboard',
-			label: 'New From Clipboard',
+			label: m.new_from_clipboard_2(),
 			run: () => void openFromClipboard()
 		},
-		{ id: 'file.open', label: 'Open…', shortcut: 'Ctrl+O', run: () => openFromPicker() },
+		{ id: 'file.open', label: m.open_more(), shortcut: 'Ctrl+O', run: () => openFromPicker() },
 		{
 			id: 'file.importLayers',
-			label: 'Import…',
+			label: m.import_action_more(),
 			shortcut: 'Ctrl+Shift+O',
 			run: () => importLayersFromPicker(),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.save',
-			label: isDesktopApp() ? 'Save' : 'Save as PNG',
+			label: isDesktopApp() ? m.save() : m.save_as_png(),
 			shortcut: 'Ctrl+S',
 			run: () => void saveActiveDocument(),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.saveAs',
-			label: 'Save As…',
+			label: m.save_as(),
 			shortcut: 'Ctrl+Shift+S',
 			run: () => void saveActiveDocumentAs(),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.savePsd',
-			label: isDesktopApp() ? 'Save as PSD (Layers)…' : 'Save as PSD (Layers)',
+			label: isDesktopApp() ? m.save_as_psd_layers_more() : m.save_as_psd_layers(),
 			run: () => void saveActiveDocumentAsFormat('psd'),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.savePdn',
-			label: isDesktopApp() ? 'Save as PDN (Layers)…' : 'Save as PDN (Layers)',
+			label: isDesktopApp() ? m.save_as_pdn_layers_more() : m.save_as_pdn_layers(),
 			run: () => void saveActiveDocumentAsFormat('pdn'),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.saveTiff',
-			label: isDesktopApp() ? 'Save as TIFF…' : 'Save as TIFF',
+			label: isDesktopApp() ? m.save_as_tiff_more() : m.save_as_tiff(),
 			run: () => void saveActiveDocumentAsFormat('tiff'),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.saveTga',
-			label: isDesktopApp() ? 'Save as TGA…' : 'Save as TGA',
+			label: isDesktopApp() ? m.save_as_tga_more() : m.save_as_tga(),
 			run: () => void saveActiveDocumentAsFormat('tga'),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.saveJpg',
-			label: 'Save as JPG',
+			label: m.save_as_jpg(),
 			run: () => void exportActiveDocument('jpg'),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.revert',
-			label: 'Revert…',
+			label: m.revert_more(),
 			run: () => void revertActiveDocument(),
 			// Only images that belong to a file on disk (desktop app).
 			isEnabled: () => !!documentRegistry.active?.filePath
 		},
 		{
 			id: 'file.copyPath',
-			label: 'Copy Path',
+			label: m.copy_path(),
 			run: () => {
 				const path = documentRegistry.active?.filePath;
 				if (!path) return;
 				void navigator.clipboard.writeText(path).then(
-					() => showNotice(`Copied: ${path}`),
-					() => showNotice('Could not copy the path.', 'error')
+					() => showNotice(m.copied_path({ path })),
+					() => showNotice(m.could_not_copy_the_path(), 'error')
 				);
 			},
 			// Only images that belong to a file on disk (desktop app).
@@ -155,19 +156,19 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'file.settings',
-			label: 'Settings…',
+			label: m.settings_more(),
 			run: () => openDialog('settings')
 		},
 		{
 			id: 'file.copyImage',
-			label: 'Copy Image',
+			label: m.copy_image_2(),
 			shortcut: 'Ctrl+Shift+C',
 			run: () => void copyImage(),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'file.close',
-			label: 'Close Tab',
+			label: m.close_tab(),
 			shortcut: 'Ctrl+W',
 			altShortcuts: ['Ctrl+F4'],
 			run: () => closeActiveDocument(),
@@ -176,7 +177,7 @@ export function registerBuiltinCommands(): void {
 
 		{
 			id: 'view.zoomIn',
-			label: 'Zoom In',
+			label: m.zoom_in(),
 			shortcut: 'Ctrl+=',
 			// Where "=" needs Shift (German keyboards), and the number pad.
 			altShortcuts: ['Ctrl++'],
@@ -186,7 +187,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'view.zoomOut',
-			label: 'Zoom Out',
+			label: m.zoom_out(),
 			shortcut: 'Ctrl+-',
 			run: () =>
 				applyViewCommand((v, vw, vh) => zoomTo(v, { x: vw / 2, y: vh / 2 }, v.zoom / 1.2)),
@@ -194,7 +195,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'view.actualSize',
-			label: 'Actual Size',
+			label: m.actual_size(),
 			shortcut: 'Ctrl+1',
 			run: () =>
 				applyViewCommand((v, vw, vh) => zoomTo(v, { x: vw / 2, y: vh / 2 }, 1)),
@@ -202,7 +203,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'view.fitWindow',
-			label: 'Fit to Window',
+			label: m.fit_to_window(),
 			shortcut: 'Ctrl+0',
 			run: () =>
 				applyViewCommand((_v, vw, vh) => {
@@ -213,32 +214,32 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'view.pixelGrid',
-			label: 'Pixel Grid',
+			label: m.pixel_grid(),
 			shortcut: 'Ctrl+G',
 			checked: () => get(pixelGrid),
 			run: () => pixelGrid.update((on) => !on)
 		},
 		{
 			id: 'view.layoutAuto',
-			label: 'Automatic Layout',
+			label: m.automatic_layout(),
 			checked: () => get(layoutMode) === 'auto',
 			run: () => setLayoutMode('auto')
 		},
 		{
 			id: 'view.layoutDesktop',
-			label: 'Desktop Layout',
+			label: m.desktop_layout(),
 			checked: () => get(layoutMode) === 'desktop',
 			run: () => setLayoutMode('desktop')
 		},
 		{
 			id: 'view.layoutMobile',
-			label: 'Mobile Layout',
+			label: m.mobile_layout(),
 			checked: () => get(layoutMode) === 'mobile',
 			run: () => setLayoutMode('mobile')
 		},
 		{
 			id: 'view.checkerDark',
-			label: 'Dark Checkerboard',
+			label: m.dark_checkerboard(),
 			checked: () => get(checkerTheme) === 'dark',
 			run: () => {
 				checkerTheme.set('dark');
@@ -247,7 +248,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'view.checkerBright',
-			label: 'Bright Checkerboard',
+			label: m.bright_checkerboard(),
 			checked: () => get(checkerTheme) === 'bright',
 			run: () => {
 				checkerTheme.set('bright');
@@ -259,7 +260,7 @@ export function registerBuiltinCommands(): void {
 	commands.registerMany([
 		{
 			id: 'edit.undo',
-			label: 'Undo',
+			label: m.undo(),
 			shortcut: 'Ctrl+Z',
 			run: () => {
 				const doc = documentRegistry.active;
@@ -277,7 +278,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.redo',
-			label: 'Redo',
+			label: m.redo(),
 			shortcut: 'Ctrl+Y',
 			altShortcuts: ['Ctrl+Shift+Z'],
 			run: () => {
@@ -295,7 +296,7 @@ export function registerBuiltinCommands(): void {
 	commands.registerMany([
 		{
 			id: 'edit.selectAll',
-			label: 'Select All',
+			label: m.select_all(),
 			shortcut: 'Ctrl+A',
 			run: () => {
 				selectAll();
@@ -304,14 +305,14 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.deselect',
-			label: 'Deselect',
+			label: m.deselect(),
 			shortcut: 'Ctrl+D',
 			run: () => deselect(),
 			isEnabled: () => !!documentRegistry.active?.selection.active
 		},
 		{
 			id: 'edit.invertSelection',
-			label: 'Invert Selection',
+			label: m.invert_selection(),
 			shortcut: 'Ctrl+I',
 			run: () => {
 				invertSelection();
@@ -320,7 +321,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.delete',
-			label: 'Delete',
+			label: m.delete_action(),
 			shortcut: 'Del',
 			run: () => {
 				deleteSelection();
@@ -329,7 +330,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.fillForeground',
-			label: 'Fill with Primary Color',
+			label: m.fill_with_primary_color(),
 			shortcut: 'Backspace',
 			run: () => {
 				fillSelection(get(foregroundColor));
@@ -338,7 +339,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.updateSelection',
-			label: 'Update Selection…',
+			label: m.update_selection_more(),
 			run: () => {
 				finishFloatingMove();
 				openDialog('updateSelection');
@@ -347,19 +348,19 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'image.cropToSelection',
-			label: 'Crop to Selection',
+			label: m.crop_to_selection_2(),
 			run: () => {
 				finishFloatingMove();
 				const renderer = getEditorRenderer();
 				if (cropToSelection(renderer)) {
-					showNotice('Cropped to selection.');
+					showNotice(m.cropped_to_selection());
 				}
 			},
 			isEnabled: () => !!documentRegistry.active?.selection.active
 		},
 		{
 			id: 'image.resize',
-			label: 'Resize…',
+			label: m.resize(),
 			// Paint.NET's shortcut; also stops the app/browser from reloading.
 			shortcut: 'Ctrl+R',
 			run: () => openDialog('imageSize', { mode: 'resize' }),
@@ -367,19 +368,19 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'image.canvasSize',
-			label: 'Canvas Size…',
+			label: m.canvas_size_more(),
 			run: () => openDialog('imageSize', { mode: 'canvas' }),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'image.flatten',
-			label: 'Flatten',
+			label: m.flatten(),
 			run: () => void flattenImage(),
 			isEnabled: () => (documentRegistry.active?.layers.length ?? 0) > 1
 		},
 		{
 			id: 'ai.removeBackground',
-			label: 'Remove Background…',
+			label: m.remove_background_more(),
 			run: () => {
 				const doc = documentRegistry.active;
 				const layer = doc?.activeLayer;
@@ -390,7 +391,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'ai.removeDocShadows',
-			label: 'Remove Document Shadows…',
+			label: m.remove_document_shadows_more(),
 			run: () => {
 				const doc = documentRegistry.active;
 				const layer = doc?.activeLayer;
@@ -401,7 +402,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'ai.upscale',
-			label: 'AI Upscale…',
+			label: m.ai_upscale_more(),
 			run: () => openDialog('aiUpscale'),
 			isEnabled: () => !!documentRegistry.active
 		}
@@ -410,7 +411,7 @@ export function registerBuiltinCommands(): void {
 	commands.registerMany([
 		{
 			id: 'edit.copy',
-			label: 'Copy',
+			label: m.copy(),
 			shortcut: 'Ctrl+C',
 			run: () => {
 				copySelection();
@@ -419,7 +420,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.cut',
-			label: 'Cut',
+			label: m.cut(),
 			shortcut: 'Ctrl+X',
 			run: () => {
 				cutSelection();
@@ -428,7 +429,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.paste',
-			label: 'Paste',
+			label: m.paste(),
 			// Ctrl+V itself is left to the browser (components/canvas/keyboard.ts).
 			shortcut: 'Ctrl+V',
 			run: () => void pasteFromClipboard('layer'),
@@ -436,14 +437,14 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'edit.pasteNewLayer',
-			label: 'Paste into New Layer',
+			label: m.paste_into_new_layer_2(),
 			shortcut: 'Ctrl+Shift+V',
 			run: () => void pasteFromClipboard('newLayer'),
 			isEnabled: hasDoc
 		},
 		{
 			id: 'edit.pasteNewImage',
-			label: 'Paste into New Image',
+			label: m.paste_into_new_image(),
 			shortcut: 'Ctrl+Alt+V',
 			run: () => void pasteIntoNewImage()
 		}
@@ -456,16 +457,16 @@ export function registerBuiltinCommands(): void {
 			shortcut: tool.id === 'brush' ? 'B' : undefined,
 			run: () => pickTool(tool.id)
 		})),
-		{ id: 'tools.brushSmaller', label: 'Smaller Brush', shortcut: '[', run: () => cycleBrushSize(-1) },
-		{ id: 'tools.brushLarger', label: 'Larger Brush', shortcut: ']', run: () => cycleBrushSize(1) }
+		{ id: 'tools.brushSmaller', label: m.smaller_brush(), shortcut: '[', run: () => cycleBrushSize(-1) },
+		{ id: 'tools.brushLarger', label: m.larger_brush(), shortcut: ']', run: () => cycleBrushSize(1) }
 	]);
 
 	const turns: [string, string, ImageTurn][] = [
-		['image.flipHorizontal', 'Flip Horizontal', 'horizontal'],
-		['image.flipVertical', 'Flip Vertical', 'vertical'],
-		['image.rotateCw', 'Rotate 90° Clockwise', 'cw'],
-		['image.rotateCcw', 'Rotate 90° Counter-Clockwise', 'ccw'],
-		['image.rotate180', 'Rotate 180°', '180']
+		['image.flipHorizontal', m.flip_horizontal(), 'horizontal'],
+		['image.flipVertical', m.flip_vertical(), 'vertical'],
+		['image.rotateCw', m.rotate_90_clockwise(), 'cw'],
+		['image.rotateCcw', m.rotate_90_counter_clockwise(), 'ccw'],
+		['image.rotate180', m.rotate_180(), '180']
 	];
 	commands.registerMany(
 		turns.map(([id, label, turn]) => ({
@@ -480,42 +481,42 @@ export function registerBuiltinCommands(): void {
 	commands.registerMany([
 		{
 			id: 'adjustments.invertColors',
-			label: 'Invert Colors',
+			label: m.invert_colors(),
 			shortcut: 'Ctrl+Shift+I',
 			run: () => { invertColorsScoped(getEditorRenderer()); },
 			isEnabled: hasDoc
 		},
 		{
 			id: 'adjustments.autoLevel',
-			label: 'Auto-Level',
+			label: m.auto_level(),
 			run: () => { autoLevelScoped(getEditorRenderer()); },
 			isEnabled: hasDoc
 		},
 		{
 			id: 'adjustments.blackAndWhite',
-			label: 'Black and White',
+			label: m.black_and_white(),
 			run: () => { blackAndWhiteScoped(getEditorRenderer()); },
 			isEnabled: hasDoc
 		},
 		{
 			id: 'adjustments.sepia',
-			label: 'Sepia',
+			label: m.sepia(),
 			run: () => { sepiaScoped(getEditorRenderer()); },
 			isEnabled: hasDoc
 		},
 		{
 			id: 'adjustments.invertAlpha',
-			label: 'Invert Alpha',
+			label: m.invert_alpha(),
 			run: () => { invertAlphaScoped(getEditorRenderer()); },
 			isEnabled: hasDoc
 		}
 	]);
 
 	commands.registerMany([
-		{ id: 'layers.add', label: 'Add New Layer', run: () => addLayer(), isEnabled: hasDoc },
+		{ id: 'layers.add', label: m.add_new_layer(), run: () => addLayer(), isEnabled: hasDoc },
 		{
 			id: 'layers.mergeDown',
-			label: 'Merge Down',
+			label: m.merge_down(),
 			run: () => mergeDown(),
 			isEnabled: () => {
 				const d = documentRegistry.active;
@@ -524,25 +525,25 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'layers.opacity',
-			label: 'Layer Opacity…',
+			label: m.layer_opacity_more(),
 			run: () => openDialog('layerOpacity'),
 			isEnabled: () => !!documentRegistry.active?.activeLayer
 		},
 		{
 			id: 'layers.flipHorizontal',
-			label: 'Flip Horizontal',
+			label: m.flip_horizontal(),
 			run: () => flipLayer('horizontal'),
 			isEnabled: () => !!documentRegistry.active?.activeLayer
 		},
 		{
 			id: 'layers.flipVertical',
-			label: 'Flip Vertical',
+			label: m.flip_vertical(),
 			run: () => flipLayer('vertical'),
 			isEnabled: () => !!documentRegistry.active?.activeLayer
 		},
 		{
 			id: 'layers.duplicate',
-			label: 'Duplicate Layer',
+			label: m.duplicate_layer_2(),
 			run: () => {
 				const d = documentRegistry.active;
 				if (d?.activeLayer) duplicateLayer(d.activeLayer.id);
@@ -551,7 +552,7 @@ export function registerBuiltinCommands(): void {
 		},
 		{
 			id: 'layers.delete',
-			label: 'Delete Layer',
+			label: m.delete_layer_2(),
 			run: () => {
 				const d = documentRegistry.active;
 				if (d && d.layers.length > 1) deleteLayer(d.activeLayerId ?? undefined);

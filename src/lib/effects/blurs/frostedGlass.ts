@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -45,12 +46,12 @@ const FROST_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Frosted Glass',
+    label: m.frosted_glass(),
     icon: '🧊',
     params: [
         {
             key: 'amount',
-            label: 'Amount',
+            label: m.amount(),
             min: 1,
             max: 100,
             step: 1,

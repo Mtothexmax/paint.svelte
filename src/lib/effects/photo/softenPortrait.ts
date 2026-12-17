@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -43,12 +44,12 @@ const SOFTEN_PORTRAIT_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Soften Portrait',
+	label: m.soften_portrait(),
 	icon: '🛁',
 	params: [
 		{
 			key: 'strength',
-			label: 'Strength',
+			label: m.strength(),
 			min: 0,
 			max: 100,
 			step: 1,

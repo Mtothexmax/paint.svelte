@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './AiBackgroundRemovalDialog.css';
 	// Layer: components. Progress dialog for client-side AI background
@@ -108,11 +109,11 @@
 	);
 	const highBlockReason = $derived(
 		effectiveBackend === 'wasm'
-			? 'High needs WebGPU (CPU pinned)'
+			? m.high_needs_webgpu_cpu_pinned()
 			: !webgpuAvailable
-				? 'Needs WebGPU (unavailable here)'
+				? m.needs_webgpu_unavailable_here()
 				: !adapterHighOk
-					? 'Adapter reports too few storage buffers'
+					? m.adapter_reports_too_few_storage_buffers()
 					: null
 	);
 
@@ -124,17 +125,17 @@
 		const model = MODELS[p.quality];
 		switch (p.phase) {
 			case 'downloading':
-				return `Downloading model (${model.label} ${fmtMB(model.byteSize)})…`;
+				return m.downloading_model({ model: model.label, byteSize: fmtMB(model.byteSize) });
 			case 'loading':
 				return p.fromCache
-					? `Loading cached model (${model.label})…`
-					: `Loading model (${model.label})…`;
+					? m.loading_cached_model({ model: model.label })
+					: m.loading_model({ model: model.label });
 			case 'inferring':
-				return `Removing background (${p.backend === 'webgpu' ? 'WebGPU' : 'CPU'})…`;
+				return m.removing_background({ backend: p.backend === 'webgpu' ? 'WebGPU' : 'CPU' });
 			case 'compositing':
-				return 'Applying mask at full resolution…';
+				return m.applying_mask_at_full_resolution();
 			case 'done':
-				return 'Done.';
+				return m.done();
 		}
 	}
 
@@ -155,7 +156,7 @@
 		const doc = documentRegistry.active;
 		const layer =
 			doc?.layers.find((l) => l.id === payload.layerId) ?? doc?.activeLayer ?? null;
-		sourceLabel = layer ? `"${layer.name}" (${doc!.width} × ${doc!.height})` : 'no layer';
+		sourceLabel = layer ? `"${layer.name}" (${doc!.width} × ${doc!.height})` : m.no_layer();
 		void refreshCached();
 		void detectBackend().then((info) => {
 			backend = info.backend;
@@ -235,7 +236,7 @@
 			error =
 				err instanceof BackgroundRemovalError
 					? err.message
-					: `Unexpected error (${err instanceof Error ? err.message : 'unknown'}).`;
+					: m.unexpected_error({ message: err instanceof Error ? err.message : m.unknown_error() });
 			status = 'error';
 		} finally {
 			if (!stale()) aborter = null;
@@ -250,12 +251,12 @@
 	}
 </script>
 
-<MovableDialog title="Remove Background" onClose={cancel} width={380}>
+<MovableDialog title={m.remove_background_2()} onClose={cancel} width={380}>
 	<div class="ai-body">
-		<p class="ai-source">Source layer: <strong>{sourceLabel}</strong></p>
-		<p class="ai-note">Runs entirely in this browser — no upload, no account. The original layer is kept; the cutout lands on a new layer above it.</p>
+		<p class="ai-source">{m.source_layer()} <strong>{sourceLabel}</strong></p>
+		<p class="ai-note">{m.runs_entirely_in_this_browser_no_upload_no()}</p>
 
-		<div class="seg ai-quality" role="group" aria-label="Model quality">
+		<div class="seg ai-quality" role="group" aria-label={m.model_quality()}>
 			<button
 				class="seg-btn"
 				class:on={quality === 'balanced'}
@@ -263,7 +264,7 @@
 				disabled={status === 'working'}
 				title={MODELS.balanced.detail}
 			>
-				Balanced · 512
+				{m.balanced_512()}
 			</button>
 			<button
 				class="seg-btn"
@@ -272,63 +273,61 @@
 				disabled={status === 'working' || !highSupported}
 				title={highSupported
 					? MODELS.high.detail
-					: `High quality unavailable: ${highBlockReason ?? 'unknown reason'}`}
+					: m.high_quality_unavailable({ highBlockReason: highBlockReason ?? m.unknown_reason() })}
 			>
-				High · 1024
+				{m.high_1024()}
 			</button>
 		</div>
 		<p class="ai-detail">
 			{quality === 'balanced' ? MODELS.balanced.detail : MODELS.high.detail}
-			{quality === 'high' ? ' — downloads only when you run it.' : ' — downloads once, then reused offline.'}
+			{quality === 'high' ? m.downloads_only_when_you_run_it() : m.downloads_once_then_reused_offline()}
 		</p>
 
-		<div class="seg ai-quality" role="group" aria-label="Execution backend">
+		<div class="seg ai-quality" role="group" aria-label={m.execution_backend()}>
 			<button
 				class="seg-btn"
 				class:on={settings.backend === 'auto'}
 				onclick={() => setBackend('auto')}
 				disabled={status === 'working'}
-				title="Detect WebGPU, fall back to CPU when its result is empty"
+				title={m.detect_webgpu_fall_back_to_cpu_when_its()}
 			>
-				Auto
+				{m.auto()}
 			</button>
 			<button
 				class="seg-btn"
 				class:on={settings.backend === 'webgpu'}
 				onclick={() => setBackend('webgpu')}
 				disabled={status === 'working'}
-				title="WebGPU only, no fallback — for diagnostics"
+				title={m.webgpu_only_no_fallback_for_diagnostics()}
 			>
-				GPU
+				{m.gpu()}
 			</button>
 			<button
 				class="seg-btn"
 				class:on={settings.backend === 'wasm'}
 				onclick={() => setBackend('wasm')}
 				disabled={status === 'working'}
-				title="CPU only, no fallback — slower but deterministic"
+				title={m.cpu_only_no_fallback_slower_but()}
 			>
-				CPU
+				{m.cpu()}
 			</button>
 		</div>
 
 		{#if needsConsent}
-			<p class="ai-consent" role="group" aria-label="Download consent">
-				First run needs a one-time download: the {MODELS[quality].label} model
-				({fmtMB(MODELS[quality].byteSize)}) from Hugging Face. It is stored in
-				this browser's cache and reused offline — your images never leave this device.
+			<p class="ai-consent" role="group" aria-label={m.download_consent()}>
+				{m.first_run_needs_a_one_time_download_the({ quality: MODELS[quality].label, byteSize: fmtMB(MODELS[quality].byteSize) })}
 			</p>
 		{/if}
 
 		<p class="ai-backend" aria-live="polite">
 			{#if settings.backend !== 'auto'}
-				Backend pinned: {settings.backend === 'webgpu' ? 'GPU (no fallback)' : 'CPU (no fallback)'}.
+				{m.backend_pinned({ backend: settings.backend === 'webgpu' ? m.gpu_no_fallback() : m.cpu_no_fallback() })}
 			{:else if !backendReady}
-				Detecting hardware…
+				{m.detecting_hardware()}
 			{:else if backend === 'webgpu'}
-				Backend: WebGPU (auto CPU fallback).
+				{m.backend_webgpu_auto_cpu_fallback()}
 			{:else}
-				Backend: CPU fallback. {backendNote ?? 'Processing will be slower.'}
+				{m.backend_cpu_fallback({ backendNote: backendNote ?? m.processing_will_be_slower() })}
 			{/if}
 		</p>
 
@@ -346,7 +345,7 @@
 					{#if progress.phase === 'downloading' && progress.totalBytes}
 						{fmtMB(progress.loadedBytes)} / {fmtMB(progress.totalBytes)}
 					{:else if progress.fromCache && (progress.phase === 'loading' || progress.phase === 'done')}
-						from local cache
+						{m.from_local_cache()}
 					{/if}
 				</div>
 			</div>
@@ -355,8 +354,8 @@
 		{#if status === 'error' && error}
 			<div class="ai-error" role="alert">
 				<p class="ai-error-text">{error}</p>
-				<button class="ai-error-copy" onclick={copyError} title="Copy this message to the clipboard">
-					{copied ? 'Copied' : 'Copy'}
+				<button class="ai-error-copy" onclick={copyError} title={m.copy_this_message_to_the_clipboard()}>
+					{copied ? m.copied_2() : m.copy()}
 				</button>
 			</div>
 		{/if}
@@ -368,17 +367,17 @@
 
 	{#snippet actions()}
 		{#if status === 'working'}
-			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled>Working…</button>
+			<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+			<button class="btn-primary" disabled>{m.working()}</button>
 		{:else if needsConsent}
-			<button class="btn-secondary" onclick={cancel}>Not now</button>
+			<button class="btn-secondary" onclick={cancel}>{m.not_now()}</button>
 			<button class="btn-primary" onclick={start}>
-				Download ({fmtMB(MODELS[quality].byteSize)})
+				{m.download({ byteSize: fmtMB(MODELS[quality].byteSize) })}
 			</button>
 		{:else}
-			<button class="btn-secondary" onclick={cancel}>Close</button>
+			<button class="btn-secondary" onclick={cancel}>{m.close()}</button>
 			<button class="btn-primary" onclick={start}>
-				{status === 'error' ? 'Retry' : cached === false ? 'Download & Remove Background' : 'Remove Background'}
+				{status === 'error' ? m.retry() : cached === false ? m.download_remove_background() : m.remove_background_2()}
 			</button>
 		{/if}
 	{/snippet}

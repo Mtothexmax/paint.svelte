@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -50,12 +51,12 @@ const REDUCE_NOISE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Reduce Noise',
+	label: m.reduce_noise(),
 	icon: '🧹',
 	params: [
 		{
 			key: 'amount',
-			label: 'Amount',
+			label: m.amount(),
 			min: 0,
 			max: 100,
 			step: 1,
@@ -63,7 +64,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'threshold',
-			label: 'Threshold',
+			label: m.threshold(),
 			min: 0,
 			max: 100,
 			step: 1,

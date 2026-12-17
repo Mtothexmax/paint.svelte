@@ -3,6 +3,7 @@
 // layer while the surface caches its rasterisation. One undoable step either
 // way. Also hosts the text → raster conversion.
 
+import { m } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import { createTextLayer, type TextContent } from '../core/layers/Layer';
 import type { RGBA } from '../core/color';
@@ -79,12 +80,12 @@ export function commitTextDraft(
 		const beforeText = layer.text ? { ...layer.text, color: { ...layer.text.color } } : undefined;
 		layer.surfaceId = afterId;
 		layer.text = content;
-		layer.name = `Text Layer: ${singleLine}`;
+		layer.name = m.text_layer_3({ singleLine });
 		renderer.rebuildActiveLayers();
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 		doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-			label: 'Edit Text',
+			label: m.edit_text(),
 			swaps: [{ before: beforeId, after: afterId }],
 			undo: () => {
 				if (layer.surfaceId === afterId) {
@@ -97,7 +98,7 @@ export function commitTextDraft(
 			redo: () => {
 				if (layer.surfaceId === beforeId) {
 					layer.surfaceId = afterId;
-					layer.name = `Text Layer: ${singleLine}`;
+					layer.name = m.text_layer_3({ singleLine });
 					layer.text = { ...content, color: { ...content.color } };
 					renderer.rebuildActiveLayers();
 				}
@@ -106,7 +107,7 @@ export function commitTextDraft(
 		return true;
 	}
 
-	const layer = createTextLayer(afterId, `Text Layer: ${singleLine}`, content);
+	const layer = createTextLayer(afterId, m.text_layer_3({ singleLine }), content);
 	const index = doc.layers.length;
 	doc.insertLayer(layer, index);
 	if (activate) doc.setActiveLayer(layer.id);
@@ -114,7 +115,7 @@ export function commitTextDraft(
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Add Text Layer',
+		label: m.add_text_layer(),
 		swaps: [{ before: null, after: afterId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -156,7 +157,7 @@ export function convertTextToRaster(id: string): void {
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push({
-		label: 'Convert to Raster',
+		label: m.convert_to_raster(),
 		undo: () => {
 			layer.kind = 'text';
 			layer.name = beforeName;

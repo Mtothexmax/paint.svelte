@@ -13,6 +13,7 @@
 	// (drag, − / +, type a value) — big enough for fingers, without the
 	// options strip spending a whole screen width per slider.
 	// Same props as FilterSlider, so ToolOptions can swap it in 1:1.
+	import { m } from '../../i18n';
 	import { onDestroy } from 'svelte';
 	import FilterSlider from './FilterSlider.svelte';
 	import { portal } from './portal';
@@ -104,7 +105,7 @@
 			<div class="ts-pop-slider">
 				<FilterSlider {...rest} grow bind:value />
 			</div>
-			<button class="ts-close" aria-label="Close" onclick={() => openSlider.set(null)}>✕</button>
+			<button class="ts-close" aria-label={m.close()} onclick={() => openSlider.set(null)}>✕</button>
 		</div>
 	{/if}
 {:else}

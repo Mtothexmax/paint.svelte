@@ -13,7 +13,18 @@
 		{ "key": "blur", "label": "Softness", "type": "range", "min": 0, "max": 100, "default": 8, "step": 1 },
 		{ "key": "strength", "label": "Strength (%)", "type": "range", "min": 0, "max": 100, "default": 70, "step": 1 },
 		{ "key": "color", "label": "Color", "type": "color", "default": "#000000" }
-	]
+	],
+	"translations": {
+		"de": {
+			"Inner Shadow": "Innerer Schatten",
+			"A shadow inside the edges of an object, as if it were cut out.": "Ein Schatten innen an den Kanten eines Objekts, als wäre es ausgeschnitten.",
+			"Light from": "Licht von",
+			"Distance": "Abstand",
+			"Softness": "Weichheit",
+			"Strength (%)": "Stärke (%)",
+			"Color": "Farbe"
+		}
+	}
 }
 */
 

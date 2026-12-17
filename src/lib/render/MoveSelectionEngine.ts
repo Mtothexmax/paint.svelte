@@ -6,6 +6,7 @@
 // the in-progress drag and restores the original mask. The layer's pixels
 // are NEVER modified — only the selection itself moves.
 
+import { m } from '../i18n';
 import type { Point, Rect } from '../core/geometry';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
@@ -360,7 +361,7 @@ export class MoveSelectionEngine {
 
 		doc.setDirty(true);
 		doc.history.push(surfaceEntry(surfaces, doc, {
-			label: 'Move Selection',
+			label: m.move_selection(),
 			swaps: [{ before: oldMaskId, after: newMaskId }],
 			undo: () => {
 				sel.maskId = oldMaskId;

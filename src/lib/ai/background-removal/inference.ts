@@ -8,6 +8,7 @@
 // layer-pixel space on pixels the app already imported. Source and mask share
 // the identical pixel grid, so orientation is preserved 1:1 by construction.
 
+import { m as msg } from '../../i18n';
 import * as ort from 'onnxruntime-web';
 import { IMAGENET_MEAN, IMAGENET_STD } from './models';
 import type { LoadedSession } from './model-loader';
@@ -144,7 +145,7 @@ export async function runMatting(
 	const width = source.width;
 	const height = source.height;
 	if (width < 1 || height < 1) {
-		throw new BackgroundRemovalError('empty-source', 'The source layer has no pixels to process.');
+		throw new BackgroundRemovalError('empty-source', msg.the_source_layer_has_no_pixels_to_process());
 	}
 	const size = loaded.inputSize;
 
@@ -173,7 +174,7 @@ export async function runMatting(
 		if (err instanceof BackgroundRemovalError) throw err;
 		throw new BackgroundRemovalError(
 			'inference-failed',
-			`Inference failed on ${loaded.backend === 'webgpu' ? 'WebGPU' : 'CPU'} (${err instanceof Error ? err.message : 'unknown error'}).`
+			msg.inference_failed_on({ backend: loaded.backend === 'webgpu' ? 'WebGPU' : 'CPU', message: err instanceof Error ? err.message : msg.unknown_error() })
 		);
 	}
 	const logitStats = statsOf(logits, 997);
@@ -202,7 +203,7 @@ export async function runMatting(
 	if (matteStats.max < 0.5) {
 		throw new BackgroundRemovalError(
 			'empty-source',
-			'No foreground subject detected — the model found nothing to keep in this layer.'
+			msg.no_foreground_subject_detected_the_model()
 		);
 	}
 	await yieldToUi();

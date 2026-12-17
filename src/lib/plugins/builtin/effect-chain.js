@@ -8,7 +8,31 @@
 	"license": "MIT",
 	"description": "Runs several effects one after another and keeps the list to use again.",
 	"type": "script",
-	"width": 440
+	"width": 440,
+	"translations": {
+		"de": {
+			"Effect Chain": "Effektkette",
+			"Runs several effects one after another and keeps the list to use again.": "Führt mehrere Effekte nacheinander aus und merkt sich die Liste zum Wiederverwenden.",
+			"Remove": "Entfernen",
+			"Saved chains": "Gespeicherte Ketten",
+			"Delete": "Löschen",
+			"Delete this saved chain": "Diese gespeicherte Kette löschen",
+			"Effect to add": "Effekt zum Hinzufügen",
+			"Add": "Hinzufügen",
+			"Name of this chain": "Name dieser Kette",
+			"Save": "Speichern",
+			"Choose an effect…": "Effekt wählen…",
+			"Use this step": "Diesen Schritt benutzen",
+			"Settings": "Einstellungen",
+			"Earlier": "Früher",
+			"Later": "Später",
+			"Pick the effects that should run one after another.": "Wähle die Effekte, die nacheinander laufen sollen.",
+			"Saved chains…": "Gespeicherte Ketten…",
+			"No saved chains yet": "Noch keine gespeicherten Ketten",
+			"Chain {0}": "Kette {0}",
+			"{0} (not available)": "{0} (nicht verfügbar)"
+		}
+	}
 }
 */
 // @ts-nocheck: runs in its own page, see PLUGINS.md
@@ -28,17 +52,17 @@ function make(tag, properties = {}, ...children) {
 
 // --- Window -----------------------------------------------------------------
 
-const chains = make('select', { className: 'grow', ariaLabel: 'Saved chains' });
-const remove = make('button', { textContent: 'Delete', title: 'Delete this saved chain' });
+const chains = make('select', { className: 'grow', ariaLabel: paint.text('Saved chains') });
+const remove = make('button', { textContent: paint.text('Delete'), title: paint.text('Delete this saved chain') });
 const list = make('div');
-const choice = make('select', { className: 'grow', ariaLabel: 'Effect to add' });
-const add = make('button', { textContent: 'Add', disabled: true });
-const name = make('input', { type: 'text', className: 'grow', placeholder: 'Name of this chain', maxLength: 60, ariaLabel: 'Name of this chain' });
-const save = make('button', { textContent: 'Save' });
+const choice = make('select', { className: 'grow', ariaLabel: paint.text('Effect to add') });
+const add = make('button', { textContent: paint.text('Add'), disabled: true });
+const name = make('input', { type: 'text', className: 'grow', placeholder: paint.text('Name of this chain'), maxLength: 60, ariaLabel: paint.text('Name of this chain') });
+const save = make('button', { textContent: paint.text('Save') });
 const gap = () => make('div', { style: 'height: 8px' });
 document.body.append(make('div', { className: 'row' }, chains, remove), gap(), list, make('div', { className: 'row' }, choice, add), gap(), make('div', { className: 'row' }, name, save));
 
-choice.append(new Option('Choose an effect…', ''));
+choice.append(new Option(paint.text('Choose an effect…'), ''));
 for (const menu of new Set(paint.effects.map((e) => e.menu))) {
 	const group = make('optgroup', { label: menu });
 	for (const e of paint.effects) if (e.menu === menu) group.append(new Option(`${e.icon} ${e.name}`.trim(), e.id));
@@ -65,7 +89,7 @@ function draw() {
 	list.replaceChildren(
 		...steps.map((step, i) => {
 			const effect = byId.get(step.effect);
-			const on = make('input', { type: 'checkbox', checked: step.on, disabled: !effect, title: 'Use this step', ariaLabel: 'Use this step' });
+			const on = make('input', { type: 'checkbox', checked: step.on, disabled: !effect, title: paint.text('Use this step'), ariaLabel: paint.text('Use this step') });
 			on.onchange = () => {
 				step.on = on.checked;
 				update();
@@ -82,14 +106,14 @@ function draw() {
 					'div',
 					{ className: 'row', style: 'flex-wrap: nowrap' },
 					on,
-					make('span', { className: 'grow', textContent: effect ? `${effect.icon} ${effect.name}` : `${step.effect} (not available)` }),
-					button('⚙', 'Settings', () => {
+					make('span', { className: 'grow', textContent: effect ? `${effect.icon} ${effect.name}` : paint.text('{0} (not available)', step.effect) }),
+					button('⚙', paint.text('Settings'), () => {
 						step.open = !step.open;
 						draw();
 					}, !effect?.controls.length),
-					button('↑', 'Earlier', move(-1), i === 0),
-					button('↓', 'Later', move(1), i === steps.length - 1),
-					button('✕', 'Remove', () => {
+					button('↑', paint.text('Earlier'), move(-1), i === 0),
+					button('↓', paint.text('Later'), move(1), i === steps.length - 1),
+					button('✕', paint.text('Remove'), () => {
 						steps.splice(i, 1);
 						draw();
 						update();
@@ -100,13 +124,13 @@ function draw() {
 			return card;
 		})
 	);
-	if (!steps.length) list.append(make('p', { textContent: 'Pick the effects that should run one after another.' }));
+	if (!steps.length) list.append(make('p', { textContent: paint.text('Pick the effects that should run one after another.') }));
 	save.disabled = !steps.length;
 }
 
 function drawChains(selected = '') {
 	const names = Object.keys(saved.chains).sort((a, b) => a.localeCompare(b));
-	chains.replaceChildren(new Option(names.length ? 'Saved chains…' : 'No saved chains yet', ''), ...names.map((n) => new Option(n, n)));
+	chains.replaceChildren(new Option(names.length ? paint.text('Saved chains…') : paint.text('No saved chains yet'), ''), ...names.map((n) => new Option(n, n)));
 	chains.value = selected;
 	chains.disabled = !names.length;
 	remove.disabled = !selected;
@@ -124,7 +148,7 @@ remove.onclick = () => {
 	drawChains();
 };
 save.onclick = () => {
-	const title = name.value.trim() || `Chain ${Object.keys(saved.chains).length + 1}`;
+	const title = name.value.trim() || paint.text('Chain {0}', Object.keys(saved.chains).length + 1);
 	name.value = title;
 	saved.chains[title] = keep();
 	paint.save(saved);

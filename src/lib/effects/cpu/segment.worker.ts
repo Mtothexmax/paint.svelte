@@ -1,6 +1,7 @@
 // Layer: effects/cpu (Web Worker). Runs the CPU algorithms (segmentation, BM3D) off
 // the main thread. Pure computation — no Pixi, no DOM.
 
+import { useLocale } from '../../i18n';
 import { felzenszwalb } from './felzenszwalb';
 import { fuzzyCMeans } from './fuzzyCMeans';
 import { removeDocShadows } from './docShadow';
@@ -14,7 +15,8 @@ import { floydSteinberg, type FloydSteinbergOptions } from './floydSteinberg';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
-	const { id, algorithm, width, height, settings } = e.data;
+	const { id, algorithm, width, height, settings, locale } = e.data;
+	useLocale(locale);
 	const src = new Uint8ClampedArray(e.data.pixels);
 	try {
 		let out: Uint8ClampedArray;

@@ -16,7 +16,21 @@
 		{ "key": "temperature", "label": "Temperature", "type": "range", "min": -100, "max": 100, "default": 0, "step": 1 },
 		{ "key": "tint", "label": "Tint (green – magenta)", "type": "range", "min": -100, "max": 100, "default": 0, "step": 1 },
 		{ "key": "invert", "label": "Invert colors", "type": "checkbox", "default": false }
-	]
+	],
+	"translations": {
+		"de": {
+			"Combined Adjustments": "Kombinierte Korrekturen",
+			"Brightness, contrast, hue, saturation, temperature, tint and inversion in one window.": "Helligkeit, Kontrast, Farbton, Sättigung, Temperatur, Tönung und Umkehrung in einem Fenster.",
+			"Brightness": "Helligkeit",
+			"Contrast": "Kontrast",
+			"Hue": "Farbton",
+			"Saturation": "Sättigung",
+			"Lightness": "Helligkeit",
+			"Temperature": "Temperatur",
+			"Tint (green – magenta)": "Tönung (Grün – Magenta)",
+			"Invert colors": "Farben umkehren"
+		}
+	}
 }
 */
 

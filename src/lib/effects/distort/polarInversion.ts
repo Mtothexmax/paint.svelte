@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { documentAspect, makeGlFilter } from '../shaders';
 
@@ -31,7 +32,7 @@ const POLAR_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Polar Inversion',
+	label: m.polar_inversion(),
 	icon: '🌐',
 	// The centre used to be hard-wired to the middle of the frame. It is a pad
 	// now, like every other radial effect (Bulge / Warp / Smudge / Twist): the
@@ -39,7 +40,7 @@ const definition: EffectDefinition = {
 	params: [
 		{
 			key: 'center',
-			label: 'Center',
+			label: m.center(),
 			kind: 'xy',
 			minX: 0,
 			maxX: 100,

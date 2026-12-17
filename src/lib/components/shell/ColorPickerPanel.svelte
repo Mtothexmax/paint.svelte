@@ -2,6 +2,7 @@
 	// Layer: components. Full color-picker mode — the shared ColorPicker
 	// wired to the foreground/background slot stores, plus the mode chrome
 	// (fg/bg segment, copy, Done, Esc).
+	import { m } from '../../i18n';
 	import { untrack } from 'svelte';
 	import { rgbaToHex, type RGBA } from '../../core/color';
 	import ColorPicker from '../common/ColorPicker.svelte';
@@ -19,7 +20,7 @@
 	import { isMobile } from '../../state/mobile';
 
 	const slotOf = (s: ColorTarget) => (s === 'fg' ? foregroundColor : backgroundColor);
-	const labelOf = (s: ColorTarget) => (s === 'fg' ? 'Foreground' : 'Background');
+	const labelOf = (s: ColorTarget) => (s === 'fg' ? m.foreground_2() : m.background_2());
 
 	// Local mirror of the active slot. Synced from the slot (guarded compare
 	// so our own pushes can't ping-pong); pushed back on every pick.
@@ -43,8 +44,8 @@
 		const hex = rgbaToHex(color);
 		navigator.clipboard
 			.writeText(hex)
-			.then(() => showNotice(`Copied ${hex}`))
-			.catch(() => showNotice('Could not copy to clipboard.', 'error'));
+			.then(() => showNotice(m.copied({ hex })))
+			.catch(() => showNotice(m.could_not_copy_to_clipboard(), 'error'));
 	}
 
 	// Esc closes
@@ -62,10 +63,10 @@
 	<div class="color-mode-head" class:bottom={$isMobile}>
 		<!-- The same fg/bg pair as the tool bar: tap a square to edit it. -->
 		<ColorSwatchPair size={40} active={$colorPicker?.target ?? null} onpick={openColorPicker} />
-		<button class="mini-btn color-mode-swap" title="Swap colours (X)" aria-label="Swap colours" onclick={swapColors}>⇄</button>
+		<button class="mini-btn color-mode-swap" title={m.swap_colours_x()} aria-label={m.swap_colours()} onclick={swapColors}>⇄</button>
 		<span class="color-mode-title">{labelOf($colorPicker?.target ?? 'fg')}</span>
-		<button class="mini-btn" title="Copy colour" onclick={copyCurrent}>⧉ Copy</button>
-		<button class="btn-primary color-mode-done" onclick={() => closeColorPicker()}>Done</button>
+		<button class="mini-btn" title={m.copy_colour()} onclick={copyCurrent}>{m.copy_2()}</button>
+		<button class="btn-primary color-mode-done" onclick={() => closeColorPicker()}>{m.done_2()}</button>
 	</div>
 {/snippet}
 

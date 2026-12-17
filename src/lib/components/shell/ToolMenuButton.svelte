@@ -2,6 +2,7 @@
 	// Layer: components/shell. A compact options-strip button that opens a
 	// small panel of extra settings below it (Escape or a click outside closes
 	// it). The button shows `label` and a fixed-width `value`.
+	import { m } from '../../i18n';
 	import { onDestroy, type Snippet } from 'svelte';
 
 	interface Props {
@@ -93,7 +94,7 @@
 		use:portal
 		class="tmb-panel"
 		role="dialog"
-		aria-label="{label} settings"
+		aria-label={m.settings_2({ label })}
 		style="left:{pos.left}px; {pos.top !== null ? `top:${pos.top}px;` : `bottom:${pos.bottom}px;`} width:{panelWidth}px; max-height:{pos.maxH}px;"
 	>
 		{@render children()}

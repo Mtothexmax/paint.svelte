@@ -19,6 +19,7 @@
 //
 // Anything going wrong throws; the caller falls back to the CPU workers.
 
+import { m as msg } from '../../i18n';
 import { B, PRESETS, kaiser, type Bm3dOptions } from '../cpu/bm3d';
 import { abortError, getDevice, readBuffer } from './device';
 
@@ -379,11 +380,11 @@ export async function bm3dGpu(
 ): Promise<Uint8ClampedArray> {
 	const sigma = Math.max(0, o.sigma);
 	if (w < B || h < B || sigma < 0.5) return src.slice();
-	if (w > 65535 || h > 65535) throw new Error('Image too large for the GPU path');
+	if (w > 65535 || h > 65535) throw new Error(msg.image_too_large_for_the_gpu_path());
 	const device = await getDevice();
 	const n = w * h;
 	const planes = n * 3 * 4;
-	if (planes > device.limits.maxStorageBufferBindingSize) throw new Error('Image too large for this GPU');
+	if (planes > device.limits.maxStorageBufferBindingSize) throw new Error(msg.image_too_large_for_this_gpu());
 	const P = await pipes(device);
 	const preset = PRESETS[Math.max(0, Math.min(2, Math.round(o.quality)))];
 	const nx = gridCount(w, preset.step);

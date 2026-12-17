@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './EffectBrowserMenu.css';
 	// Layer: components/common. Shared multi-column effect browser menu.
 	// Same chrome in both apply paths — only the pick behavior differs:
@@ -34,7 +35,7 @@
 		getShortcut?: (effectId: string) => string | undefined;
 		/** Effect groups to browse. Defaults to the Effects submenus —
 		 * pass a single Adjustments group to browse adjustments instead. */
-		groups?: readonly { label: string; effects: readonly BrowserItem[] }[];
+		groups?: readonly { id: string; label: string; effects: readonly BrowserItem[] }[];
 		/** Element the menu is anchored to (e.g. the button that opened it).
 		 * Used for the first-paint bounds before the menu itself is measured.
 		 * Optional — falls back to the menu's own rect. */
@@ -54,7 +55,7 @@
 		groups: groupsProp,
 		anchorEl = null,
 		placement = 'up',
-		ariaLabel = 'Choose effect',
+		ariaLabel = m.choose_effect(),
 		repeatLabel = null,
 		onRepeat
 	}: Props = $props();
@@ -81,7 +82,7 @@
 	let searchEl: HTMLInputElement | undefined = $state();
 	let menuEl: HTMLDivElement | undefined = $state();
 
-	/** Icons per menu category. Lower-cased label → SVG path. Unmatched
+	/** Icons per menu category (group id → SVG path). Unmatched
 	 * categories fall back to a generic folder icon. */
 	const MENU_ICONS: Record<string, string> = {
 		blurs: BlurIcon,
@@ -98,9 +99,7 @@
 
 	/** Categories cannot be collapsed — they're always expanded. */
 
-	function iconForMenu(label: string): string {
-		return MENU_ICONS[label.toLowerCase()] ?? '';
-	}
+	const iconForMenu = (id: string): string => MENU_ICONS[id] ?? '';
 
 	/** Visible groups for the live filter. A group shows when its own label
 	 * matches (then with all its effects) or when at least one of its
@@ -333,10 +332,10 @@
 			bind:value={filter}
 			class="fx-add-search"
 			type="text"
-			placeholder="Filter…"
+			placeholder={m.filter()}
 			autocomplete="off"
 			spellcheck={false}
-			aria-label="Filter effects"
+			aria-label={m.filter_effects()}
 			oninput={onFilterInput}
 			onkeydown={(e) => {
 				if (e.key === 'Enter') {
@@ -353,12 +352,12 @@
 		</button>
 		<div class="fx-add-sep"></div>
 	{/if}
-	{#each visibleGroups as group (group.label)}
+	{#each visibleGroups as group (group.id)}
 		<div class="fx-add-head">
-			{#if iconForMenu(group.label)}
+			{#if iconForMenu(group.id)}
 				<img
 					class="fx-add-head-ic"
-					src={iconForMenu(group.label)}
+					src={iconForMenu(group.id)}
 					alt=""
 					draggable="false"
 				/>
@@ -379,6 +378,6 @@
 		{/each}
 	{/each}
 	{#if !visibleGroups.length}
-		<div class="fx-add-empty">No filters match “{filter.trim()}”.</div>
+		<div class="fx-add-empty">{m.no_filters_match({ value: filter.trim() })}</div>
 	{/if}
 </div>

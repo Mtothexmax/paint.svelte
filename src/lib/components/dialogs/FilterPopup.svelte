@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './FilterPopup.css';
 	// Layer: components. Reusable applied-filter popup (FL-Studio style):
@@ -101,7 +102,7 @@
 	// An adjustment window browses ONLY dialog-based adjustments (same ▾ + ‹ ›
 	// chrome as filters, but its own cycle); a filter window browses filters.
 	const isAdjustment = def?.menu === ADJUSTMENTS_MENU || def?.menu === SEGMENTATION_MENU;
-	const kindWord = isAdjustment ? 'adjustment' : 'filter';
+	const changeTitle = isAdjustment ? m.change_adjustment() : m.change_filter();
 
 	// Whole filter list in browser-menu order for the ‹ › steppers.
 	// Wraps around both ends.
@@ -350,15 +351,15 @@
 			<span class="filter-switcher">
 				<button
 					class="m-menu-btn"
-					title="Change {kindWord}"
-					aria-label="Change {kindWord}"
+					title={changeTitle}
+					aria-label={changeTitle}
 					aria-expanded={switcherOpen}
 					onclick={() => (switcherOpen = !switcherOpen)}
 				><img src={SwitchIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 				{#if switcherOpen}
 					<EffectBrowserMenu
 						placement={$isMobile ? 'up' : 'down'}
-						ariaLabel="Replace {kindWord}"
+						ariaLabel={changeTitle}
 						isEnabled={() => true}
 						groups={isAdjustment ? adjustmentSwitcherGroups() : undefined}
 						onPick={switchFilter}
@@ -372,13 +373,13 @@
 				<button
 					class="m-menu-btn"
 					title={prevDef.label}
-					aria-label="Previous {kindWord}: {prevDef.label}"
+					aria-label={isAdjustment ? m.previous_adjustment({ prevDef: prevDef.label }) : m.previous_filter({ prevDef: prevDef.label })}
 					onclick={() => switchFilter(prevId)}
 				><img src={PrevIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 				<button
 					class="m-menu-btn"
 					title={nextDef.label}
-					aria-label="Next {kindWord}: {nextDef.label}"
+					aria-label={isAdjustment ? m.next_adjustment({ nextDef: nextDef.label }) : m.next_filter({ nextDef: nextDef.label })}
 					onclick={() => switchFilter(nextId)}
 				><img src={NextIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 			{/if}
@@ -446,12 +447,12 @@
 
 		{#snippet footerLeft()}
 			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} onReset={resetAll} resetDisabled={atDefaults} />
-			{#if busy}<span class="filter-busy" role="progressbar" aria-label="Computing"></span>{/if}
+			{#if busy}<span class="filter-busy" role="progressbar" aria-label={m.computing()}></span>{/if}
 		{/snippet}
 
 		{#snippet actions()}
-			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled={noop} onclick={apply}>Apply</button>
+			<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+			<button class="btn-primary" disabled={noop} onclick={apply}>{m.apply()}</button>
 		{/snippet}
 	</MovableDialog>
 {/if}

@@ -6,6 +6,7 @@
 	// Purely presentational: EditorCanvas owns the sampling and passes the colour
 	// in. `color === null` means the pointer is over the canvas but outside the
 	// document (nothing to sample).
+	import { m } from '../../i18n';
 	import { rgbaToCss, rgbaToHex, rgbaToHexA } from '../../core/color';
 	import type { RGBA } from '../../core/color';
 	import { eyedropperIncludeAlpha } from '../../state/eyedropper';
@@ -54,7 +55,7 @@
 			</div>
 			<div class="probe-hex">{hex}</div>
 		{:else}
-			<div class="probe-row"><span class="probe-dim">Outside the canvas</span></div>
+			<div class="probe-row"><span class="probe-dim">{m.outside_the_canvas()}</span></div>
 			<div class="probe-row"><span class="probe-k">R</span><span class="probe-v">—</span><span class="probe-k">G</span><span class="probe-v">—</span><span class="probe-k">B</span><span class="probe-v">—</span></div>
 			<div class="probe-row"><span class="probe-k">A</span><span class="probe-v">—</span></div>
 		{/if}

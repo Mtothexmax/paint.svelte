@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -70,14 +71,14 @@ const RADIAL_BLUR_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Radial Blur',
+    label: m.radial_blur(),
     icon: '💫',
     params: [
         // Full 0..360 circle: the dial wraps, and the shader sweeps the arc
         // [-angle, +angle], so 360 is the strongest blur the effect offers.
         {
             key: 'angle',
-            label: 'Angle',
+            label: m.angle(),
             kind: 'angle',
             min: 0,
             max: 360,
@@ -86,7 +87,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'center',
-            label: 'Center',
+            label: m.center(),
             kind: 'xy',
             minX: 0,
             maxX: 100,
@@ -99,7 +100,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'quality',
-            label: 'Quality',
+            label: m.quality(),
             min: 1,
             max: 5,
             step: 1,

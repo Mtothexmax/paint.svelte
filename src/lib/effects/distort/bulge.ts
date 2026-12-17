@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { documentAspect, makeGlFilter } from '../shaders';
 
@@ -25,12 +26,12 @@ const BULGE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Bulge',
+	label: m.bulge(),
 	icon: '🔍',
 	params: [
 		{
 			key: 'amount',
-			label: 'Bulge',
+			label: m.bulge(),
 			min: 0,
 			max: 100,
 			step: 1,
@@ -40,7 +41,7 @@ const definition: EffectDefinition = {
 		// downward (`yDown`): the top of the pad is the top of the picture.
 		{
 			key: 'center',
-			label: 'Center',
+			label: m.center(),
 			kind: 'xy',
 			minX: 0,
 			maxX: 100,

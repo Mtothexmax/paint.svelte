@@ -15,6 +15,7 @@
 // only the touched rectangle and writes it into the working copy, so the live
 // preview is exactly what gets committed. One undoable surface swap.
 
+import { m as msg } from '../i18n';
 import { CanvasSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { Point } from '../core/geometry';
 import type { RGBA } from '../core/color';
@@ -302,7 +303,7 @@ export class RecolorEngine {
 		const { workId, beforeId } = this;
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
-		doc.history.push(layerSwapEntry(renderer, doc, layer, 'Recolor', beforeId, workId));
+		doc.history.push(layerSwapEntry(renderer, doc, layer, msg.recolor(), beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 		this.reset();

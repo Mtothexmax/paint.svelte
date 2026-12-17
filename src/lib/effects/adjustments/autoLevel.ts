@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { documentRegistry } from '../../core/document/registry';
@@ -95,7 +96,7 @@ function buildMatrix(lv: ChannelLevels): [number, number, number, number, number
 }
 
 const definition: EffectDefinition = {
-	label: 'Auto-Level',
+	label: m.auto_level(),
 	icon: '🎚️',
 	params: [],
 	filter: (_settings: EffectSettings) => {

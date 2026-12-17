@@ -5,6 +5,7 @@
 // Reuses the background-removal plumbing: backend detection, the bundled ORT
 // WASM runtime, the byte-progress downloader and its error type.
 
+import { m } from '../../i18n';
 import * as ort from 'onnxruntime-web';
 import { documentRegistry } from '../../core/document/registry';
 import type { SurfaceId } from '../../core/layers/Layer';
@@ -48,7 +49,11 @@ function cpuThreadCount(): number {
 	return typeof n === 'number' && n > 0 ? n : Math.min(4, navigator.hardwareConcurrency || 1);
 }
 
-const backendName = (b: InferenceBackend | null) => (b === 'webgpu' ? 'GPU (WebGPU)' : `CPU (${cpuThreadCount()} thread${cpuThreadCount() === 1 ? '' : 's'})`);
+const backendName = (b: InferenceBackend | null) => {
+	if (b === 'webgpu') return m.gpu_webgpu();
+	const threads = cpuThreadCount();
+	return threads === 1 ? m.cpu_1_thread() : m.cpu_threads({ threads });
+};
 
 export interface UpscaleOptions {
 	model: UpscaleModelId;
@@ -64,7 +69,7 @@ export function hasCachedUpscaleModel(id: UpscaleModelId): Promise<boolean> {
 }
 
 function throwIfStale(isStale?: () => boolean): void {
-	if (isStale?.()) throw new BackgroundRemovalError('aborted', 'Cancelled.');
+	if (isStale?.()) throw new BackgroundRemovalError('aborted', m.cancelled());
 }
 
 async function ensureBytes(
@@ -114,7 +119,7 @@ async function ensureSession(
 	} catch (err) {
 		throw new BackgroundRemovalError(
 			'session-failed',
-			`Could not start the model on ${backend === 'webgpu' ? 'WebGPU' : 'the CPU'} (${err instanceof Error ? err.message : 'unknown error'}).`
+			m.could_not_start_the_model_on({ backend: backend === 'webgpu' ? 'WebGPU' : m.the_cpu(), message: err instanceof Error ? err.message : m.unknown_error() })
 		);
 	}
 }
@@ -126,11 +131,11 @@ export async function upscaleDocument(opts: UpscaleOptions): Promise<void> {
 	const model = UPSCALE_MODELS[opts.model];
 	const scale = model.factors.includes(opts.factor) ? opts.factor : model.factors[0];
 	const doc = documentRegistry.active;
-	if (!doc) throw new BackgroundRemovalError('empty-source', 'No document is open.');
+	if (!doc) throw new BackgroundRemovalError('empty-source', m.no_document_is_open());
 	if (doc.width * scale > MAX_OUTPUT_SIDE || doc.height * scale > MAX_OUTPUT_SIDE) {
 		throw new BackgroundRemovalError(
 			'empty-source',
-			`The result would exceed ${MAX_OUTPUT_SIDE} px per side. Reduce the image size first.`
+			m.the_result_would_exceed_px_per_side_reduce({ max: MAX_OUTPUT_SIDE })
 		);
 	}
 	const total = model.byteSize;
@@ -188,7 +193,7 @@ export async function upscaleDocument(opts: UpscaleOptions): Promise<void> {
 					fromCache,
 					(li + done / n) / layers.length,
 					total,
-					layers.length > 1 ? `layer ${li + 1}/${layers.length}, tile ${done}/${n}` : `tile ${done}/${n}`
+					layers.length > 1 ? m.layer_tile({ li: li + 1, layers: layers.length, done, value: n }) : m.tile({ done, value: n })
 				);
 			let canvas: HTMLCanvasElement;
 			try {
@@ -217,7 +222,7 @@ export async function upscaleDocument(opts: UpscaleOptions): Promise<void> {
 		throw err;
 	}
 
-	resizeImageWithSurfaces(renderer, doc.width * scale, doc.height * scale, `AI Upscale ×${scale}`, (id) => created.get(id) ?? null);
+	resizeImageWithSurfaces(renderer, doc.width * scale, doc.height * scale, m.ai_upscale_x({ scale }), (id) => created.get(id) ?? null);
 	report('done', backend, fromCache, 1);
 	const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
 	console.info(
@@ -225,8 +230,8 @@ export async function upscaleDocument(opts: UpscaleOptions): Promise<void> {
 			(fallbackReason ? ` (WebGPU failed: ${fallbackReason})` : '')
 	);
 	showNotice(
-		`Upscaled ×${scale} to ${doc.width} × ${doc.height} in ${seconds} s on the ${backendName(backend)}` +
-			(fallbackReason ? ' — WebGPU failed, so the CPU was used.' : '.'),
+		m.upscaled_x_to_x_in_s_on_the({ scale, width: doc.width, height: doc.height, seconds, backend: backendName(backend) }) +
+			(fallbackReason ? m.webgpu_failed_so_the_cpu_was_used() : '.'),
 		fallbackReason ? 'error' : 'info'
 	);
 }

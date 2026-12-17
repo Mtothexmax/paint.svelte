@@ -6,6 +6,7 @@
 	//
 	// No Apply/Cancel: every change auto-commits to history as a single
 	// undoable entry per gesture (one drag = one undo step).
+	import { m as msg } from '../../i18n';
 	import { onMount } from 'svelte';
 	import { documentRegistry } from '../../core/document/registry';
 	import {
@@ -43,10 +44,10 @@
 	// Blend modes shown in the well — the four most commonly used from the
 	// Paint.NET strip. The full set is still reachable via Layers panel.
 	const MODES = [
-		{ id: 'normal', label: 'Normal' },
-		{ id: 'multiply', label: 'Multiply' },
-		{ id: 'screen', label: 'Screen' },
-		{ id: 'overlay', label: 'Overlay' }
+		{ id: 'normal', label: msg.normal() },
+		{ id: 'multiply', label: msg.multiply() },
+		{ id: 'screen', label: msg.screen() },
+		{ id: 'overlay', label: msg.overlay() }
 	] as const;
 
 	const pct = $derived(value);
@@ -211,7 +212,7 @@
 	bind:this={panel}
 	class="lo-panel"
 	role="dialog"
-	aria-label="Layer opacity"
+	aria-label={msg.layer_opacity()}
 	style="left: {pos.x}px; top: {pos.y}px;"
 	oncontextmenu={(e) => e.preventDefault()}
 >
@@ -222,10 +223,10 @@
 		onpointerup={endTitleDrag}
 		onpointercancel={endTitleDrag}
 	>
-		<h1 class="lo-title">Layer opacity</h1>
-		<span class="lo-subtitle">Ebenendeckkraft</span>
+		<h1 class="lo-title">{msg.layer_opacity()}</h1>
+		<span class="lo-subtitle">{msg.ebenendeckkraft()}</span>
 		<span class="lo-grip" aria-hidden="true"></span>
-		<button class="lo-close" title="Close" aria-label="Close" onclick={close}>
+		<button class="lo-close" title={msg.close()} aria-label={msg.close()} onclick={close}>
 			<img src={CloseIcon} alt="" draggable="false" />
 		</button>
 	</div>
@@ -274,8 +275,8 @@
 		<div class="lo-row">
 			<button
 				class="lo-step"
-				title="-1 / right-click -10"
-				aria-label="Decrease opacity"
+				title={msg.n1_right_click_10()}
+				aria-label={msg.decrease_opacity()}
 				onclick={() => nudge(-1)}
 				onpointerdown={(e) => onPointerDownStep(e, -1)}
 			>
@@ -290,7 +291,7 @@
 					class="lo-track"
 					role="slider"
 					tabindex="0"
-					aria-label="Layer opacity"
+					aria-label={msg.layer_opacity()}
 					aria-valuemin="0"
 					aria-valuemax="100"
 					aria-valuenow={value}
@@ -310,14 +311,14 @@
 					<div class="lo-ruling"></div>
 					<div class="lo-glass"></div>
 					<div class="lo-overlay">
-						<span class="lo-tag">Opacity</span>
+						<span class="lo-tag">{msg.opacity()}</span>
 						<span class="lo-valuebox">
 							<input
 								bind:this={valueBoxEl}
 								type="text"
 								inputmode="numeric"
 								maxlength="3"
-								aria-label="Opacity percent"
+								aria-label={msg.opacity_percent()}
 								value={value}
 								oninput={onInput}
 								onkeydown={onInputKey}
@@ -331,8 +332,8 @@
 
 			<button
 				class="lo-step"
-				title="+1 / right-click +10"
-				aria-label="Increase opacity"
+				title={msg.n1_right_click_10_2()}
+				aria-label={msg.increase_opacity()}
 				onclick={() => nudge(+1)}
 				onpointerdown={(e) => onPointerDownStep(e, +1)}
 			>
@@ -343,10 +344,10 @@
 		</div>
 
 		<p class="lo-hint">
-			Drag the groove &middot; buttons step 1, right-click 10 &middot; arrows ±1, Shift ±10
+			{msg.drag_the_groove_buttons_step_1_right_click()}
 		</p>
 
-		<div class="lo-mode-well" role="group" aria-label="Blend mode">
+		<div class="lo-mode-well" role="group" aria-label={msg.blend_mode()}>
 			{#each MODES as m (m.id)}
 				<button
 					type="button"

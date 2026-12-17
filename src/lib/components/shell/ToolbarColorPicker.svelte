@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import { foregroundColor, backgroundColor } from '../../state/ui';
 	import type { RGBA } from '../../core/color';
 
@@ -192,7 +193,7 @@
 		bind:this={areaEl}
 		style="--lightness:{lightnessPct};"
 		role="slider"
-		aria-label="Foreground hue and saturation"
+		aria-label={m.foreground_hue_and_saturation()}
 		aria-valuemin={0}
 		aria-valuemax={360}
 		aria-valuenow={h}
@@ -209,8 +210,8 @@
 	<input
 		type="range"
 		class="fg-bright-slider"
-		aria-label="Foreground brightness"
-		title="Brightness — double-click left for dark, right for bright"
+		aria-label={m.foreground_brightness()}
+		title={m.brightness_double_click_left_for_dark_right()}
 		min="0"
 		max="100"
 		value={l}
@@ -225,8 +226,8 @@
 	<input
 		type="range"
 		class="fg-alpha-slider"
-		aria-label="Foreground transparency"
-		title="Transparency — double-click left for alpha 100, right for alpha 0"
+		aria-label={m.foreground_transparency()}
+		title={m.transparency_double_click_left_for_alpha_100()}
 		min="0"
 		max="100"
 		value={transparency}

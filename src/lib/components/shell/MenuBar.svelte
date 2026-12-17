@@ -2,6 +2,7 @@
 	// Layer: components. Renders the declarative menu tree; reads command
 	// metadata (label/shortcut/enabled) from the CommandRegistry. Every entry
 	// shows a small icon.
+	import { m } from '../../i18n';
 	import RecentGallery from '../start/RecentGallery.svelte';
 	import { recentImages } from '../../state/recent';
 	import { onMount } from 'svelte';
@@ -14,11 +15,6 @@
 	import type { MenuEntry } from '../../services/menuService';
 	import BrightnessContrastSvg from '@material-symbols/svg-400/rounded/contrast.svg?raw';
 
-	const CATEGORY: Record<string, 'effects' | 'adjustments'> = {
-		Effects: 'effects',
-		Adjustments: 'adjustments'
-	};
-
 	/** Shared command icons + effect icons once the (lazy) catalog has loaded. */
 	const COMMAND_ICONS = $derived(commandIcons($effectCatalog));
 
@@ -26,25 +22,6 @@
 	const COMMAND_SVG_ICONS: Record<string, string> = {
 		'adjustments.brightCont': BrightnessContrastSvg,
 		'effects.brightCont': BrightnessContrastSvg
-	};
-	const LABEL_ICONS: Record<string, string> = {
-		'Cut': '✂️',
-		'Copy': '📄',
-		'Paste': '📋',
-		'Resize…': '📐',
-		'Canvas Size…': '⬜',
-		'Rotate 90°': '🔄',
-		'Crop to Selection': '✂️',
-		'Merge Down': '⇩',
-		'Brightness…': '☀️',
-		'Contrast…': '◑',
-		'Blurs': '💧',
-		'Photo': '🖼️',
-		'Render': '☁️',
-		'Stylize': '🟨',
-		'Noise': '✨',
-		'Object': '🔘',
-		'Distort': '⚪️'
 	};
 
 	let bar: HTMLDivElement;
@@ -111,7 +88,6 @@
 	function iconOf(entry: MenuEntry): string {
 		if (entry.type === 'command')
 			return COMMAND_SVG_ICONS[entry.commandId] ?? COMMAND_ICONS[entry.commandId] ?? '';
-		if (entry.type === 'disabled') return LABEL_ICONS[entry.label] ?? '';
 		return '';
 	}
 
@@ -180,25 +156,25 @@
 </script>
 
 	<div bind:this={bar} class="flex h-full items-stretch px-1 select-none">
-	{#each $menus as menu (menu.label)}
+	{#each $menus as menu (menu.id)}
 		<div class="relative">
 			<button
 				class="menubar-btn"
-				class:open={openMenu === menu.label}
-				onclick={() => toggle(menu.label, menu.enabled)}
-				onmouseenter={() => openMenu && menu.enabled && (openMenu = menu.label)}
+				class:open={openMenu === menu.id}
+				onclick={() => toggle(menu.id, menu.enabled)}
+				onmouseenter={() => openMenu && menu.enabled && (openMenu = menu.id)}
 			>
 				{menu.label}
 			</button>
-			{#if openMenu === menu.label}
-				{#if menu.label === 'Effects'}
+			{#if openMenu === menu.id}
+				{#if menu.id === 'effects'}
 					<!-- Shared browser: identical columns to the Layer Effects
 					     "add" menu; a pick runs the applied effects.* command. -->
 					<EffectBrowserMenu
 						placement="down"
-						ariaLabel="Effects"
+						ariaLabel={menu.label}
 						repeatLabel={$lastApplied?.menu === 'effects'
-							? `Repeat ${$lastApplied.name}`
+							? m.repeat({ lastApplied: $lastApplied.name })
 							: null}
 						onRepeat={repeatApplied}
 						getLabel={(id, fallback) => commands.label(`effects.${id}`) || fallback}
@@ -206,14 +182,14 @@
 						getShortcut={(id) => commands.shortcut(`effects.${id}`)}
 						onPick={pickAppliedEffect}
 					/>
-				{:else if menu.label === 'Adjustments'}
+				{:else if menu.id === 'adjustments'}
 					<!-- Same browser as Effects: Standard + AI columns and a filter. -->
 					<EffectBrowserMenu
 						placement="down"
-						ariaLabel="Adjustments"
+						ariaLabel={menu.label}
 						groups={$adjustmentGroups}
 						repeatLabel={$lastApplied?.menu === 'adjustments'
-							? `Repeat ${$lastApplied.name}`
+							? m.repeat({ lastApplied: $lastApplied.name })
 							: null}
 						onRepeat={repeatApplied}
 						getLabel={(id, fallback) => commands.label(id) || fallback}
@@ -223,19 +199,6 @@
 					/>
 				{:else}
 					<div class="menu-panel">
-					{#if CATEGORY[menu.label] && $lastApplied?.menu === CATEGORY[menu.label]}
-						<button
-							class="menu-item"
-							onclick={() => {
-								$lastApplied?.apply();
-								openMenu = null;
-							}}
-						>
-							<span class="menu-ic">🔄</span>
-							<span class="menu-text">Repeat {$lastApplied!.name}</span>
-						</button>
-						<div class="menu-separator"></div>
-					{/if}
 					{#each menu.entries as entry, i (i)}
 						{#if entry.type === 'separator'}
 							<div class="menu-separator"></div>
@@ -279,7 +242,7 @@
 								{/if}
 							</div>
 						{:else if entry.type === 'recent'}
-							{@const subKey = menu.label + '/Open Recent'}
+							{@const subKey = menu.id + '/Open Recent'}
 							<div
 								class="sub-holder"
 								role="group"
@@ -294,7 +257,7 @@
 									onclick={() => openSubmenu(subKey)}
 								>
 									<span class="menu-ic">🕘</span>
-									<span class="menu-text">Open Recent</span>
+									<span class="menu-text">{m.open_recent()}</span>
 									<span class="menu-chevron">▸</span>
 								</button>
 								{#if openSub === subKey}
@@ -310,7 +273,7 @@
 								{/if}
 							</div>
 						{:else if entry.type === 'submenu'}
-							{@const subKey = menu.label + '/' + entry.label}
+							{@const subKey = menu.id + '/' + entry.label}
 							<div
 								class="sub-holder"
 								role="group"
@@ -322,7 +285,7 @@
 									class:open={openSub === subKey}
 									onclick={() => openSubmenu(subKey)}
 								>
-									<span class="menu-ic">{LABEL_ICONS[entry.label] ?? ''}</span>
+									<span class="menu-ic"></span>
 									<span class="menu-text">{entry.label}</span>
 									<span class="menu-chevron">▸</span>
 								</button>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Layer: components -> hosts <canvas>, routes pointers to viewport pan/zoom and
 	// to the active paint tool. No pixi symbols imported here.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { documentRegistry, RegistryEvents } from '../../core/document/registry';
@@ -718,10 +719,10 @@ let zoomRightHeld = $state(false);
 				committingText--;
 			}
 			if (textDraft) textDraft.ownerLayerId = documentRegistry.active?.activeLayerId ?? null;
-			if (!ok) showNotice('Could not commit text.', 'error');
+			if (!ok) showNotice(m.could_not_commit_text(), 'error');
 		} catch (err) {
 			console.error('[text] commit failed', err);
-			showNotice('Could not commit text.', 'error');
+			showNotice(m.could_not_commit_text(), 'error');
 		}
 	}
 
@@ -804,7 +805,7 @@ let zoomRightHeld = $state(false);
 			arrow: startArrow ? (endArrow ? 'both' : 'start') : endArrow ? 'end' : 'none',
 			color: draft.swap ? bg : fg
 		});
-		if (!ok) showNotice('Could not draw line.', 'error');
+		if (!ok) showNotice(m.could_not_draw_line(), 'error');
 	}
 
 	/** Drags one of the 4 spline nubs (same capture pattern as the text nub). */
@@ -845,7 +846,7 @@ let zoomRightHeld = $state(false);
 			outline: draft.swap ? bg : fg,
 			fill: draft.swap ? fg : bg
 		});
-		if (!ok) showNotice('Could not draw shape.', 'error');
+		if (!ok) showNotice(m.could_not_draw_shape(), 'error');
 	}
 
 	/** Drags the uncommitted text draft by its nub (Paint.NET behaviour). */
@@ -997,7 +998,7 @@ let zoomRightHeld = $state(false);
 		const fg = get(foregroundColor);
 		const bg = get(backgroundColor);
 		if (Math.round(fg.a) <= 0 && Math.round(bg.a) <= 0) {
-			showNotice('Gradient colours are fully transparent.', 'error');
+			showNotice(m.gradient_colours_are_fully_transparent(), 'error');
 			return;
 		}
 		try {
@@ -1017,10 +1018,10 @@ let zoomRightHeld = $state(false);
 				from: draft.swap ? bg : fg,
 				to: draft.swap ? fg : bg
 			});
-			if (!ok) showNotice('Could not draw gradient.', 'error');
+			if (!ok) showNotice(m.could_not_draw_gradient(), 'error');
 		} catch (err) {
 			console.error('[gradient] commit failed', err);
-			showNotice('Could not draw gradient.', 'error');
+			showNotice(m.could_not_draw_gradient(), 'error');
 		}
 	}
 
@@ -2370,7 +2371,7 @@ function onPointerDown(e: PointerEvent) {
 		try {
 			pasteBitmapAsLayer(await decodeClipboardImageBlob(file));
 		} catch {
-			showNotice('Could not paste the clipboard image.', 'error');
+			showNotice(m.could_not_paste_the_clipboard_image(), 'error');
 		}
 	}
 
@@ -2710,7 +2711,7 @@ function onPointerDown(e: PointerEvent) {
 	<textarea
 		bind:this={pasteCatcherEl}
 		tabindex="-1"
-		aria-label="Paste target (Ctrl+V pastes an image)"
+		aria-label={m.paste_target_ctrl_v_pastes_an_image()}
 		rows="1"
 		spellcheck="false"
 		autocomplete="off"
@@ -2733,7 +2734,7 @@ function onPointerDown(e: PointerEvent) {
 		<div
 			class="text-nub absolute z-40"
 			style="left:{td.sx - 5}px; top:{td.sy - 5}px;"
-			title="Drag to move the text"
+			title={m.drag_to_move_the_text()}
 			onpointerdown={onTextNubDown}
 		></div>
 		<textarea
@@ -2743,7 +2744,7 @@ function onPointerDown(e: PointerEvent) {
 			style="left:{td.sx}px; top:{td.sy}px; color:{rgbaToCss($foregroundColor)}; font-family:'{$textFontFamily}', sans-serif; font-size:{$textFontSize * td.zoom}px; font-weight:{$textBold ? 'bold' : 'normal'}; -webkit-text-stroke:{textBoldStroke * td.zoom}px currentColor; font-style:{$textItalic ? 'italic' : 'normal'}; text-align:{$textAlign}; text-decoration:{$textUnderline && $textStrike ? 'underline line-through' : $textUnderline ? 'underline' : $textStrike ? 'line-through' : 'none'}; line-height:1;"
 			rows={1}
 			spellcheck={false}
-			placeholder="Type here…"
+			placeholder={m.type_here()}
 			oninput={(e) => {
 				// Free typing: grow with the content instead of jailing it in a
 				// fixed box (width follows the longest line, height the lines).
@@ -2779,7 +2780,7 @@ function onPointerDown(e: PointerEvent) {
 				class="line-nub absolute z-40"
 				class:line-ctrl={i === 1 || i === 2}
 				style="left:{q.x - 7}px; top:{q.y - 7}px;"
-				title={i === 0 ? 'Start point' : i === 3 ? 'End point' : 'Control point'}
+				title={i === 0 ? m.start_point() : i === 3 ? m.end_point() : m.control_point()}
 				onpointerdown={(e) => onLineNubDown(e, i as 0 | 1 | 2 | 3)}
 			></div>
 		{/each}
@@ -2795,7 +2796,7 @@ function onPointerDown(e: PointerEvent) {
 			<div
 				class="line-nub absolute z-40"
 				style="left:{q.x - 7}px; top:{q.y - 7}px;"
-				title={i === 0 ? 'Gradient start (foreground)' : 'Gradient end (background)'}
+				title={i === 0 ? m.gradient_start_foreground() : m.gradient_end_background()}
 				onpointerdown={(e) => onGradientNubDown(e, i as 0 | 1)}
 			></div>
 		{/each}

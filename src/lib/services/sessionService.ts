@@ -24,6 +24,7 @@
 // so all transaction work is arranged synchronously after the async
 // serialisation completes.
 
+import { m } from '../i18n';
 import { documentRegistry, RegistryEvents } from '../core/document/registry';
 import { ImageDocument, type DocId } from '../core/document/ImageDocument';
 import { createRasterLayer, createTextLayer, type LayerEffect, type SurfaceId, type TextContent } from '../core/layers/Layer';
@@ -540,7 +541,7 @@ async function buildDoc(renderer: EditorRenderer, record: SavedDoc): Promise<Ima
 		}
 
 		const doc = new ImageDocument({
-			name: record.name || 'Restored Document',
+			name: record.name || m.restored_document(),
 			width: record.width,
 			height: record.height,
 			surfaceId: restoredLayers[0].surfaceId,

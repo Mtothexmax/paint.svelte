@@ -3,6 +3,7 @@
 // outline only, filled only, or filled with outline (Paint.NET behaviour:
 // outline = foreground, fill = background).
 
+import { m } from '../i18n';
 import { writable, get } from 'svelte/store';
 import { clamp } from '../core/geometry';
 
@@ -17,14 +18,14 @@ export type ShapeKind =
 	| 'star';
 
 export const SHAPE_KINDS: Array<{ id: ShapeKind; label: string }> = [
-	{ id: 'rectangle', label: 'Rectangle' },
-	{ id: 'rounded-rect', label: 'Rounded Rectangle' },
-	{ id: 'ellipse', label: 'Ellipse' },
-	{ id: 'triangle', label: 'Triangle' },
-	{ id: 'diamond', label: 'Diamond' },
-	{ id: 'pentagon', label: 'Pentagon' },
-	{ id: 'hexagon', label: 'Hexagon' },
-	{ id: 'star', label: 'Star' }
+	{ id: 'rectangle', label: m.rectangle() },
+	{ id: 'rounded-rect', label: m.rounded_rectangle() },
+	{ id: 'ellipse', label: m.ellipse() },
+	{ id: 'triangle', label: m.triangle() },
+	{ id: 'diamond', label: m.diamond() },
+	{ id: 'pentagon', label: m.pentagon() },
+	{ id: 'hexagon', label: m.hexagon() },
+	{ id: 'star', label: m.star() }
 ];
 
 export type ShapeLineStyle = 'solid' | 'dashed' | 'dotted';

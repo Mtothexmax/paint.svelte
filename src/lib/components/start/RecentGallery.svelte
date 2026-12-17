@@ -3,6 +3,7 @@
 	// images as a thumbnail gallery on the start screen. The header folds it
 	// away (remembered); File ▸ Settings can hide it entirely. A file that no
 	// longer exists is dropped from the list when clicked.
+	import { m } from '../../i18n';
 	import { openFromPicker, openPaths } from '../../services/fileService';
 	import { dirName, pathExists } from '../../platform/desktopFiles';
 	import { showToast } from '../../state/ui';
@@ -36,7 +37,7 @@
 	async function open(item: RecentImage): Promise<void> {
 		if (!(await pathExists(item.path))) {
 			forgetRecent(item.path);
-			showToast(`“${item.name}” no longer exists — removed from the list.`);
+			showToast(m.no_longer_exists_removed_from_the_list({ item: item.name }));
 			return;
 		}
 		onDone?.();
@@ -45,10 +46,10 @@
 </script>
 
 {#if $recentImages.length > 0}
-	<section class="rg" class:rg-menu={inMenu} aria-label="Recent images">
+	<section class="rg" class:rg-menu={inMenu} aria-label={m.recent_images()}>
 		<div class="rg-head">
 			{#if inMenu}
-				<span class="rg-toggle rg-title">Recent images <span class="rg-count">{$recentImages.length}</span></span>
+				<span class="rg-toggle rg-title">{m.recent_images()} <span class="rg-count">{$recentImages.length}</span></span>
 			{:else}
 				<button
 					type="button"
@@ -57,7 +58,7 @@
 					onclick={() => recentCollapsed.set(!$recentCollapsed)}
 				>
 					<span class="rg-chevron" class:closed={$recentCollapsed} aria-hidden="true">▾</span>
-					Recent images
+					{m.recent_images()}
 					<span class="rg-count">{$recentImages.length}</span>
 				</button>
 			{/if}
@@ -67,8 +68,8 @@
 						type="button"
 						class="rg-view"
 						class:on={!$recentNamesOnly}
-						title="Show thumbnails"
-						aria-label="Show thumbnails"
+						title={m.show_thumbnails()}
+						aria-label={m.show_thumbnails()}
 						aria-pressed={!$recentNamesOnly}
 						onclick={() => recentNamesOnly.set(false)}><img src={GridIcon} alt="" draggable="false" /></button
 					>
@@ -76,13 +77,13 @@
 						type="button"
 						class="rg-view"
 						class:on={$recentNamesOnly}
-						title="Show names only"
-						aria-label="Show names only"
+						title={m.show_names_only()}
+						aria-label={m.show_names_only()}
 						aria-pressed={$recentNamesOnly}
 						onclick={() => recentNamesOnly.set(true)}><img src={ListIcon} alt="" draggable="false" /></button
 					>
-					<button type="button" class="rg-clear" title="Remove all images from this list (the files stay)" onclick={clearRecent}>
-						Clear list
+					<button type="button" class="rg-clear" title={m.remove_all_images_from_this_list_the_files()} onclick={clearRecent}>
+						{m.clear_list()}
 					</button>
 				</span>
 			{/if}
@@ -98,15 +99,15 @@
 						<button
 							type="button"
 							class="rg-folder"
-							title="Open… in this image's folder"
-							aria-label="Browse the folder of {item.name}"
+							title={m.open_in_this_images_folder()}
+							aria-label={m.browse_the_folder_of({ item: item.name })}
 							onclick={() => browseFolder(item)}><img src={FolderIcon} alt="" draggable="false" /></button
 						>
 						<button
 							type="button"
 							class="rg-row-remove"
-							title="Remove from the list (the file stays)"
-							aria-label="Remove {item.name} from the list"
+							title={m.remove_from_the_list_the_file_stays()}
+							aria-label={m.remove_from_the_list({ item: item.name })}
 							onclick={() => forgetRecent(item.path)}>×</button
 						>
 					</li>
@@ -125,15 +126,15 @@
 						<button
 							type="button"
 							class="rg-folder rg-folder-on-thumb"
-							title="Open… in this image's folder"
-							aria-label="Browse the folder of {item.name}"
+							title={m.open_in_this_images_folder()}
+							aria-label={m.browse_the_folder_of({ item: item.name })}
 							onclick={() => browseFolder(item)}><img src={FolderIcon} alt="" draggable="false" /></button
 						>
 						<button
 							type="button"
 							class="rg-remove"
-							title="Remove from the list (the file stays)"
-							aria-label="Remove {item.name} from the list"
+							title={m.remove_from_the_list_the_file_stays()}
+							aria-label={m.remove_from_the_list({ item: item.name })}
 							onclick={() => forgetRecent(item.path)}>×</button
 						>
 					</li>

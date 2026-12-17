@@ -5,6 +5,7 @@
 	//
 	// Non-modal on purpose (MovableDialog): the selection stays visible and the
 	// canvas stays interactive, so you can watch the ants jump as you apply.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { closeDialog } from '../../services/dialogService';
@@ -84,30 +85,30 @@
 
 <svelte:window onkeydown={onKey} />
 
-<MovableDialog title="Selection Size" onClose={closeDialog} width={330}>
+<MovableDialog title={m.selection_size()} onClose={closeDialog} width={330}>
 	{#if !doc}
-		<p class="ss-empty">No document is open.</p>
+		<p class="ss-empty">{m.no_document_is_open()}</p>
 	{:else}
 		<div class="ss-grid">
 			<label class="field">
-				<span class="field-label">Width (px)</span>
+				<span class="field-label">{m.width_px()}</span>
 				<input type="number" min="1" max={maxW} bind:this={widthEl} bind:value={width} />
 			</label>
 			<label class="field">
-				<span class="field-label">Height (px)</span>
+				<span class="field-label">{m.height_px()}</span>
 				<input type="number" min="1" max={maxH} bind:value={height} />
 			</label>
 		</div>
 		<p class="ss-hint">
-			{w} × {h} px at ({start.x}, {start.y}){#if clamped}<span class="ss-clamp"
-					>&nbsp;· clamped to the canvas</span
+			{m.x_px_at({ value: w, value2: h, start: start.x, start2: start.y })}{#if clamped}<span class="ss-clamp"
+					>&{m.clamped_to_the_canvas()}</span
 				>{/if}
 		</p>
 	{/if}
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={closeDialog}>Cancel</button>
-		<button class="btn-primary" disabled={!doc} onclick={apply}>Apply</button>
+		<button class="btn-secondary" onclick={closeDialog}>{m.cancel()}</button>
+		<button class="btn-primary" disabled={!doc} onclick={apply}>{m.apply()}</button>
 	{/snippet}
 </MovableDialog>
 

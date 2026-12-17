@@ -6,6 +6,7 @@
 	// Layout mirrors Paint.NET: a small preview of the image at the top with
 	// the explanatory text right under it, then big stacked buttons
 	// (Expand Canvas / Keep Canvas Size / Open as New Image / Cancel).
+	import { m } from '../../i18n';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { dialog, closeDialog, type PasteDialogPayload } from '../../services/dialogService';
 	// Full-colour Fluent emoji, like the toolbar tools: a blue arrow for
@@ -39,22 +40,21 @@
 	}
 </script>
 
-<MovableDialog title="Paste" onClose={() => choose('cancel')} width={360}>
+<MovableDialog title={m.paste()} onClose={() => choose('cancel')} width={360}>
 	<!-- preview + text, above the buttons -->
 	<div class="pd-head">
-		<div class="pd-preview" title="Image being pasted">
+		<div class="pd-preview" title={m.image_being_pasted()}>
 			{#if payload?.previewUrl}
-				<img src={payload.previewUrl} alt="Paste preview" />
+				<img src={payload.previewUrl} alt={m.paste_preview()} />
 			{:else}
-				<span class="pd-nopreview">no preview</span>
+				<span class="pd-nopreview">{m.no_preview()}</span>
 			{/if}
 		</div>
 		<div class="pd-text">
 			<p class="pd-lead">
-				The image you are pasting (<strong>{imgW} × {imgH}</strong>) is larger than the canvas
-				(<strong>{canW} × {canH}</strong>).
+				{m.the_image_you_are_pasting()}<strong>{imgW} × {imgH}</strong>{m.is_larger_than_the_canvas()}<strong>{canW} × {canH}</strong>).
 			</p>
-			<p class="pd-question">What would you like to do?</p>
+			<p class="pd-question">{m.what_would_you_like_to_do()}</p>
 		</div>
 	</div>
 
@@ -63,31 +63,31 @@
 		<button class="pd-choice primary" type="button" onclick={() => choose('expand')}>
 			<img class="pd-icon" src={ExpandIcon} alt="" draggable="false" />
 			<span class="pd-choice-body">
-				<span class="pd-choice-title">Expand Canvas</span>
-				<span class="pd-choice-hint">Grow the canvas to {expandW} × {expandH} so the whole image fits.</span>
+				<span class="pd-choice-title">{m.expand_canvas()}</span>
+				<span class="pd-choice-hint">{m.grow_the_canvas_to_x_so_the_whole_image_fits({ expandW, expandH })}</span>
 			</span>
 		</button>
 		<button class="pd-choice" type="button" onclick={() => choose('keep')}>
 			<img class="pd-icon" src={KeepIcon} alt="" draggable="false" />
 			<span class="pd-choice-body">
-				<span class="pd-choice-title">Keep Canvas Size</span>
+				<span class="pd-choice-title">{m.keep_canvas_size()}</span>
 				<span class="pd-choice-hint">
-					Paste at the top-left; the part outside {canW} × {canH} is cut off.
+					{m.paste_at_the_top_left_the_part_outside_x_is({ canW, canH })}
 				</span>
 			</span>
 		</button>
 		<button class="pd-choice" type="button" onclick={() => choose('newImage')}>
 			<img class="pd-icon" src={NewImageIcon} alt="" draggable="false" />
 			<span class="pd-choice-body">
-				<span class="pd-choice-title">Add as New Image</span>
-				<span class="pd-choice-hint">Open it in its own tab at {imgW} × {imgH}; this canvas stays unchanged.</span>
+				<span class="pd-choice-title">{m.add_as_new_image()}</span>
+				<span class="pd-choice-hint">{m.open_it_in_its_own_tab_at_x_this_canvas({ imgW, imgH })}</span>
 			</span>
 		</button>
 		<button class="pd-choice danger" type="button" onclick={() => choose('cancel')}>
 			<img class="pd-icon" src={CancelIcon} alt="" draggable="false" />
 			<span class="pd-choice-body">
-				<span class="pd-choice-title">Cancel</span>
-				<span class="pd-choice-hint">Don't paste anything.</span>
+				<span class="pd-choice-title">{m.cancel()}</span>
+				<span class="pd-choice-hint">{m.dont_paste_anything()}</span>
 			</span>
 		</button>
 	</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Layer: components. File ▸ Settings ▸ Plugins: install, switch off and
 	// remove effect plugins (.glsl files; the built-in ones are always there).
+	import { m as msg } from '../../i18n';
 	import { inspectPlugin, installPlugin, plugins, removePlugin, setPluginEnabled } from '../../plugins/pluginService';
 
 	let busy = $state(false);
@@ -35,7 +36,7 @@
 			try {
 				const plugin = await inspectPlugin(file);
 				await installPlugin(plugin);
-				messages.push({ text: `${plugin.definition.name} installed. You find it under Effects ▸ Plugins.`, error: false });
+				messages.push({ text: msg.installed_you_find_it_under_effects_plugins({ definition: plugin.definition.name }), error: false });
 			} catch (err) {
 				messages.push({ text: `${file.name}: ${text(err)}`, error: true });
 			}
@@ -43,12 +44,12 @@
 	}
 </script>
 
-<h2>Plugins</h2>
+<h2>{msg.plugins()}</h2>
 <p class="pl-intro">
-	Plugins add effects to <b>Effects ▸ Plugins</b>. A plugin is one text file: a shader (<code>.glsl</code>) or a script with its own window (<code>.js</code>).
-	<a href="https://github.com/Mtothexmax/paint.svelte/blob/main/PLUGINS.md" target="_blank" rel="noopener noreferrer">How to write one</a>
+	{msg.plugins_add_effects_to_effects_plugins_a()}
+	<a href="https://github.com/Mtothexmax/paint.svelte/blob/main/PLUGINS.md" target="_blank" rel="noopener noreferrer">{msg.how_to_write_one()}</a>
 </p>
-<button class="btn-primary" disabled={busy} onclick={pick}>{busy ? 'Working…' : 'Install plugin…'}</button>
+<button class="btn-primary" disabled={busy} onclick={pick}>{busy ? msg.working() : msg.install_plugin_more()}</button>
 <div aria-live="polite">
 	{#each messages as m, i (i)}
 		<p class="pl-msg" class:error={m.error}>{m.text}</p>
@@ -68,21 +69,20 @@
 					/>
 					<span class="pl-title">{p.icon} {p.name}</span>
 				</label>
-				<button class="btn-secondary pl-remove" disabled={busy} onclick={() => void attempt(() => removePlugin(p.id))}>Remove</button>
+				<button class="btn-secondary pl-remove" disabled={busy} onclick={() => void attempt(() => removePlugin(p.id))}>{msg.remove()}</button>
 			</div>
 			<p class="pl-meta">
-				{p.script === null ? 'Shader' : 'Script'} · Version {p.version}{#if p.author}{' · '}{p.author}{/if}{#if p.license}{' · '}{p.license}{/if}
-				{#if p.website}· <a href={p.website} target="_blank" rel="noopener noreferrer">Website</a>{/if}
+				{msg.version({ kind: p.script === null ? msg.shader() : msg.script(), version: p.version })}{#if p.author}{' · '}{p.author}{/if}{#if p.license}{' · '}{p.license}{/if}
+				{#if p.website}· <a href={p.website} target="_blank" rel="noopener noreferrer">{msg.website()}</a>{/if}
 			</p>
 			{#if p.description}<p class="pl-desc">{p.description}</p>{/if}
 		</li>
 	{:else}
-		<li class="pl-empty">No plugins of your own installed.</li>
+		<li class="pl-empty">{msg.no_plugins_of_your_own_installed()}</li>
 	{/each}
 </ul>
 <p class="pl-foot">
-	Plugins run shut off from your files and the internet. Still, install scripts only from people you trust. A very heavy plugin
-	can make the app stutter; remove it here.
+	{msg.plugins_run_shut_off_from_your_files_and_the()}
 </p>
 
 <style>

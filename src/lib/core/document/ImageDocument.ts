@@ -1,5 +1,6 @@
 // Layer: core (framework-free). Document model for one open image.
 
+import { m } from '../../i18n';
 import { newId } from '../id';
 import { type Layer, createRasterLayer, type SurfaceId } from '../layers/Layer';
 import { HistoryStack } from '../history/HistoryStack';
@@ -48,7 +49,7 @@ export class ImageDocument {
 		this.dirty = false;
 		this.history = new HistoryStack();
 
-		const layer = createRasterLayer(params.surfaceId, 'Background');
+		const layer = createRasterLayer(params.surfaceId, m.background_2());
 		this.layers = [layer];
 		this.activeLayerId = layer.id;
 	}

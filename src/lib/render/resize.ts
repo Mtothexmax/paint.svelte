@@ -4,6 +4,7 @@
 // beyond the old canvas is transparent). Both record ONE undoable history
 // entry and reuse the same commit/dispose machinery as crop to selection.
 
+import { m } from '../i18n';
 import { Sprite } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import { documentRegistry } from '../core/document/registry';
@@ -162,7 +163,7 @@ export function resizeImage(renderer: EditorRenderer, width: number, height: num
 	}
 	const zoom = doc.view.zoom;
 	commitResize(renderer, doc, {
-		label: 'Resize Image',
+		label: m.resize_image(),
 		width: w,
 		height: h,
 		swaps,
@@ -178,11 +179,11 @@ export function resizeImage(renderer: EditorRenderer, width: number, height: num
 export type ImageTurn = 'cw' | 'ccw' | '180' | 'horizontal' | 'vertical';
 
 const TURN_LABEL: Record<ImageTurn, string> = {
-	cw: 'Rotate 90° Clockwise',
-	ccw: 'Rotate 90° Counter-Clockwise',
-	'180': 'Rotate 180°',
-	horizontal: 'Flip Image Horizontal',
-	vertical: 'Flip Image Vertical'
+	cw: m.rotate_90_clockwise(),
+	ccw: m.rotate_90_counter_clockwise(),
+	'180': m.rotate_180(),
+	horizontal: m.flip_image_horizontal(),
+	vertical: m.flip_image_vertical()
 };
 
 /** Rotates or mirrors the whole image (all layers). Pixels land exactly on
@@ -297,7 +298,7 @@ export function resizeCanvas(
 	}
 	const zoom = doc.view.zoom;
 	commitResize(renderer, doc, {
-		label: 'Canvas Size',
+		label: m.canvas_size(),
 		width: w,
 		height: h,
 		swaps,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './ColorPicker.css';
 	// Layer: components/common. Reusable HSV (+alpha) color picker — the core
 	// extracted from the fullscreen ColorPickerPanel, usable anywhere:
@@ -153,8 +154,8 @@
 		const hex = rgbaToHex(rgba);
 		navigator.clipboard
 			.writeText(hex)
-			.then(() => showNotice(`Copied ${hex}`))
-			.catch(() => showNotice('Could not copy to clipboard.', 'error'));
+			.then(() => showNotice(m.copied({ hex })))
+			.catch(() => showNotice(m.could_not_copy_to_clipboard(), 'error'));
 	}
 
 	// ---- drag helpers ----------------------------------------------------
@@ -225,7 +226,7 @@
 			style="--hue-css:{hueColor};"
 			role="slider"
 			tabindex="0"
-			aria-label="Saturation and brightness"
+			aria-label={m.saturation_and_brightness()}
 			onpointerdown={svPointer}
 			onpointermove={svMove}
 			onpointerup={dragEnd}
@@ -243,7 +244,7 @@
 				class="cp-strip cp-hue"
 				role="slider"
 				tabindex="0"
-				aria-label="Hue"
+				aria-label={m.hue()}
 				onpointerdown={(e) => stripPointer('hue', e)}
 				onpointermove={(e) => stripMove('hue', e)}
 				onpointerup={dragEnd}
@@ -257,7 +258,7 @@
 					style="--opaque:{opaqueCss};"
 					role="slider"
 					tabindex="0"
-					aria-label="Alpha"
+					aria-label={m.alpha()}
 					onpointerdown={(e) => stripPointer('alpha', e)}
 					onpointermove={(e) => stripMove('alpha', e)}
 					onpointerup={dragEnd}
@@ -275,9 +276,9 @@
 			<div class="cp-preview-swatch" style="--swatch:{rgbaToCss(rgba)};"></div>
 			<div>
 				<div class="cp-hex">#{byteHex(rgba.r)}{byteHex(rgba.g)}{byteHex(rgba.b)}</div>
-				{#if withAlpha}<div class="cp-alpha-pct">Alpha {alpha}</div>{/if}
+				{#if withAlpha}<div class="cp-alpha-pct">{m.alpha_2({ alpha })}</div>{/if}
 			</div>
-			<button class="mini-btn" title="Copy" onclick={copyCurrent}>⧉</button>
+			<button class="mini-btn" title={m.copy()} onclick={copyCurrent}>⧉</button>
 		</div>
 
 		<div class="cp-num-grid" style="grid-template-columns: repeat({withAlpha ? 4 : 3}, 1fr);">

@@ -18,7 +18,23 @@
 		{ "key": "lightness", "label": "Change lightness", "type": "range", "min": -100, "max": 100, "default": 0, "step": 1 },
 		{ "key": "opacity", "label": "Change opacity", "type": "range", "min": -100, "max": 0, "default": 0, "step": 1 },
 		{ "key": "show", "label": "Show the chosen range", "type": "checkbox", "default": false }
-	]
+	],
+	"translations": {
+		"de": {
+			"Hue / Saturation (Range)": "Farbton / Sättigung (Bereich)",
+			"Changes only the colours in a chosen part of the colour wheel.": "Ändert nur die Farben in einem gewählten Teil des Farbkreises.",
+			"Hue from": "Farbton von",
+			"Hue to": "Farbton bis",
+			"Saturation from (%)": "Sättigung von (%)",
+			"Saturation to (%)": "Sättigung bis (%)",
+			"Soft edge": "Weicher Rand",
+			"Change hue": "Farbton ändern",
+			"Change saturation": "Sättigung ändern",
+			"Change lightness": "Helligkeit ändern",
+			"Change opacity": "Deckkraft ändern",
+			"Show the chosen range": "Gewählten Bereich zeigen"
+		}
+	}
 }
 */
 

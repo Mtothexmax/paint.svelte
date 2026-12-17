@@ -2,6 +2,7 @@
 	// Layer: components. Asks before rasterising a text layer so paint tools
 	// can edit its pixels (the text becomes non-editable afterwards). Shown
 	// only when the user actually clicks the canvas with a paint tool active.
+	import { m } from '../../i18n';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { dialog, closeDialog, type RasterizeConfirmPayload } from '../../services/dialogService';
 
@@ -19,13 +20,13 @@
 	}
 </script>
 
-<MovableDialog title="Text Layer" onClose={cancel} width={380}>
-	<p class="rd-body">Do you want to rasterize the layer first?</p>
-	<p class="rd-hint">Paint tools can only be used on a raster layer. The text will no longer be editable.</p>
+<MovableDialog title={m.text_layer()} onClose={cancel} width={380}>
+	<p class="rd-body">{m.do_you_want_to_rasterize_the_layer_first()}</p>
+	<p class="rd-hint">{m.paint_tools_can_only_be_used_on_a_raster()}</p>
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={cancel}>Cancel</button>
-		<button class="btn-primary" onclick={confirm}>Yes, Rasterize</button>
+		<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+		<button class="btn-primary" onclick={confirm}>{m.yes_rasterize()}</button>
 	{/snippet}
 </MovableDialog>
 

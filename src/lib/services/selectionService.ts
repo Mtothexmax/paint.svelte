@@ -3,6 +3,7 @@
 // per-tool selection logic anywhere (plan §4.6 mandate). Raster operations
 // (Delete) use the same surface-swap undo pattern as the paint/effect layers.
 
+import { m } from '../i18n';
 import { derived, type Readable } from 'svelte/store';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
@@ -295,7 +296,7 @@ function applySelectionModeImpl(
 	// No current selection yet → add acts like replace; subtract has nothing to remove.
 	if (!sel.active || !sel.maskId || !surfaces.has(sel.maskId)) {
 		if (mode === 'subtract') {
-			showNotice('Nothing to subtract from.');
+			showNotice(m.nothing_to_subtract_from());
 			return false;
 		}
 		return kind === 'lasso' ? setLassoSelection(geomPts ?? []) : setRectSelection(kind, a, b);
@@ -367,7 +368,7 @@ function applySelectionRectImpl(mode: 'replace' | 'add' | 'subtract', kind: 'rec
 	const sel = doc.selection;
 	if (!sel.active || !sel.maskId || !surfaces.has(sel.maskId)) {
 		if (mode === 'subtract') {
-			showNotice('Nothing to subtract from.');
+			showNotice(m.nothing_to_subtract_from());
 			return false;
 		}
 		return setPositive();
@@ -411,7 +412,7 @@ function applySelectionRectImpl(mode: 'replace' | 'add' | 'subtract', kind: 'rec
  * the history entry ('Cut' reuses this path). Returns false when there is
  * nothing to delete.
  */
-export function deleteSelection(label = 'Delete'): boolean {
+export function deleteSelection(label = m.delete_action()): boolean {
 	const doc = activeDoc();
 	if (!doc || !hasEditorRenderer()) return false;
 	const sel = doc.selection;
@@ -480,15 +481,15 @@ export function fillSelection(color: RGBA): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push(layerSwapEntry(renderer, doc, layer, 'Fill', beforeId, afterId));
+	doc.history.push(layerSwapEntry(renderer, doc, layer, m.fill(), beforeId, afterId));
 	return true;
 }
 
 // --- undoable entry points --------------------------------------------------
 // Every selection change is one history step (see selectionHistory.ts).
 
-const SHAPE_LABEL = { rect: 'Rectangle Select', ellipse: 'Ellipse Select', lasso: 'Lasso Select' } as const;
-const MODE_LABEL = { add: 'Add to Selection', subtract: 'Subtract from Selection' } as const;
+const SHAPE_LABEL = { rect: m.rectangle_select(), ellipse: m.ellipse_select(), lasso: m.lasso_select() } as const;
+const MODE_LABEL = { add: m.add_to_selection(), subtract: m.subtract_from_selection() } as const;
 
 /**
  * Commits a rectangle/ellipse selection. `a`/`b` are arbitrary drag endpoints
@@ -512,14 +513,14 @@ export function setLassoSelection(points: Point[]): boolean {
 
 /** Selects the whole document (Ctrl+A). */
 export function selectAll(): boolean {
-	return recordSelection('Select All', () => selectAllImpl());
+	return recordSelection(m.select_all(), () => selectAllImpl());
 }
 
 /** Drops the selection (Ctrl+D). The mask surface is kept (pooled). */
 export function deselect(): void {
 	const wasActive = !!activeDoc()?.selection.active;
 	recordSelection(
-		'Deselect',
+		m.deselect(),
 		() => deselectImpl(),
 		() => wasActive && !activeDoc()?.selection.active
 	);
@@ -527,7 +528,7 @@ export function deselect(): void {
 
 /** Inverts the current selection (Ctrl+I). */
 export function invertSelection(): boolean {
-	return recordSelection('Invert Selection', () => invertSelectionImpl());
+	return recordSelection(m.invert_selection(), () => invertSelectionImpl());
 }
 
 /** Applies a selection gesture under `mode` (see applySelectionModeImpl). */

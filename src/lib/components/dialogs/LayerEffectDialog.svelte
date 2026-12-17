@@ -2,6 +2,7 @@
 	// Layer: components. Dialog for adding / editing a live layer effect.
 	// Nearly identical to EffectDialog but updates the layer model instead of
 	// swapping the surface, and restores the original settings on Cancel.
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
@@ -129,7 +130,7 @@
 <svelte:window onkeydown={onEnterKey} />
 
 {#if def}
-	<MovableDialog title={`${def.label} — Layer Effect`} onClose={cancel} width={380} dock>
+	<MovableDialog title={m.layer_effect({ def: def.label })} onClose={cancel} width={380} dock>
 		{#each def.params as param (param.key)}
 			{#if param.kind === 'color'}
 				<EffectColorRow
@@ -180,8 +181,8 @@
 		{/snippet}
 
 		{#snippet actions()}
-			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled={noop} onclick={apply}>Apply</button>
+			<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+			<button class="btn-primary" disabled={noop} onclick={apply}>{m.apply()}</button>
 		{/snippet}
 	</MovableDialog>
 {/if}

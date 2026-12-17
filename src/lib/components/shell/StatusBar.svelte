@@ -10,6 +10,7 @@
 	// Imported `?raw` and inlined with {@html} so the shipped black SVGs can be
 	// re-coloured at all (they carry no `fill`); see `.sb-ic` in layout.css for
 	// why they are all one muted grey. Same convention as MenuBar's .menu-svg.
+	import { m } from '../../i18n';
 	import { statusBar, notice } from '../../state/ui';
 	import { selectionSize } from '../../state/documents';
 	import { openDialog } from '../../services/dialogService';
@@ -26,7 +27,7 @@
 		<button
 			type="button"
 			class="status-dim"
-			title="Image size: {$statusBar.imageW} × {$statusBar.imageH} px — click to change the image or canvas size"
+			title={m.image_size_x_px_click_to_change_the_image_or({ imageW: $statusBar.imageW ?? 0, imageH: $statusBar.imageH ?? 0 })}
 			onclick={() => openDialog('imageSize')}
 		>
 			<span class="sb-ic sb-image" aria-hidden="true">{@html ImageSizeIcon}</span>
@@ -37,7 +38,7 @@
 		<button
 			type="button"
 			class="status-dim"
-			title="Selection size: {$statusBar.selW} × {$statusBar.selH} px — click to type an exact size"
+			title={m.selection_size_x_px_click_to_type_an_exact({ selW: $statusBar.selW ?? 0, selH: $statusBar.selH ?? 0 })}
 			onclick={() => openDialog('selectionSize')}
 		>
 			<span class="sb-ic sb-marquee" aria-hidden="true">{@html MarqueeIcon}</span>
@@ -47,7 +48,7 @@
 		<button
 			type="button"
 			class="status-dim"
-			title="Selection size: {$selectionSize.w} × {$selectionSize.h} px — click to type an exact size"
+			title={m.selection_size_x_px_click_to_type_an_exact({ selW: $selectionSize.w, selH: $selectionSize.h })}
 			onclick={() => openDialog('selectionSize')}
 		>
 			<span class="sb-ic sb-marquee" aria-hidden="true">{@html MarqueeIcon}</span>
@@ -55,7 +56,7 @@
 		</button>
 	{/if}
 	{#if $statusBar.cursorX !== null && $statusBar.cursorY !== null}
-		<span class="sb-read" title="Pointer position: {$statusBar.cursorX}, {$statusBar.cursorY} px">
+		<span class="sb-read" title={m.pointer_position_px({ cursorX: $statusBar.cursorX, cursorY: $statusBar.cursorY })}>
 			<span class="sb-ic sb-mouse" aria-hidden="true">{@html MouseIcon}</span>
 			{$statusBar.cursorX}, {$statusBar.cursorY}
 		</span>

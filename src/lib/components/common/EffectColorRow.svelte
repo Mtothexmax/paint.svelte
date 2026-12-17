@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './EffectColorRow.css';
 	// Layer: components. A color row for effect UIs whose param has
 	// kind === 'color': shows the currently stored color in a rectangle plus
@@ -114,8 +115,8 @@
 			bind:this={swatchBtn}
 			class="fcol-stored"
 			style="background:{toCss(value)}"
-			title="Pick a custom color"
-			aria-label="Pick a custom color"
+			title={m.pick_a_custom_color()}
+			aria-label={m.pick_a_custom_color()}
 			aria-haspopup="dialog"
 			aria-expanded={customOpen}
 			onclick={togglePopup}
@@ -124,20 +125,20 @@
 	<button
 		type="button"
 		class="fcol-btn"
-		title="Use the current foreground color"
+		title={m.use_the_current_foreground_color()}
 		onclick={() => pick($foregroundColor)}
 	>
 		<span class="fcol-swatch" style="background:{rgbaToCss($foregroundColor, false)}"></span>
-		<span>Choose foreground color</span>
+		<span>{m.choose_foreground_color()}</span>
 	</button>
 	<button
 		type="button"
 		class="fcol-btn"
-		title="Use the current background color"
+		title={m.use_the_current_background_color()}
 		onclick={() => pick($backgroundColor)}
 	>
 		<span class="fcol-swatch" style="background:{rgbaToCss($backgroundColor, false)}"></span>
-		<span>Choose background color</span>
+		<span>{m.choose_background_color()}</span>
 	</button>
 </div>
 {#if customOpen}
@@ -145,7 +146,7 @@
 		bind:this={popEl}
 		class="fcol-color-pop"
 		role="dialog"
-		aria-label="Pick a custom color"
+		aria-label={m.pick_a_custom_color()}
 		style="left:{popPos.left}px; top:{popPos.top}px;"
 	>
 		<ColorPicker

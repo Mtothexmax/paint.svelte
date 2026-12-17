@@ -17,6 +17,7 @@
 // Anything going wrong (no WebGPU, buffer limits, device lost) throws; the
 // caller falls back to the CPU worker.
 
+import { m } from '../../i18n';
 import {
 	composeResult,
 	emIterations,
@@ -210,7 +211,7 @@ export async function contentAwareFillGpu(
 	signal: AbortSignal
 ): Promise<Uint8ClampedArray> {
 	const device = await getDevice();
-	if (w * h * 16 > device.limits.maxStorageBufferBindingSize) throw new Error('Image too large for this GPU');
+	if (w * h * 16 > device.limits.maxStorageBufferBindingSize) throw new Error(m.image_too_large_for_this_gpu());
 	const P = pipes(device);
 	const plan = prepareFill(src, mask, w, h, o);
 	const { levels, r, rand } = plan;

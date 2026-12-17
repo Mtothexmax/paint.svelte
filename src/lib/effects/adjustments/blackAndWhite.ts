@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition } from '../types';
 
@@ -5,7 +6,7 @@ import type { EffectDefinition } from '../types';
 // Pixi's ColorMatrixFilter works on straight (un-premultiplied) colour and
 // re-premultiplies on output, so the alpha row stays identity.
 const definition: EffectDefinition = {
-	label: 'Black and White',
+	label: m.black_and_white(),
 	icon: '📰',
 	params: [],
 	filter: () => {

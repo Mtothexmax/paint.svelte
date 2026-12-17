@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { Texture, type Filter, type FilterSystem, type RenderSurface } from 'pixi.js';
 import { createSurfaceTexture } from '../../render/surfaceTexture';
 import { makeGlFilter, type GlUniform } from '../shaders';
@@ -159,12 +160,12 @@ function structureFilter(amount: number, radius: number, protect: number): Filte
 }
 
 const definition: EffectDefinition = {
-	label: 'Structure',
+	label: m.structure(),
 	icon: '🏔️',
 	params: [
-		{ key: 'amount', label: 'Structure', min: -100, max: 100, step: 1, default: 40, centerTick: true },
-		{ key: 'radius', label: 'Detail Size (px)', min: 1, max: 60, step: 1, default: 6 },
-		{ key: 'protect', label: 'Protect Shadows & Highlights (%)', min: 0, max: 100, step: 1, default: 50 }
+		{ key: 'amount', label: m.structure(), min: -100, max: 100, step: 1, default: 40, centerTick: true },
+		{ key: 'radius', label: m.detail_size_px(), min: 1, max: 60, step: 1, default: 6 },
+		{ key: 'protect', label: m.protect_shadows_highlights(), min: 0, max: 100, step: 1, default: 50 }
 	],
 	filter: (s) => structureFilter(s.amount / 100, Math.max(1, s.radius), s.protect / 100),
 	isNoop: (s) => s.amount === 0

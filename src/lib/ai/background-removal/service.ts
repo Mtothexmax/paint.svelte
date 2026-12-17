@@ -8,6 +8,7 @@
 //   result pixels: canvas → createImageBitmap → surfaces.createFromBitmap
 //   layer insert: doc.insertLayer + history entry (mirrors the paste path)
 
+import { m } from '../../i18n';
 import { documentRegistry } from '../../core/document/registry';
 import { createRasterLayer } from '../../core/layers/Layer';
 import { getEditorRenderer } from '../../render/EditorRenderer';
@@ -41,21 +42,21 @@ export interface RemoveBackgroundOptions {
 }
 
 function throwIfStale(isStale?: () => boolean): void {
-	if (isStale?.()) throw new BackgroundRemovalError('aborted', 'Cancelled.');
+	if (isStale?.()) throw new BackgroundRemovalError('aborted', m.cancelled());
 }
 
 async function readSourceCanvas(layerId: string): Promise<{ canvas: HTMLCanvasElement; layerName: string; width: number; height: number }> {
 	const doc = documentRegistry.active;
-	if (!doc) throw new BackgroundRemovalError('empty-source', 'No document is open.');
+	if (!doc) throw new BackgroundRemovalError('empty-source', m.no_document_is_open());
 	const layer = doc.layers.find((l) => l.id === layerId) ?? doc.activeLayer;
-	if (!layer) throw new BackgroundRemovalError('empty-source', 'No layer is selected.');
+	if (!layer) throw new BackgroundRemovalError('empty-source', m.no_layer_is_selected());
 	const renderer = getEditorRenderer();
 	if (!renderer.surfaces.has(layer.surfaceId)) {
-		throw new BackgroundRemovalError('empty-source', 'The source layer has no pixels.');
+		throw new BackgroundRemovalError('empty-source', m.the_source_layer_has_no_pixels());
 	}
 	// Live effects included: the matte matches what the canvas shows.
 	const tex = renderer.exportTextureFor(layer) ?? renderer.surfaces.getTexture(layer.surfaceId);
-	if (!tex) throw new BackgroundRemovalError('empty-source', 'Could not read the source layer.');
+	if (!tex) throw new BackgroundRemovalError('empty-source', m.could_not_read_the_source_layer());
 	const canvas = extractStraightCanvas(renderer, tex);
 	return { canvas, layerName: layer.name, width: canvas.width, height: canvas.height };
 }
@@ -72,7 +73,7 @@ function commitCutoutLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 	bitmap.close();
 	const w = doc.width;
 	const h = doc.height;
-	const layer = createRasterLayer(surfaceId, 'Background Removed');
+	const layer = createRasterLayer(surfaceId, m.background_removed());
 	const srcIndex = doc.indexOfLayer(sourceLayerId);
 	const index = srcIndex >= 0 ? srcIndex + 1 : doc.layers.length;
 	const prevActive = doc.activeLayerId;
@@ -84,7 +85,7 @@ function commitCutoutLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: `Remove Background (${backend === 'webgpu' ? 'WebGPU' : 'CPU'})`,
+		label: m.remove_background({ backend: backend === 'webgpu' ? 'WebGPU' : 'CPU' }),
 		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -118,7 +119,7 @@ export async function removeBackgroundFromLayer(
 	if (quality === 'high' && backend !== 'webgpu') {
 		throw new BackgroundRemovalError(
 			'no-webgpu',
-			'High quality needs WebGPU, which this browser does not provide. Use Balanced instead.'
+			m.high_quality_needs_webgpu_which_this_browser_2()
 		);
 	}
 	throwIfStale(isStale);
@@ -141,7 +142,7 @@ export async function removeBackgroundFromLayer(
 		}
 	}
 	if (!visible) {
-		throw new BackgroundRemovalError('empty-source', `"${src.layerName}" is fully transparent — nothing to cut out.`);
+		throw new BackgroundRemovalError('empty-source', m.is_fully_transparent_nothing_to_cut_out({ layerName: src.layerName }));
 	}
 	throwIfStale(isStale);
 
@@ -237,7 +238,7 @@ export async function removeBackgroundFromLayer(
 				// image — and unlike Balanced it cannot fall back to CPU.
 				throw new BackgroundRemovalError(
 					'empty-source',
-					`${err.message} If the subject is clearly visible, this browser is rejecting the high-quality model\u2019s GPU shaders — try Balanced, which can fall back to CPU.`
+					m.if_the_subject_is_clearly_visible_this({ message: err.message })
 				);
 			}
 			throw err;
@@ -259,7 +260,7 @@ export async function removeBackgroundFromLayer(
 		fromCache
 	});
 	showNotice(
-		`Background removed (${result.backend === 'webgpu' ? 'WebGPU' : 'CPU'}) — original layer kept.`,
+		m.background_removed_original_layer_kept({ backend: result.backend === 'webgpu' ? 'WebGPU' : 'CPU' }),
 		'info'
 	);
 	return result;

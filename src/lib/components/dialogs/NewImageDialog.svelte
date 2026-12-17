@@ -4,6 +4,7 @@
 	// chrome panel as every other popup (filter popups, image size, curves,
 	// levels, …). Non-modal — the canvas stays interactive while the
 	// dialog is open, just like Paint.NET.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { MAX_DIMENSION, MAX_PIXELS, formatBytes, surfaceBytes, validateSize } from '../../core/limits';
@@ -16,8 +17,8 @@
 	const presets = [
 		{ label: 'HD (1920×1080)', w: 1920, h: 1080 },
 		{ label: 'WXGA (1280×800)', w: 1280, h: 800 },
-		{ label: 'Square (1080×1080)', w: 1080, h: 1080 },
-		{ label: 'Square (1024×1024)', w: 1024, h: 1024 },
+		{ label: m.square_1080_x_1080(), w: 1080, h: 1080 },
+		{ label: m.square_1024_x_1024(), w: 1024, h: 1024 },
 		{ label: 'SVGA (800×600)', w: 800, h: 600 }
 	];
 
@@ -29,7 +30,7 @@
 	const validation = $derived(validateSize(width, height, device ?? undefined));
 	const bytes = $derived(surfaceBytes(width || 0, height || 0));
 	const selectedBg = $derived(
-		background === 'transparent' ? 'Transparent' : background === 'white' ? 'White' : customColor
+		background === 'transparent' ? m.transparent() : background === 'white' ? m.white() : customColor
 	);
 
 	let widthInput: HTMLInputElement | undefined = $state();
@@ -77,27 +78,27 @@
 	});
 </script>
 
-<MovableDialog title="New Image" onClose={closeDialog} width={460}>
+<MovableDialog title={m.new_image()} onClose={closeDialog} width={460}>
 	<div class="field-row">
 		<label class="field">
-			<span class="field-label">Width (px)</span>
+			<span class="field-label">{m.width_px()}</span>
 			<input bind:this={widthInput} type="number" min="1" max={MAX_DIMENSION} bind:value={width} />
 		</label>
 		<button
 			type="button"
 			class="swap-dims"
-			title="Swap width and height"
-			aria-label="Swap width and height"
+			title={m.swap_width_and_height()}
+			aria-label={m.swap_width_and_height()}
 			onclick={swapDims}
 		>⇄</button>
 		<label class="field">
-			<span class="field-label">Height (px)</span>
+			<span class="field-label">{m.height_px()}</span>
 			<input type="number" min="1" max={MAX_DIMENSION} bind:value={height} />
 		</label>
 	</div>
 
 	<div>
-		<span class="field-label">Presets</span>
+		<span class="field-label">{m.presets()}</span>
 		<div class="presets">
 			{#each presets as p (p.label)}
 				<button type="button" class="preset-chip" onclick={() => applyPreset(p.w, p.h)}>
@@ -108,12 +109,12 @@
 	</div>
 
 	<div>
-		<span class="field-label">Background</span>
+		<span class="field-label">{m.background_2()}</span>
 		<div class="bg-row">
-			<label class="radio"><input type="radio" bind:group={background} value="transparent" /> Transparent</label>
-			<label class="radio"><input type="radio" bind:group={background} value="white" /> White</label>
+			<label class="radio"><input type="radio" bind:group={background} value="transparent" /> {m.transparent()}</label>
+			<label class="radio"><input type="radio" bind:group={background} value="white" /> {m.white()}</label>
 			<label class="radio">
-				<input type="radio" bind:group={background} value="custom" /> Custom
+				<input type="radio" bind:group={background} value="custom" /> {m.custom()}
 				{#if background === 'custom'}
 					<input type="color" bind:value={customColor} class="color-swatch" />
 				{/if}
@@ -122,8 +123,8 @@
 	</div>
 
 	<p class="footnote">
-		~{formatBytes(bytes)} per layer &middot; background: <strong>{selectedBg}</strong>
-		&middot; limit: {MAX_PIXELS.toLocaleString()} px
+		{m.per_layer_background({ bytes: formatBytes(bytes) })} <strong>{selectedBg}</strong>
+		{m.limit_px({ max: MAX_PIXELS.toLocaleString() })}
 	</p>
 
 	{#if !validation.ok}
@@ -135,16 +136,16 @@
 			type="button"
 			class="btn-secondary"
 			onclick={() => void fromClipboard()}
-			title="Create a document from an image on the clipboard"
+			title={m.create_a_document_from_an_image_on_the()}
 		>
-			📋 From Clipboard…
+			{m.from_clipboard()}
 		</button>
 	{/snippet}
 
 	{#snippet actions()}
-		<button type="button" class="btn-secondary" onclick={closeDialog}>Cancel</button>
+		<button type="button" class="btn-secondary" onclick={closeDialog}>{m.cancel()}</button>
 		<button type="button" class="btn-primary" disabled={!validation.ok} onclick={create}>
-			Create
+			{m.create()}
 		</button>
 	{/snippet}
 </MovableDialog>

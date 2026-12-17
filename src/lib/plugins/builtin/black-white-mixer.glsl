@@ -13,7 +13,26 @@
 		{ "key": "contrast", "label": "Contrast", "type": "range", "min": -100, "max": 100, "default": 0, "step": 1 },
 		{ "key": "tint", "label": "Tint", "type": "color", "default": "#d8a868" },
 		{ "key": "amount", "label": "Tint strength (%)", "type": "range", "min": 0, "max": 100, "default": 0, "step": 1 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Black and White Mixer": "Schwarzweiß-Mischer",
+			"Converts a photo to black and white in one of eight ways, with an optional tint.": "Wandelt ein Foto auf eine von acht Arten in Schwarzweiß um, auf Wunsch mit Tönung.",
+			"Method": "Verfahren",
+			"Luminance": "Leuchtdichte",
+			"Average": "Durchschnitt",
+			"Lightness": "Helligkeit",
+			"Red channel": "Rotkanal",
+			"Green channel": "Grünkanal",
+			"Blue channel": "Blaukanal",
+			"Brightest channel": "Hellster Kanal",
+			"Darkest channel": "Dunkelster Kanal",
+			"Brightness": "Helligkeit",
+			"Contrast": "Kontrast",
+			"Tint": "Tönung",
+			"Tint strength (%)": "Stärke der Tönung (%)"
+		}
+	}
 }
 */
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './EffectPanel.css';
 	// Layer: components/panels. Docked layer-effects panel (bottom dock, like the
 	// Flash/Macromedia effects strip): left icon toolbar (add / remove / copy /
@@ -270,17 +271,17 @@
 <div class="fx-panel" style="height:{panelHeight}px" oncontextmenu={(e) => e.preventDefault()}>
 	<div
 		class="fx-head"
-		title="Drag to resize the panel"
+		title={m.drag_to_resize_the_panel()}
 		onpointerdown={onGripDown}
 		onpointermove={onGripMove}
 		onpointerup={onGripUp}
 		onpointercancel={onGripUp}
 	>
-		<span class="fx-title">Layer Effects</span>
+		<span class="fx-title">{m.layer_effects_2()}</span>
 		{#if layerName}<span class="fx-layer">· {layerName}</span>{/if}
 		<span class="fx-grip" aria-hidden="true">⇕</span>
-		<button class="fx-close" title="Close layer-effects panel" onclick={closeLayerEffectsPanel}>
-			<img src={CloseIcon} class="fx-ic" alt="Close" draggable="false" />
+		<button class="fx-close" title={m.close_layer_effects_panel()} onclick={closeLayerEffectsPanel}>
+			<img src={CloseIcon} class="fx-ic" alt={m.close()} draggable="false" />
 		</button>
 	</div>
 
@@ -290,10 +291,10 @@
 				<button
 					bind:this={addBtn}
 					class="fx-btn"
-					title="Add effect"
+					title={m.add_effect()}
 					onclick={toggleAddMenu}
 				>
-					<img src={AddIcon} class="fx-ic" alt="Add" draggable="false" />
+					<img src={AddIcon} class="fx-ic" alt="" draggable="false" />
 				</button>
 				{#if addOpen}
 					<div
@@ -311,14 +312,14 @@
 					/>
 				{/if}
 			</div>
-			<button class="fx-btn" title="Remove selected effect" disabled={selectedIndex === null} onclick={removeSelected}>
-				<img src={RemoveIcon} class="fx-ic" alt="Remove" draggable="false" />
+			<button class="fx-btn" title={m.remove_selected_effect()} disabled={selectedIndex === null} onclick={removeSelected}>
+				<img src={RemoveIcon} class="fx-ic" alt={m.remove()} draggable="false" />
 			</button>
-			<button class="fx-btn" title="Copy all effects" disabled={layerId === null} onclick={doCopy}>
-				<img src={CopyIcon} class="fx-ic" alt="Copy" draggable="false" />
+			<button class="fx-btn" title={m.copy_all_effects()} disabled={layerId === null} onclick={doCopy}>
+				<img src={CopyIcon} class="fx-ic" alt={m.copy()} draggable="false" />
 			</button>
-			<button class="fx-btn" title="Paste copied effects" disabled={!canPaste || layerId === null} onclick={doPaste}>
-				<img src={PasteIcon} class="fx-ic" alt="Paste" draggable="false" />
+			<button class="fx-btn" title={m.paste_copied_effects()} disabled={!canPaste || layerId === null} onclick={doPaste}>
+				<img src={PasteIcon} class="fx-ic" alt={m.paste()} draggable="false" />
 			</button>
 		</div>
 
@@ -339,7 +340,7 @@
 				>
 					<input
 						type="checkbox"
-						title={eff.enabled ? 'Disable effect' : 'Enable effect'}
+						title={eff.enabled ? m.disable_effect() : m.enable_effect()}
 						checked={eff.enabled}
 						onclick={(e) => {
 							e.stopPropagation();
@@ -350,7 +351,7 @@
 					<span class="fx-item-name">{effectById(eff.id)?.label ?? eff.id}</span>
 				</div>
 			{:else}
-				<p class="fx-empty">No effects. Press ＋ to add one.</p>
+				<p class="fx-empty">{m.no_effects_press_to_add_one()}</p>
 			{/each}
 		</div>
 
@@ -408,7 +409,7 @@
 					{/if}
 				{/each}
 			{:else}
-				<p class="fx-empty">Select an effect to edit its settings.</p>
+				<p class="fx-empty">{m.select_an_effect_to_edit_its_settings()}</p>
 			{/if}
 		</div>
 	</div>

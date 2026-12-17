@@ -2,6 +2,7 @@
 // recorded in the doc history so they undo/redo cleanly. Pixel changes stay in
 // their own raster commands (region snapshots).
 
+import { m } from '../i18n';
 import { newId } from '../core/id';
 import { documentRegistry } from '../core/document/registry';
 import { createRasterLayer, isLayerBlendMode, LAYER_BLEND_MODES, type Layer } from '../core/layers/Layer';
@@ -38,7 +39,7 @@ export function addLayer(): void {
 	finishFloatingMove();
 	const renderer = getEditorRenderer();
 	const surfaceId = renderer.surfaces.create(doc.width, doc.height);
-	const name = `Layer ${doc.layers.length + 1}`;
+	const name = m.layer_2({ layers: doc.layers.length + 1 });
 	const layer = createRasterLayer(surfaceId, name);
 	const index = doc.layers.length;
 
@@ -48,7 +49,7 @@ export function addLayer(): void {
 	touch(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Add Layer',
+		label: m.add_layer_2(),
 		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -84,7 +85,7 @@ export function addLayerFromBitmap(bitmap: ImageBitmap, name: string): void {
 	touch(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Import Layer',
+		label: m.import_layer(),
 		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -120,7 +121,7 @@ export function deleteLayer(id?: string): void {
 	touch(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Delete Layer',
+		label: m.delete_layer_2(),
 		swaps: [{ before: surfaceId, after: null }],
 		undo: () => {
 			doc.insertLayer(layer, index);
@@ -161,7 +162,7 @@ export function reorderLayer(id: string, to: number): void {
 	touch(doc);
 
 	doc.history.push({
-		label: 'Reorder Layer',
+		label: m.reorder_layer(),
 		undo: () => {
 			doc.moveLayer(id, from);
 			rebuild();
@@ -197,7 +198,7 @@ export function setLayerName(id: string, name: string): void {
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push({
-		label: 'Rename Layer',
+		label: m.rename_layer(),
 		undo: () => {
 			layer.name = old;
 			rebuild();
@@ -225,7 +226,7 @@ export function setLayerVisibility(id: string, visible: boolean): void {
 	touch(doc);
 
 	doc.history.push({
-		label: visible ? 'Show Layer' : 'Hide Layer',
+		label: visible ? m.show_layer_2() : m.hide_layer_2(),
 		undo: () => {
 			doc.setLayerVisible(id, old);
 			rebuild();
@@ -270,7 +271,7 @@ export function commitLayerOpacity(id: string, from: number, to: number): void {
 	touch(doc);
 
 	doc.history.push({
-		label: 'Layer Opacity',
+		label: m.layer_opacity_2(),
 		undo: () => {
 			doc.setLayerOpacity(id, old);
 			rebuild();
@@ -320,7 +321,7 @@ export function mergeDown(): void {
 	touch(doc);
 
 	doc.history.push(surfaceEntry(surfaces, doc, {
-		label: 'Merge Down',
+		label: m.merge_down(),
 		swaps: [
 			{ before: belowBefore, after: merged },
 			{ before: active.surfaceId, after: null }
@@ -357,7 +358,7 @@ export async function flattenImage(): Promise<void> {
 		blob = await documentToPngBlob(renderer, doc);
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not flatten the image.', 'error');
+		showNotice(m.could_not_flatten_the_image(), 'error');
 		return;
 	}
 	let bitmap: ImageBitmap;
@@ -365,7 +366,7 @@ export async function flattenImage(): Promise<void> {
 		bitmap = await createImageBitmap(blob);
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not flatten the image.', 'error');
+		showNotice(m.could_not_flatten_the_image(), 'error');
 		return;
 	}
 	const surfaceId = surfaces.createFromBitmap(bitmap);
@@ -373,7 +374,7 @@ export async function flattenImage(): Promise<void> {
 
 	const before = [...doc.layers];
 	const beforeActive = doc.activeLayerId;
-	const flat = createRasterLayer(surfaceId, 'Background');
+	const flat = createRasterLayer(surfaceId, m.background_2());
 
 	doc.layers.splice(0, doc.layers.length, flat);
 	doc.setActiveLayer(flat.id);
@@ -381,7 +382,7 @@ export async function flattenImage(): Promise<void> {
 	touch(doc);
 
 	doc.history.push(surfaceEntry(surfaces, doc, {
-		label: 'Flatten Image',
+		label: m.flatten_image(),
 		swaps: [{ before: null, after: surfaceId }, ...before.map((l) => ({ before: l.surfaceId, after: null }))],
 		undo: () => {
 			doc.layers.splice(0, doc.layers.length, ...before);
@@ -426,7 +427,7 @@ export function duplicateLayer(id: string): void {
 	touch(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Duplicate Layer',
+		label: m.duplicate_layer_2(),
 		swaps: [{ before: null, after: copyId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -457,7 +458,7 @@ export function setLayerBlendMode(id: string, mode: string): void {
 	touch(doc);
 
 	doc.history.push({
-		label: 'Layer Blend Mode',
+		label: m.layer_blend_mode(),
 		undo: () => {
 			layer.blendMode = old;
 			rebuild();
@@ -474,19 +475,19 @@ export function setLayerBlendMode(id: string, mode: string): void {
 
 /** Blend-mode dropdown options (id + display label). */
 export const BLEND_MODE_OPTIONS: Array<{ id: (typeof LAYER_BLEND_MODES)[number]; label: string }> = [
-	{ id: 'normal', label: 'Normal' },
-	{ id: 'multiply', label: 'Multiply' },
-	{ id: 'screen', label: 'Screen' },
-	{ id: 'overlay', label: 'Overlay' },
-	{ id: 'darken', label: 'Darken' },
-	{ id: 'lighten', label: 'Lighten' },
-	{ id: 'color-dodge', label: 'Color Dodge' },
-	{ id: 'color-burn', label: 'Color Burn' },
-	{ id: 'hard-light', label: 'Hard Light' },
-	{ id: 'soft-light', label: 'Soft Light' },
-	{ id: 'difference', label: 'Difference' },
-	{ id: 'exclusion', label: 'Exclusion' },
-	{ id: 'add', label: 'Additive' }
+	{ id: 'normal', label: m.normal() },
+	{ id: 'multiply', label: m.multiply() },
+	{ id: 'screen', label: m.screen() },
+	{ id: 'overlay', label: m.overlay() },
+	{ id: 'darken', label: m.darken() },
+	{ id: 'lighten', label: m.lighten() },
+	{ id: 'color-dodge', label: m.color_dodge() },
+	{ id: 'color-burn', label: m.color_burn() },
+	{ id: 'hard-light', label: m.hard_light() },
+	{ id: 'soft-light', label: m.soft_light() },
+	{ id: 'difference', label: m.difference() },
+	{ id: 'exclusion', label: m.exclusion() },
+	{ id: 'add', label: m.additive() }
 ];
 
 /** Current layer snapshot for a document (used by the Layers panel). */
@@ -531,7 +532,7 @@ export function flipLayer(direction: 'horizontal' | 'vertical'): void {
 	const layer = doc?.activeLayer;
 	if (!doc || !layer) return;
 	if (layer.kind !== 'raster' || layer.text) {
-		showNotice('Text layers cannot be flipped.', 'error');
+		showNotice(m.text_layers_cannot_be_flipped(), 'error');
 		return;
 	}
 	finishFloatingMove();
@@ -562,7 +563,7 @@ export function flipLayer(direction: 'horizontal' | 'vertical'): void {
 	rebuild();
 	touch(doc);
 	doc.history.push(surfaceEntry(surfaces, doc, {
-		label: direction === 'horizontal' ? 'Flip Layer Horizontal' : 'Flip Layer Vertical',
+		label: direction === 'horizontal' ? m.flip_layer_horizontal() : m.flip_layer_vertical(),
 		swaps: [{ before: beforeId, after: afterId }],
 		undo: () => {
 			layer.surfaceId = beforeId;

@@ -1,6 +1,9 @@
 // Layer: core (framework-free). Central size / budget constants.
 
 /** Hard cap on any single image dimension (pixels). */
+
+import { m } from '../i18n';
+
 export const MAX_DIMENSION = 16384;
 
 /** Total pixel budget per document. 2^26 ≈ 67.1 MP. */
@@ -35,23 +38,23 @@ export interface SizeValidation {
 /** Validates a requested canvas size against the fixed limits. */
 export function validateSize(width: number, height: number, deviceMaxTexture?: number): SizeValidation {
 	if (!Number.isInteger(width) || !Number.isInteger(height)) {
-		return { ok: false, error: 'Width and height must be whole numbers.' };
+		return { ok: false, error: m.width_and_height_must_be_whole_numbers() };
 	}
 	if (width < 1 || height < 1) {
-		return { ok: false, error: 'Width and height must be at least 1 px.' };
+		return { ok: false, error: m.width_and_height_must_be_at_least_1_px() };
 	}
 	if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-		return { ok: false, error: `Dimensions may not exceed ${MAX_DIMENSION} px per side.` };
+		return { ok: false, error: m.dimensions_may_not_exceed_px_per_side({ max: MAX_DIMENSION }) };
 	}
 	const device = deviceMaxTexture ? Math.min(deviceMaxTexture, MAX_DIMENSION) : MAX_DIMENSION;
 	if (width > device || height > device) {
 		return {
 			ok: false,
-			error: `This GPU only supports textures up to ${device} px per side (device limit).`
+			error: m.this_gpu_only_supports_textures_up_to_px_per({ device })
 		};
 	}
 	if (width * height > MAX_PIXELS) {
-		return { ok: false, error: `Too many pixels (max ${MAX_PIXELS.toLocaleString()}). Reduce the size.` };
+		return { ok: false, error: m.too_many_pixels_max_reduce_the_size({ max: MAX_PIXELS.toLocaleString() }) };
 	}
 	return { ok: true };
 }

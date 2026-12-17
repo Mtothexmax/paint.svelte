@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -92,12 +93,12 @@ const OUTLINE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Ink Outline',
+    label: m.ink_outline(),
     icon: '✒️',
     params: [
         {
             key: 'threshold',
-            label: 'Threshold',
+            label: m.threshold(),
             min: 0,
             max: 100,
             step: 1,
@@ -105,7 +106,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'thickness',
-            label: 'Thickness',
+            label: m.thickness(),
             min: 1,
             max: 8,
             step: 1,

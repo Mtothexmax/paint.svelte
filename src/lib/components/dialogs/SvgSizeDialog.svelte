@@ -2,6 +2,7 @@
 	// Layer: components. Asks at which resolution an SVG is rasterised, when
 	// it is opened as a new image or imported as a layer: one slider for the
 	// long side, the resulting size, and a preview of the drawing.
+	import { m } from '../../i18n';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
 	import { dialog, closeDialog, type SvgSizePayload } from '../../services/dialogService';
@@ -39,21 +40,21 @@
 
 <svelte:window onkeydown={onKey} />
 
-<MovableDialog title="SVG Resolution" onClose={() => finish(null)} width={380}>
+<MovableDialog title={m.svg_resolution()} onClose={() => finish(null)} width={380}>
 	<div class="sv-head">
-		<div class="sv-preview"><img src={payload.previewUrl} alt="SVG preview" /></div>
+		<div class="sv-preview"><img src={payload.previewUrl} alt={m.svg_preview()} /></div>
 		<div class="sv-text">
 			<p class="sv-name">{payload.fileName}</p>
 			<p class="sv-size"><strong>{size.w} × {size.h}</strong> px</p>
 			{#if overflows}
-				<p class="sv-hint">Larger than the canvas ({payload.canvasWidth} × {payload.canvasHeight}): the parts outside are cut off.</p>
+				<p class="sv-hint">{m.larger_than_the_canvas_x_the_parts_outside({ canvasWidth: payload.canvasWidth ?? 0, canvasHeight: payload.canvasHeight ?? 0 })}</p>
 			{:else}
-				<p class="sv-hint">Vector drawing: any size stays sharp.</p>
+				<p class="sv-hint">{m.vector_drawing_any_size_stays_sharp()}</p>
 			{/if}
 		</div>
 	</div>
 	<FilterSlider
-		label="Size (long side)"
+		label={m.size_long_side()}
 		min={16}
 		max={payload.maxLong}
 		step={1}
@@ -63,9 +64,9 @@
 	/>
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={() => finish(null)}>Cancel</button>
+		<button class="btn-secondary" onclick={() => finish(null)}>{m.cancel()}</button>
 		<button class="btn-primary" onclick={() => finish(Math.round(longSide))}>
-			{payload.purpose === 'open' ? 'Open' : 'Import'}
+			{payload.purpose === 'open' ? m.open() : m.import_action()}
 		</button>
 	{/snippet}
 </MovableDialog>

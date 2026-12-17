@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition, EffectSettings } from '../types';
 
@@ -16,12 +17,12 @@ const LIGHT_GRADIENT = 'linear-gradient(90deg, #000 0%, #fff 100%)';
 // unchanged. Composed into a single ColorMatrixFilter (Pixi handles the
 // premultiply round-trip).
 const definition: EffectDefinition = {
-	label: 'Hue / Saturation',
+	label: m.hue_saturation(),
 	icon: '🎨',
 	params: [
 		{
 			key: 'hue',
-			label: 'Hue',
+			label: m.hue(),
 			min: -180,
 			max: 180,
 			step: 1,
@@ -31,7 +32,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'sat',
-			label: 'Saturation',
+			label: m.saturation(),
 			min: 0,
 			max: 200,
 			step: 1,
@@ -41,7 +42,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'light',
-			label: 'Lightness',
+			label: m.lightness(),
 			min: 0,
 			max: 200,
 			step: 1,

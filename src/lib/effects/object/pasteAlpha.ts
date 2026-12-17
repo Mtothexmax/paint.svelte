@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { BufferImageSource, type Filter } from 'pixi.js';
 import { makeGlFilter } from '../shaders';
 import type { CpuImage, EffectDefinition, EffectSettings } from '../types';
@@ -92,7 +93,7 @@ async function prepare({ pixels, width, height }: CpuImage, s: EffectSettings): 
 	if (!image) {
 		const { clipboardImage } = await import('../../services/clipboardService');
 		const found = await clipboardImage();
-		if (!found) throw new Error('there is no image on the clipboard.');
+		if (!found) throw new Error(m.there_is_no_image_on_the_clipboard());
 		images.set(pixels, (image = found));
 	}
 	const last = placements.get(image);
@@ -133,34 +134,34 @@ function pasteAlphaFilter({ pixels, area, hasTransparency }: Placed, s: EffectSe
 }
 
 const definition: EffectDefinition = {
-	label: 'Paste Alpha',
+	label: m.paste_alpha(),
 	icon: '🎭',
 	unlisted: true,
 	params: [
 		{
 			key: 'source',
-			label: 'Use as alpha',
+			label: m.use_as_alpha(),
 			kind: 'select',
 			default: AUTO,
 			options: [
-				{ value: AUTO, label: 'Automatic', title: 'The transparency of the pasted image if it has any, otherwise its brightness' },
-				{ value: 1, label: 'Brightness (white stays visible)' },
-				{ value: TRANSPARENCY, label: 'Transparency' }
+				{ value: AUTO, label: m.automatic(), title: m.the_transparency_of_the_pasted_image_if_it() },
+				{ value: 1, label: m.brightness_white_stays_visible() },
+				{ value: TRANSPARENCY, label: m.transparency() }
 			]
 		},
 		{
 			key: 'place',
-			label: 'Size',
+			label: m.size(),
 			kind: 'select',
 			default: FIT,
 			options: [
-				{ value: FIT, label: 'Fit to the canvas' },
-				{ value: STRETCH, label: 'Stretch to the canvas' },
-				{ value: 2, label: 'Original size' }
+				{ value: FIT, label: m.fit_to_the_canvas() },
+				{ value: STRETCH, label: m.stretch_to_the_canvas() },
+				{ value: 2, label: m.original_size() }
 			]
 		},
-		{ key: 'invert', label: 'Invert', kind: 'checkbox', default: 0 },
-		{ key: 'keep', label: 'Keep transparent parts of the layer transparent', kind: 'checkbox', default: 1 }
+		{ key: 'invert', label: m.invert(), kind: 'checkbox', default: 0 },
+		{ key: 'keep', label: m.keep_transparent_parts_of_the_layer(), kind: 'checkbox', default: 1 }
 	],
 	prepare,
 	filter: (s, _live, data) => (data ? pasteAlphaFilter(data as Placed, s) : [])

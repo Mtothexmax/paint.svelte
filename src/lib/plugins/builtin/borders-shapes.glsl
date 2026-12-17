@@ -17,7 +17,31 @@
 		{ "key": "pattern", "label": "Pattern", "type": "select", "options": ["Solid", "Dotted", "Dashed", "Dash Dot", "Dash Dot Dot", "Dash Dash Dot"], "default": 0 },
 		{ "key": "spacing", "label": "Gap", "type": "range", "min": 0.5, "max": 10, "default": 1.5, "step": 0.1, "showWhen": {"key": "pattern", "values": [1, 2, 3, 4, 5]} },
 		{ "key": "rounded", "label": "Round ends", "type": "checkbox", "default": false }
-	]
+	],
+	"translations": {
+		"de": {
+			"Borders and Shapes": "Rahmen und Formen",
+			"Frames, ellipses, arcs and pie slices with dashed or dotted lines.": "Rahmen, Ellipsen, Bögen und Tortenstücke mit gestrichelten oder gepunkteten Linien.",
+			"Shape": "Form",
+			"Rectangle": "Rechteck",
+			"Arc": "Bogen",
+			"Pie slice": "Tortenstück",
+			"Line width": "Linienbreite",
+			"Color": "Farbe",
+			"Distance from the edge": "Abstand vom Rand",
+			"Start": "Anfang",
+			"Sweep": "Bogenlänge",
+			"Pattern": "Muster",
+			"Solid": "Durchgezogen",
+			"Dotted": "Gepunktet",
+			"Dashed": "Gestrichelt",
+			"Dash Dot": "Strich-Punkt",
+			"Dash Dot Dot": "Strich-Punkt-Punkt",
+			"Dash Dash Dot": "Strich-Strich-Punkt",
+			"Gap": "Lücke",
+			"Round ends": "Runde Enden"
+		}
+	}
 }
 */
 

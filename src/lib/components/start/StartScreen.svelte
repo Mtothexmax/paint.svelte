@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import favicon from '$lib/assets/favicon.svg';
 	import { openFromPicker, openFiles, openFromClipboard, createNewDocument } from '../../services/fileService';
 	import { openDialog } from '../../services/dialogService';
@@ -44,7 +45,7 @@
 	<div class="flex flex-col items-center gap-3">
 		<img src={favicon} alt="" draggable="false" class="h-16 w-16" style="image-rendering:auto;" />
 		<h1 class="text-xl font-semibold" style="color:var(--text);">Paint</h1>
-		<p class="text-sm" style="color:var(--text-dim);">Drop images here, open a file, or create a new canvas.</p>
+		<p class="text-sm" style="color:var(--text-dim);">{m.drop_images_here_open_a_file_or_create_a_new()}</p>
 	</div>
 
 	<div
@@ -59,15 +60,15 @@
 		onkeydown={onZoneKey}
 	>
 		<span class="text-3xl">🖼️</span>
-		<span class="text-sm font-medium" style="color:var(--text);">Click to open, or drop image files here</span>
-		<span class="text-xs" style="color:var(--text-faint);">PNG · JPEG · WebP — multiple files open multiple tabs</span>
+		<span class="text-sm font-medium" style="color:var(--text);">{m.click_to_open_or_drop_image_files_here()}</span>
+		<span class="text-xs" style="color:var(--text-faint);">{m.png_jpeg_webp_multiple_files_open_multiple()}</span>
 	</div>
 
 	<div class="flex flex-wrap items-center justify-center gap-3">
-		<button class="btn-primary" onclick={() => void newFullHd()}>New Full HD (1920×1080)</button>
-		<button class="btn-secondary" onclick={() => openDialog('newImage')}>New…</button>
-		<button class="btn-secondary" onclick={() => void openFromClipboard()}>From Clipboard…</button>
-		<button class="btn-secondary" onclick={() => openFromPicker()}>Open…</button>
+		<button class="btn-primary" onclick={() => void newFullHd()}>{m.new_full_hd_1920_x_1080()}</button>
+		<button class="btn-secondary" onclick={() => openDialog('newImage')}>{m.new_action_more()}</button>
+		<button class="btn-secondary" onclick={() => void openFromClipboard()}>{m.from_clipboard_more()}</button>
+		<button class="btn-secondary" onclick={() => openFromPicker()}>{m.open_more()}</button>
 	</div>
 
 	{#if desktop && $showRecentImages}

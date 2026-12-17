@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -43,12 +44,12 @@ const SURFACE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Surface Blur',
+	label: m.surface_blur(),
 	icon: '🌊',
 	params: [
 		{
 			key: 'radius',
-			label: 'Radius',
+			label: m.radius(),
 			min: 1,
 			max: 10,
 			step: 1,
@@ -56,7 +57,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'threshold',
-			label: 'Threshold',
+			label: m.threshold(),
 			min: 1,
 			max: 100,
 			step: 1,

@@ -18,7 +18,29 @@
 		{ "key": "align", "label": "Alignment (%)", "type": "range", "min": 0, "max": 100, "default": 0, "step": 1 },
 		{ "key": "repeat", "label": "Repetition", "type": "select", "options": ["None", "Repeat", "Mirror"], "default": 0 },
 		{ "key": "seed", "label": "Seed", "type": "range", "min": 0, "max": 255, "default": 0, "step": 1 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Gradient Bars": "Verlaufsbalken",
+			"Bars of random length, each with a gradient.": "Balken in zufälliger Länge, jeder mit einem Verlauf.",
+			"First color": "Erste Farbe",
+			"Second color": "Zweite Farbe",
+			"Mixing": "Mischung",
+			"RGB (linear light)": "RGB (lineares Licht)",
+			"Color wheel, short way": "Farbkreis, kurzer Weg",
+			"Color wheel, long way": "Farbkreis, langer Weg",
+			"Bar width": "Balkenbreite",
+			"Spacing": "Abstand",
+			"Angle": "Winkel",
+			"Length (%)": "Länge (%)",
+			"Alignment (%)": "Ausrichtung (%)",
+			"Repetition": "Wiederholung",
+			"None": "Keine",
+			"Repeat": "Wiederholen",
+			"Mirror": "Spiegeln",
+			"Seed": "Startwert"
+		}
+	}
 }
 */
 

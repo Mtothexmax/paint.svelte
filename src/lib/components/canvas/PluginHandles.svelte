@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Canvas overlay: the points a script plugin shows on the picture, to be
 	// dragged there (plugins/session.ts). Positions are image coordinates.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import { documentRegistry } from '../../core/document/registry';
 	import type { ViewState } from '../../core/document/ImageDocument';
@@ -91,7 +92,7 @@
 		<button
 			class="plugin-handle"
 			style="left:{p.x}px; top:{p.y}px;"
-			aria-label="Point {i + 1}"
+			aria-label={m.point({ value: i + 1 })}
 			onpointerdown={(e) => down(e, i)}
 			onpointermove={move}
 			onpointerup={(e) => move(e, true)}

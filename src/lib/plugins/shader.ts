@@ -6,6 +6,7 @@
 // the first pixel = 0.5, 0.5; y grows downwards), the result is straight RGBA
 // in 0..1. What else a pass can use is listed in PLUGINS.md.
 
+import { m } from '../i18n';
 import { BufferImageSource, type Filter } from 'pixi.js';
 import { documentRegistry } from '../core/document/registry';
 import { makeGlFilter, type GlUniform } from '../effects/shaders';
@@ -130,14 +131,14 @@ export function shaderError(plugin: PluginDefinition): string | null {
 	const canvas = document.createElement('canvas');
 	canvas.width = canvas.height = 1;
 	const gl = canvas.getContext('webgl2');
-	if (!gl) return 'WebGL 2 is not available on this device.';
+	if (!gl) return m.webgl_2_is_not_available_on_this_device();
 	try {
 		for (const pass of plugin.passes) {
 			const shader = gl.createShader(gl.FRAGMENT_SHADER)!;
 			gl.shaderSource(shader, fragment(plugin, pass));
 			gl.compileShader(shader);
 			if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-				return (gl.getShaderInfoLog(shader) ?? '').replace(/\0/g, '').trim() || 'it does not compile.';
+				return (gl.getShaderInfoLog(shader) ?? '').replace(/\0/g, '').trim() || m.it_does_not_compile();
 		}
 		return null;
 	} finally {

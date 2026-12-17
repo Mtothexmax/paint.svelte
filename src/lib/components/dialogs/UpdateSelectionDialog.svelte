@@ -2,6 +2,7 @@
 	// Layer: components. Update Selection: expand (dilate) or shrink (erode)
 	// the current selection by a number of pixels, previewed live on the
 	// canvas (marching ants). Cancel puts the selection back as it was.
+	import { m } from '../../i18n';
 	import { onDestroy } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
@@ -38,20 +39,20 @@
 
 <svelte:window onkeydown={onKey} />
 
-<MovableDialog title="Update Selection" onClose={() => finish(false)} width={340}>
+<MovableDialog title={m.update_selection()} onClose={() => finish(false)} width={340}>
 	{#if morph}
-		<div class="us-seg seg" role="group" aria-label="Direction">
-			<SegButton on={direction === 'expand'} onclick={() => (direction = 'expand')} label="Expand" title="Grow the selection outward" />
-			<SegButton on={direction === 'shrink'} onclick={() => (direction = 'shrink')} label="Shrink" title="Pull the selection inward" />
+		<div class="us-seg seg" role="group" aria-label={m.direction()}>
+			<SegButton on={direction === 'expand'} onclick={() => (direction = 'expand')} label={m.expand()} title={m.grow_the_selection_outward()} />
+			<SegButton on={direction === 'shrink'} onclick={() => (direction = 'shrink')} label={m.shrink()} title={m.pull_the_selection_inward()} />
 		</div>
-		<FilterSlider label="Amount" min={1} max={200} step={1} default={5} unit=" px" bind:value={amount} />
+		<FilterSlider label={m.amount()} min={1} max={200} step={1} default={5} unit=" px" bind:value={amount} />
 	{:else}
-		<p class="us-empty">Select an area first.</p>
+		<p class="us-empty">{m.select_an_area_first()}</p>
 	{/if}
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={() => finish(false)}>Cancel</button>
-		<button class="btn-primary" disabled={!morph} onclick={() => finish(true)}>OK</button>
+		<button class="btn-secondary" onclick={() => finish(false)}>{m.cancel()}</button>
+		<button class="btn-primary" disabled={!morph} onclick={() => finish(true)}>{m.ok()}</button>
 	{/snippet}
 </MovableDialog>
 

@@ -2,6 +2,8 @@
 // (palette, grey, 15/16/24/32-bit colour, with or without RLE), writes
 // uncompressed 32-bit BGRA, which every TGA reader understands.
 
+import { m } from '../../i18n';
+
 export interface RawImage {
 	width: number;
 	height: number;
@@ -12,7 +14,7 @@ export interface RawImage {
 const HEADER = 18;
 
 export function decodeTga(b: Uint8Array): RawImage {
-	if (b.length < HEADER) throw new Error('Truncated TGA.');
+	if (b.length < HEADER) throw new Error(m.truncated_tga());
 	const u16 = (o: number) => b[o] | (b[o + 1] << 8);
 	const type = b[2];
 	const rle = type >= 9;
@@ -23,7 +25,7 @@ export function decodeTga(b: Uint8Array): RawImage {
 	const descriptor = b[17];
 	const depthOk =
 		kind === 1 ? bits === 8 && b[1] === 1 : kind === 2 ? [15, 16, 24, 32].includes(bits) : kind === 3 && (bits === 8 || bits === 16);
-	if (![1, 2, 3, 9, 10, 11].includes(type) || !depthOk || !width || !height) throw new Error('Unsupported TGA.');
+	if (![1, 2, 3, 9, 10, 11].includes(type) || !depthOk || !width || !height) throw new Error(m.unsupported_tga());
 
 	const mapFirst = u16(3);
 	const mapLength = u16(5);
@@ -67,7 +69,7 @@ export function decodeTga(b: Uint8Array): RawImage {
 		}
 	};
 	for (let i = 0; i < total; ) {
-		if (p >= b.length) throw new Error('Truncated TGA.');
+		if (p >= b.length) throw new Error(m.truncated_tga());
 		let count = total;
 		let repeat = false;
 		if (rle) {
@@ -75,7 +77,7 @@ export function decodeTga(b: Uint8Array): RawImage {
 			count = (packet & 127) + 1;
 			repeat = packet > 127;
 		}
-		if (p + (repeat ? 1 : Math.min(count, total - i)) * size > b.length) throw new Error('Truncated TGA.');
+		if (p + (repeat ? 1 : Math.min(count, total - i)) * size > b.length) throw new Error(m.truncated_tga());
 		for (let n = 0; n < count && i < total; n++, i++) {
 			put(i, p);
 			if (!repeat) p += size;
@@ -92,7 +94,7 @@ export function decodeTga(b: Uint8Array): RawImage {
 }
 
 export function encodeTga({ width, height, pixels }: RawImage): Uint8Array<ArrayBuffer> {
-	if (width > 0xffff || height > 0xffff) throw new Error('Too large for TGA.');
+	if (width > 0xffff || height > 0xffff) throw new Error(m.too_large_for_tga());
 	const out = new Uint8Array(HEADER + width * height * 4);
 	out[2] = 2; // uncompressed colour
 	out[12] = width & 255;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './EffectSelect.css';
 	// Layer: components. A labelled dropdown row for effect UIs whose param has
 	// kind === 'select': renders a native <select> over the param's `options`
@@ -45,8 +46,8 @@
 		<button
 			class="fsel-reset"
 			type="button"
-			title="Reset to default"
-			aria-label="Reset to default"
+			title={m.reset_to_default()}
+			aria-label={m.reset_to_default()}
 			disabled={value === dflt}
 			onclick={reset}
 		>↺</button>

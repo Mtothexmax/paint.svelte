@@ -1,3 +1,4 @@
+import { m as msg } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { runCpuAlgorithm } from '../cpu/run';
 import { forMethod, methodSettings, type MethodSpec } from '../methodParams';
@@ -14,24 +15,24 @@ import { adaptiveMeanFilters } from './binarize/adaptiveMean';
 //   Fuzzy C-Means with a Markov prior (CPU)                 ../cpu/fuzzyCMeans.ts
 // The shader methods preview instantly; the CPU ones run in the worker.
 
-const GLOBAL: MethodSpec = { value: 0, label: 'Global', title: 'Global threshold', prefix: 'gt_' };
-const ADAPTIVE: MethodSpec = { value: 1, label: 'Adaptive', title: 'Adaptive (local mean)', prefix: 'ad_' };
-const SAUVOLA: MethodSpec = { value: 2, label: 'Sauvola', title: 'Sauvola (local mean + deviation)', prefix: 'sv_' };
-const NIBLACK: MethodSpec = { value: 3, label: 'Niblack', title: 'Niblack (local mean + deviation)', prefix: 'nb_' };
-const BRADLEY: MethodSpec = { value: 5, label: 'Bradley', title: 'Bradley–Roth (local mean)', prefix: 'br_' };
-const FCM: MethodSpec = { value: 4, label: 'FCM', title: 'Fuzzy C-Means segmentation', prefix: 'fc_' };
+const GLOBAL: MethodSpec = { value: 0, label: msg.global(), title: msg.global_threshold(), prefix: 'gt_' };
+const ADAPTIVE: MethodSpec = { value: 1, label: msg.adaptive(), title: msg.adaptive_local_mean(), prefix: 'ad_' };
+const SAUVOLA: MethodSpec = { value: 2, label: msg.sauvola(), title: msg.sauvola_local_mean_deviation(), prefix: 'sv_' };
+const NIBLACK: MethodSpec = { value: 3, label: msg.niblack(), title: msg.niblack_local_mean_deviation(), prefix: 'nb_' };
+const BRADLEY: MethodSpec = { value: 5, label: msg.bradley(), title: msg.bradley_roth_local_mean(), prefix: 'br_' };
+const FCM: MethodSpec = { value: 4, label: 'FCM', title: msg.fuzzy_c_means_segmentation(), prefix: 'fc_' };
 // (values are stored settings: new methods get new values, the tab order is the array order)
 const METHODS = [GLOBAL, ADAPTIVE, SAUVOLA, NIBLACK, BRADLEY, FCM];
 
 const method = (s: EffectSettings) => METHODS.find((m) => m.value === s.method) ?? GLOBAL;
 
 const definition: EffectDefinition = {
-	label: 'Binarization',
+	label: msg.binarization(),
 	icon: '◐',
 	params: [
 		{
 			key: 'method',
-			label: 'Method',
+			label: msg.method(),
 			kind: 'tabs',
 			default: 0,
 			options: METHODS.map(({ value, label, title }) => ({ value, label, title }))
@@ -39,7 +40,7 @@ const definition: EffectDefinition = {
 		...forMethod(GLOBAL, [
 			{
 				key: 'threshold',
-				label: 'Threshold',
+				label: msg.threshold(),
 				min: 0,
 				max: 255,
 				step: 1,
@@ -48,41 +49,41 @@ const definition: EffectDefinition = {
 			}
 		]),
 		...forMethod(ADAPTIVE, [
-			{ key: 'radius', label: 'Neighbourhood Radius', min: 2, max: 96, step: 1, default: 20 },
-			{ key: 'offset', label: 'Threshold Offset (%)', min: -30, max: 50, step: 1, default: 8 },
-			{ key: 'contrast', label: 'Contrast', min: 1, max: 100, step: 1, default: 25 },
-			{ key: 'hardness', label: 'Hardness (%)', min: 0, max: 100, step: 1, default: 100 },
-			{ key: 'invert', label: 'Invert (white on black)', kind: 'checkbox', default: 0 }
+			{ key: 'radius', label: msg.neighbourhood_radius(), min: 2, max: 96, step: 1, default: 20 },
+			{ key: 'offset', label: msg.threshold_offset(), min: -30, max: 50, step: 1, default: 8 },
+			{ key: 'contrast', label: msg.contrast(), min: 1, max: 100, step: 1, default: 25 },
+			{ key: 'hardness', label: msg.hardness_2(), min: 0, max: 100, step: 1, default: 100 },
+			{ key: 'invert', label: msg.invert_white_on_black(), kind: 'checkbox', default: 0 }
 		]),
 		...forMethod(SAUVOLA, [
-			{ key: 'radius', label: 'Window Radius', min: 2, max: 100, step: 1, default: 15 },
-			{ key: 'k', label: 'Sensitivity (k)', min: 0.05, max: 0.8, step: 0.01, default: 0.34 },
-			{ key: 'invert', label: 'Invert (white on black)', kind: 'checkbox', default: 0 }
+			{ key: 'radius', label: msg.window_radius(), min: 2, max: 100, step: 1, default: 15 },
+			{ key: 'k', label: msg.sensitivity_k(), min: 0.05, max: 0.8, step: 0.01, default: 0.34 },
+			{ key: 'invert', label: msg.invert_white_on_black(), kind: 'checkbox', default: 0 }
 		]),
 		...forMethod(NIBLACK, [
-			{ key: 'radius', label: 'Window Radius', min: 2, max: 100, step: 1, default: 15 },
-			{ key: 'k', label: 'Sensitivity (k)', min: -1, max: 0.5, step: 0.01, default: -0.2, centerTick: true },
-			{ key: 'invert', label: 'Invert (white on black)', kind: 'checkbox', default: 0 }
+			{ key: 'radius', label: msg.window_radius(), min: 2, max: 100, step: 1, default: 15 },
+			{ key: 'k', label: msg.sensitivity_k(), min: -1, max: 0.5, step: 0.01, default: -0.2, centerTick: true },
+			{ key: 'invert', label: msg.invert_white_on_black(), kind: 'checkbox', default: 0 }
 		]),
 		...forMethod(BRADLEY, [
-			{ key: 'radius', label: 'Window Radius', min: 2, max: 200, step: 1, default: 40 },
-			{ key: 'k', label: 'Threshold Below Mean (%)', min: 0, max: 50, step: 1, default: 15 },
-			{ key: 'invert', label: 'Invert (white on black)', kind: 'checkbox', default: 0 }
+			{ key: 'radius', label: msg.window_radius(), min: 2, max: 200, step: 1, default: 40 },
+			{ key: 'k', label: msg.threshold_below_mean(), min: 0, max: 50, step: 1, default: 15 },
+			{ key: 'invert', label: msg.invert_white_on_black(), kind: 'checkbox', default: 0 }
 		]),
 		...forMethod(FCM, [
-			{ key: 'clusters', label: 'Clusters', min: 2, max: 8, step: 1, default: 2 },
-			{ key: 'noise', label: 'Noise Suppression', min: 0, max: 100, step: 1, default: 50 },
-			{ key: 'smoothing', label: 'Markov Smoothing', min: 0, max: 100, step: 1, default: 40 },
-			{ key: 'fuzziness', label: 'Fuzziness (m)', min: 1.1, max: 4, step: 0.1, default: 2 },
+			{ key: 'clusters', label: msg.clusters(), min: 2, max: 8, step: 1, default: 2 },
+			{ key: 'noise', label: msg.noise_suppression(), min: 0, max: 100, step: 1, default: 50 },
+			{ key: 'smoothing', label: msg.markov_smoothing(), min: 0, max: 100, step: 1, default: 40 },
+			{ key: 'fuzziness', label: msg.fuzziness_m(), min: 1.1, max: 4, step: 0.1, default: 2 },
 			{
 				key: 'output',
-				label: 'Output',
+				label: msg.output(),
 				kind: 'select',
 				default: 0,
 				options: [
-					{ value: 0, label: 'Even steps (black → white)' },
-					{ value: 1, label: 'Cluster brightness' },
-					{ value: 2, label: 'Mean colour' }
+					{ value: 0, label: msg.even_steps_black_white() },
+					{ value: 1, label: msg.cluster_brightness() },
+					{ value: 2, label: msg.mean_colour() }
 				]
 			}
 		])

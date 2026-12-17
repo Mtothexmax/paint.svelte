@@ -14,7 +14,21 @@
 		{ "key": "color", "label": "Color", "type": "color", "default": "#000000" },
 		{ "key": "fill", "label": "Fill the rest", "type": "checkbox", "default": false },
 		{ "key": "second", "label": "Second color", "type": "color", "default": "#ffffff", "showWhen": {"key": "fill", "values": [1]} }
-	]
+	],
+	"translations": {
+		"de": {
+			"Grid / Checkerboard": "Gitter / Schachbrett",
+			"Draws a grid or a checkerboard.": "Zeichnet ein Gitter oder ein Schachbrett.",
+			"Type": "Art",
+			"Grid": "Gitter",
+			"Checkerboard": "Schachbrett",
+			"Size": "Größe",
+			"Line width": "Linienbreite",
+			"Color": "Farbe",
+			"Fill the rest": "Rest füllen",
+			"Second color": "Zweite Farbe"
+		}
+	}
 }
 */
 

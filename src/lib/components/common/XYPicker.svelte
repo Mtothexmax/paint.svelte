@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './XYPicker.css';
 	// Layer: components. Reusable 2D position picker (FL Studio style XY pad):
 	// a square pad you click / drag to place a point, plus editable X / Y number
@@ -137,7 +138,7 @@ const ty = $derived(
 					max={maxX}
 					step={step}
 					value={value.x}
-					title="X value"
+					title={m.x_value()}
 					onchange={(e) => commitText('x', (e.currentTarget as HTMLInputElement).value)}
 					onkeydown={(e) => {
 						if (e.key === 'Enter') commitText('x', (e.currentTarget as HTMLInputElement).value);
@@ -147,8 +148,8 @@ const ty = $derived(
 				<button
 					class="xyp-reset"
 					type="button"
-					title="Reset X to default"
-					aria-label="Reset X to default"
+					title={m.reset_x_to_default()}
+					aria-label={m.reset_x_to_default()}
 					disabled={value.x === dflt.x}
 					onclick={resetX}
 				>↺</button>
@@ -163,7 +164,7 @@ const ty = $derived(
 					max={maxY}
 					step={step}
 					value={value.y}
-					title="Y value"
+					title={m.y_value()}
 					onchange={(e) => commitText('y', (e.currentTarget as HTMLInputElement).value)}
 					onkeydown={(e) => {
 						if (e.key === 'Enter') commitText('y', (e.currentTarget as HTMLInputElement).value);
@@ -173,8 +174,8 @@ const ty = $derived(
 				<button
 					class="xyp-reset"
 					type="button"
-					title="Reset Y to default"
-					aria-label="Reset Y to default"
+					title={m.reset_y_to_default()}
+					aria-label={m.reset_y_to_default()}
 					disabled={value.y === dflt.y}
 					onclick={resetY}
 				>↺</button>

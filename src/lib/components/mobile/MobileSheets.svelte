@@ -2,6 +2,7 @@
 	// Layer: components/mobile. All bottom sheets of the phone layout. The
 	// Layers / History / layer-effects sheets host the SAME panels as the
 	// desktop sidebar — no second implementation of their logic.
+	import { m } from '../../i18n';
 	import MobileSheet from './MobileSheet.svelte';
 	import MobileMenu from './MobileMenu.svelte';
 	import LayersPanel from '../panels/LayersPanel.svelte';
@@ -35,14 +36,14 @@
 			const name = `${doc.name.replace(/\.[^.]+$/, '')}.png`;
 			const file = new File([blob], name, { type: 'image/png' });
 			if (navigator.canShare && !navigator.canShare({ files: [file] })) {
-				showNotice('This browser cannot share images — use Save instead.', 'error');
+				showNotice(m.this_browser_cannot_share_images_use_save(), 'error');
 				return;
 			}
 			await navigator.share({ files: [file], title: name });
 		} catch (err) {
 			if (err instanceof DOMException && err.name === 'AbortError') return; // user closed the share sheet
 			console.error(err);
-			showNotice('Sharing failed.', 'error');
+			showNotice(m.sharing_failed(), 'error');
 		}
 	}
 	/** Menu search text — the field sits in the sheet head, the results in the menu body. */
@@ -50,13 +51,13 @@
 	let effectQuery = $state('');
 </script>
 
-<MobileSheet open={$mobileSheet === 'menu'} title="Menu" onClose={closeMobileSheet}>
+<MobileSheet open={$mobileSheet === 'menu'} title={m.menu()} onClose={closeMobileSheet}>
 	{#snippet head()}
 		<input
 			class="m-search m-search-head"
 			type="search"
-			placeholder="Search commands …"
-			aria-label="Search commands"
+			placeholder={m.search_commands_more()}
+			aria-label={m.search_commands()}
 			autocomplete="off"
 			spellcheck={false}
 			bind:value={menuQuery}
@@ -65,13 +66,13 @@
 	<MobileMenu bind:query={menuQuery} />
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'effects'} title="Effects" onClose={closeMobileSheet}>
+<MobileSheet open={$mobileSheet === 'effects'} title={m.effects()} onClose={closeMobileSheet}>
 	{#snippet head()}
 		<input
 			class="m-search m-search-head"
 			type="search"
-			placeholder="Search effects …"
-			aria-label="Search effects"
+			placeholder={m.search_effects_more()}
+			aria-label={m.search_effects()}
 			autocomplete="off"
 			spellcheck={false}
 			bind:value={effectQuery}
@@ -80,18 +81,18 @@
 	<MobileMenu bind:query={effectQuery} effectsOnly />
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'layers'} title="Layers" onClose={closeMobileSheet} headless>
+<MobileSheet open={$mobileSheet === 'layers'} title={m.layers_2()} onClose={closeMobileSheet} headless>
 	<div class="m-panel-host"><LayersPanel /></div>
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'history'} title="History" onClose={closeMobileSheet} headless>
+<MobileSheet open={$mobileSheet === 'history'} title={m.history()} onClose={closeMobileSheet} headless>
 	<div class="m-panel-host"><HistoryPanel /></div>
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'docs'} title="Open images" onClose={closeMobileSheet}>
+<MobileSheet open={$mobileSheet === 'docs'} title={m.open_images()} onClose={closeMobileSheet}>
 	{#snippet actions()}
-		<button class="m-small-btn" onclick={() => { closeMobileSheet(); openDialog('newImage'); }}>＋ New</button>
-		<button class="m-small-btn" onclick={() => { closeMobileSheet(); openFromPicker(); }}>📂 Open</button>
+		<button class="m-small-btn" onclick={() => { closeMobileSheet(); openDialog('newImage'); }}>{m.new_action()}</button>
+		<button class="m-small-btn" onclick={() => { closeMobileSheet(); openFromPicker(); }}>{m.open_2()}</button>
 	{/snippet}
 	{#each $documents.docs as doc (doc.id)}
 		<div class="m-row m-doc-row" class:on={doc.id === $documents.activeId}>
@@ -101,32 +102,32 @@
 				</span>
 				<span class="m-row-text">{doc.name}{doc.dirty ? '*' : ''}<small>{doc.width} × {doc.height}</small></span>
 			</button>
-			<button class="m-small-btn" aria-label="Close {doc.name}" onclick={() => closeDocument(doc.id)}>✕</button>
+			<button class="m-small-btn" aria-label={m.close_2({ doc: doc.name })} onclick={() => closeDocument(doc.id)}>✕</button>
 		</div>
 	{/each}
 	<button class="m-row" onclick={() => run('file.newFromClipboard')}>
-		<span class="m-row-ic">📋</span><span class="m-row-text">New from clipboard</span>
+		<span class="m-row-ic">📋</span><span class="m-row-text">{m.new_from_clipboard()}</span>
 	</button>
 </MobileSheet>
 
-<MobileSheet open={$mobileSheet === 'save'} title="Save &amp; share" onClose={closeMobileSheet}>
+<MobileSheet open={$mobileSheet === 'save'} title={m.save_share()} onClose={closeMobileSheet}>
 	<button class="m-row" onclick={() => run('file.save')}>
-		<span class="m-row-ic">💾</span><span class="m-row-text">Save as PNG</span>
+		<span class="m-row-ic">💾</span><span class="m-row-text">{m.save_as_png()}</span>
 	</button>
 	<button class="m-row" onclick={() => run('file.saveJpg')}>
-		<span class="m-row-ic">💾</span><span class="m-row-text">Save as JPG</span>
+		<span class="m-row-ic">💾</span><span class="m-row-text">{m.save_as_jpg()}</span>
 	</button>
 	{#if canShare}
 		<button class="m-row" onclick={share}>
-			<span class="m-row-ic">📤</span><span class="m-row-text">Share …<small>Messages, mail, photos …</small></span>
+			<span class="m-row-ic">📤</span><span class="m-row-text">{m.share()}<small>{m.messages_mail_photos()}</small></span>
 		</button>
 	{/if}
 	<button class="m-row" onclick={() => run('file.copyImage')}>
-		<span class="m-row-ic">📋</span><span class="m-row-text">Copy image</span>
+		<span class="m-row-ic">📋</span><span class="m-row-text">{m.copy_image()}</span>
 	</button>
 </MobileSheet>
 
 <!-- Layer effects (fx button in the Layers sheet) -->
-<MobileSheet open={$layerEffectsPanelOpen} title="Layer effects" tall onClose={closeLayerEffectsPanel}>
+<MobileSheet open={$layerEffectsPanelOpen} title={m.layer_effects()} tall onClose={closeLayerEffectsPanel}>
 	<div class="m-panel-host m-fx-host"><EffectPanel /></div>
 </MobileSheet>

@@ -12,7 +12,17 @@
 		{ "key": "angle", "label": "Screen angle", "type": "range", "min": 0, "max": 90, "default": 45, "step": 1 },
 		{ "key": "ink", "label": "Ink", "type": "color", "default": "#102040" },
 		{ "key": "paper", "label": "White paper", "type": "checkbox", "default": true }
-	]
+	],
+	"translations": {
+		"de": {
+			"Halftone Screen": "Halbtonraster",
+			"Turns a picture into printed dots.": "Macht aus einem Bild gedruckte Rasterpunkte.",
+			"Dot size": "Punktgröße",
+			"Screen angle": "Rasterwinkel",
+			"Ink": "Druckfarbe",
+			"White paper": "Weißes Papier"
+		}
+	}
 }
 */
 

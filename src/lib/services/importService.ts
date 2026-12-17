@@ -7,6 +7,7 @@
 // first (SvgSizeDialog, also on File > Open) and are rasterised at exactly
 // that size, so they stay crisp.
 
+import { m } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import { addLayerFromBitmap } from './layersService';
 import { decodeImageFile, EXTRA_IMAGE_TYPES } from './imageDecode';
@@ -142,7 +143,7 @@ export async function importFilesAsLayers(fileList: FileList | File[]): Promise<
 	const files = Array.from(fileList);
 	const doc = documentRegistry.active;
 	if (!doc || !files.length) {
-		if (!doc) showNotice('Open or create an image first.', 'error');
+		if (!doc) showNotice(m.open_or_create_an_image_first(), 'error');
 		return;
 	}
 	let ok = 0;
@@ -162,7 +163,7 @@ export async function importFilesAsLayers(fileList: FileList | File[]): Promise<
 				const bitmap = canvas.transferToImageBitmap();
 				try {
 					if (documentRegistry.active !== doc) return; // tab switched meanwhile
-					addLayerFromBitmap(bitmap, file.name.replace(/\.[^.]+$/, '') || 'Imported Layer');
+					addLayerFromBitmap(bitmap, file.name.replace(/\.[^.]+$/, '') || m.imported_layer());
 					ok++;
 				} finally {
 					bitmap.close();
@@ -174,8 +175,8 @@ export async function importFilesAsLayers(fileList: FileList | File[]): Promise<
 			failed++;
 		}
 	}
-	if (ok > 0) showNotice(`Imported ${ok} layer${ok > 1 ? 's' : ''}.`);
-	if (failed > 0) showNotice(`${failed} file(s) could not be imported.`, 'error');
+	if (ok > 0) showNotice(ok === 1 ? m.imported_1_layer() : m.imported_layers({ ok }));
+	if (failed > 0) showNotice(m.file_s_could_not_be_imported({ failed }), 'error');
 }
 
 /** File > Import as Layers…: picks image files and adds them as layers. */

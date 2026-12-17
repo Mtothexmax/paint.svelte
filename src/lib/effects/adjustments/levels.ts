@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
@@ -40,20 +41,20 @@ ${ADJUST_GLSL}
 `;
 
 const definition: EffectDefinition = {
-	label: 'Levels',
+	label: m.levels(),
 	icon: '📊',
 	// Opens the dedicated Paint.NET-style Levels dialog instead of the
 	// generic slider sheet.
 	dialog: 'levels',
 	params: [
-		{ key: 'inBlack', label: 'Input Black', min: 0, max: 254, step: 1, default: 0 },
-		{ key: 'inWhite', label: 'Input White', min: 1, max: 255, step: 1, default: 255 },
-		{ key: 'gamma', label: 'Gamma (×100)', min: 1, max: 1000, step: 1, default: 100 },
-		{ key: 'outBlack', label: 'Output Black', min: 0, max: 255, step: 1, default: 0 },
-		{ key: 'outWhite', label: 'Output White', min: 0, max: 255, step: 1, default: 255 },
-		{ key: 'chR', label: 'Red channel', min: 0, max: 1, step: 1, default: 1, kind: 'checkbox' },
-		{ key: 'chG', label: 'Green channel', min: 0, max: 1, step: 1, default: 1, kind: 'checkbox' },
-		{ key: 'chB', label: 'Blue channel', min: 0, max: 1, step: 1, default: 1, kind: 'checkbox' }
+		{ key: 'inBlack', label: m.input_black(), min: 0, max: 254, step: 1, default: 0 },
+		{ key: 'inWhite', label: m.input_white(), min: 1, max: 255, step: 1, default: 255 },
+		{ key: 'gamma', label: m.gamma_x_100(), min: 1, max: 1000, step: 1, default: 100 },
+		{ key: 'outBlack', label: m.output_black(), min: 0, max: 255, step: 1, default: 0 },
+		{ key: 'outWhite', label: m.output_white(), min: 0, max: 255, step: 1, default: 255 },
+		{ key: 'chR', label: m.red_channel(), min: 0, max: 1, step: 1, default: 1, kind: 'checkbox' },
+		{ key: 'chG', label: m.green_channel(), min: 0, max: 1, step: 1, default: 1, kind: 'checkbox' },
+		{ key: 'chB', label: m.blue_channel(), min: 0, max: 1, step: 1, default: 1, kind: 'checkbox' }
 	],
 	filter: (settings: EffectSettings) => {
 		const lo = settings.inBlack / 255;

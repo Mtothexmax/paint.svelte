@@ -28,6 +28,8 @@ No install, no account. Your images never leave your device.
 - 📄 **Documents and scans** – remove shadows from photographed pages and turn them into clean black and white (Sauvola, Niblack, Bradley, adaptive and global thresholding).
 - 🤖 **Optional AI tools** – background removal, document shadow removal and upscaling, running locally on your graphics card or CPU.
 - ⚡ **Fast** – demanding filters run on the GPU (WebGPU) where available and fall back to the CPU automatically.
+- 🌍 **English and German** – follows the browser or system, changeable in the settings.
+- ⌨️ **Your own shortcuts** – every command can get another key.
 - 💾 **Picks up where you left off** – open images are restored after a reload or restart.
 
 <div align="center">
@@ -59,7 +61,7 @@ npm install
 npm run dev
 ```
 
-Then open the URL Vite prints. Type checks: `npm run check`.
+Then open the URL Vite prints. Type checks: `npm run check`, tests: `npm test` and `npm run test:e2e`. Texts and translations: [I18N.md](I18N.md).
 
 Native apps (needs [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/)):
 

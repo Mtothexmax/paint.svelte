@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './FilterSlider.css';
 	// Layer: components. Compact single-row slider for filter dialogs: -/+
 	// step buttons around a custom drag track with the LABEL overlaid inside
@@ -275,8 +276,8 @@
 		type="button"
 		class="fsl-step"
 		class:push={pushDir === -1}
-		title="Decrease (right-click: −10 steps)"
-		aria-label="Decrease {label}"
+		title={m.decrease_right_click_10_steps()}
+		aria-label={m.decrease({ label })}
 		onmousedown={(e) => startStep(-1, e)}
 		onmouseup={stopStep}
 		onmouseleave={stopStep}
@@ -294,7 +295,7 @@
 		aria-valuemax={max}
 		aria-valuenow={clampToRange(value)}
 		aria-valuetext="{displayValue}{unit}"
-		title="{label} — drag to set (Alt: fine adjust), double-click to reset"
+		title={m.drag_to_set_alt_fine_adjust_double_click_to({ label })}
 		onpointerdown={onTrackDown}
 		onpointermove={onTrackMove}
 		onpointerup={onTrackUp}
@@ -345,8 +346,8 @@
 				class="fsl-valuebox"
 				role="button"
 				tabindex="0"
-				aria-label="{label} value — activate to type a value"
-				title="Double-click or right-click to type a value"
+				aria-label={m.value_activate_to_type_a_value({ label })}
+				title={m.double_click_or_right_click_to_type_a_value()}
 				onkeydown={(e) => {
 					if (e.key === 'Enter' || e.key === ' ') {
 						e.preventDefault();
@@ -366,7 +367,7 @@
 					inputmode="decimal"
 					autocomplete="off"
 					spellcheck={false}
-					aria-label="{label} value"
+					aria-label={m.value({ label })}
 					style="width:{editCh}ch;"
 					onmousedown={(e) => {
 						// Left press must not focus the field (no caret) — the
@@ -386,8 +387,8 @@
 		type="button"
 		class="fsl-step"
 		class:push={pushDir === 1}
-		title="Increase (right-click: +10 steps)"
-		aria-label="Increase {label}"
+		title={m.increase_right_click_10_steps()}
+		aria-label={m.increase({ label })}
 		onmousedown={(e) => startStep(1, e)}
 		onmouseup={stopStep}
 		onmouseleave={stopStep}
@@ -397,8 +398,8 @@
 		<button
 			class="fsl-reset"
 			type="button"
-			title="Reset to default"
-			aria-label="Reset to default"
+			title={m.reset_to_default()}
+			aria-label={m.reset_to_default()}
 			disabled={value === dflt}
 			onclick={reset}
 		>↺</button>

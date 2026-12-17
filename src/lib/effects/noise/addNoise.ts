@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -76,12 +77,12 @@ const ADD_NOISE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Add Noise',
+    label: m.add_noise(),
     icon: '🌫',
     params: [
         {
             key: 'amount',
-            label: 'Amount',
+            label: m.amount(),
             min: 0,
             max: 100,
             step: 1,
@@ -89,7 +90,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'monochrome',
-            label: 'Monochrome',
+            label: m.monochrome(),
             min: 0,
             max: 100,
             step: 1,
@@ -97,7 +98,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'seed',
-            label: 'Seed',
+            label: m.seed(),
             min: 0,
             max: 1000,
             step: 1,
@@ -105,7 +106,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'linkAlpha',
-            label: 'Link to alpha',
+            label: m.link_to_alpha(),
             min: 0,
             max: 1,
             step: 1,

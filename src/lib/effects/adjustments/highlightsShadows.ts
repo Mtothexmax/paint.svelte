@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
@@ -49,12 +50,12 @@ ${ADJUST_GLSL}
 `;
 
 const definition: EffectDefinition = {
-	label: 'Highlights / Shadows',
+	label: m.highlights_shadows(),
 	icon: '🌗',
 	params: [
 		{
 			key: 'highlights',
-			label: 'Highlights',
+			label: m.highlights(),
 			min: -100,
 			max: 100,
 			step: 1,
@@ -64,7 +65,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'shadows',
-			label: 'Shadows',
+			label: m.shadows(),
 			min: -100,
 			max: 100,
 			step: 1,

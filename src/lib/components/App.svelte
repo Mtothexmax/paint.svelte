@@ -5,6 +5,7 @@
 	// bottom sheets). Only the chrome around the canvas is swapped — the
 	// <EditorCanvas> itself stays mounted, so rotating a phone across the
 	// breakpoint never re-creates the renderer.
+	import { m } from '../i18n';
 	import './mobile/mobile.css';
 	import { onMount } from 'svelte';
 	import { documents } from '../state/documents';
@@ -125,7 +126,7 @@
 		// the canvas setup, instead of blocking the first paint.
 		loadEffects().catch((err) => {
 			console.error('[effects] catalog failed to load:', err);
-			showNotice('Effects could not be loaded — please reload the page.', 'error');
+			showNotice(m.effects_could_not_be_loaded_please_reload(), 'error');
 		});
 		const stopShortcuts = startShortcutService();
 		const stopLinks = routeExternalLinks();
@@ -146,7 +147,7 @@
 			// Android app: images shared with it ("Send to", "Open with").
 			const stopAndroid = listenForAndroidShares(
 				(files) => void openFiles(files),
-				(n) => showNotice(`Could not read ${n} shared file(s).`, 'error')
+				(n) => showNotice(m.could_not_read_shared_file_s({ value: n }), 'error')
 			);
 			stopOpenRequests = () => {
 				stopDesktop();

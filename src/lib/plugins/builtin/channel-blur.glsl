@@ -13,7 +13,16 @@
 		{ "key": "green", "label": "Green", "type": "checkbox", "default": true },
 		{ "key": "blue", "label": "Blue", "type": "checkbox", "default": true },
 		{ "key": "alpha", "label": "Alpha", "type": "checkbox", "default": true }
-	]
+	],
+	"translations": {
+		"de": {
+			"Channel Blur": "Kanäle weichzeichnen",
+			"Gaussian blur for single colour channels or the transparency.": "Gaußscher Weichzeichner für einzelne Farbkanäle oder die Transparenz.",
+			"Red": "Rot",
+			"Green": "Grün",
+			"Blue": "Blau"
+		}
+	}
 }
 */
 

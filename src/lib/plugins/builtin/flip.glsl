@@ -9,7 +9,17 @@
 	"description": "Mirrors the layer, or only what is selected.",
 	"controls": [
 		{ "key": "direction", "label": "Direction", "type": "select", "options": ["Horizontal", "Vertical", "Both"], "default": 0 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Flip": "Spiegeln",
+			"Mirrors the layer, or only what is selected.": "Spiegelt die Ebene oder nur das Ausgewählte.",
+			"Direction": "Richtung",
+			"Horizontal": "Waagerecht",
+			"Vertical": "Senkrecht",
+			"Both": "Beides"
+		}
+	}
 }
 */
 

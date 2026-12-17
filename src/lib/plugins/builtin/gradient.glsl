@@ -19,7 +19,32 @@
 		{ "key": "x", "label": "Center X (%)", "type": "range", "min": 0, "max": 100, "default": 50, "step": 1 },
 		{ "key": "y", "label": "Center Y (%)", "type": "range", "min": 0, "max": 100, "default": 50, "step": 1 },
 		{ "key": "repeat", "label": "Beyond the end", "type": "select", "options": ["Stop", "Repeat", "Mirror"], "default": 0 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Gradient": "Farbverlauf",
+			"Linear, radial, square and conical gradients, mixed in RGB or around the colour wheel.": "Lineare, radiale, quadratische und kegelförmige Verläufe, in RGB oder um den Farbkreis gemischt.",
+			"Type": "Art",
+			"Square": "Quadratisch",
+			"Conical": "Kegelförmig",
+			"From": "Von",
+			"From opacity (%)": "Deckkraft am Anfang (%)",
+			"To": "Bis",
+			"To opacity (%)": "Deckkraft am Ende (%)",
+			"Mixing": "Mischung",
+			"RGB (linear light)": "RGB (lineares Licht)",
+			"Color wheel, short way": "Farbkreis, kurzer Weg",
+			"Color wheel, long way": "Farbkreis, langer Weg",
+			"Angle": "Winkel",
+			"Length (%)": "Länge (%)",
+			"Center X (%)": "Mitte X (%)",
+			"Center Y (%)": "Mitte Y (%)",
+			"Beyond the end": "Hinter dem Ende",
+			"Stop": "Anhalten",
+			"Repeat": "Wiederholen",
+			"Mirror": "Spiegeln"
+		}
+	}
 }
 */
 

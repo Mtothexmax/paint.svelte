@@ -14,7 +14,26 @@
 		{ "key": "light", "label": "Light color", "type": "color", "default": "#f4e8c8", "showWhen": {"key": "mode", "values": [3]} },
 		{ "key": "pattern", "label": "Pattern", "type": "select", "options": ["Coarse (4 × 4)", "Fine (8 × 8)", "Random"], "default": 1 },
 		{ "key": "size", "label": "Pixel size", "type": "range", "min": 1, "max": 16, "default": 1, "step": 1 }
-	]
+	],
+	"translations": {
+		"de": {
+			"Dithering (Ordered)": "Dithering (geordnet)",
+			"Few colours with a regular dot pattern, like old computers and consoles.": "Wenige Farben mit regelmäßigem Punktmuster, wie bei alten Computern und Konsolen.",
+			"Colors": "Farben",
+			"Black and white": "Schwarz und Weiß",
+			"Grey levels": "Graustufen",
+			"Color levels": "Farbstufen",
+			"Two own colors": "Zwei eigene Farben",
+			"Levels per channel": "Stufen pro Kanal",
+			"Dark color": "Dunkle Farbe",
+			"Light color": "Helle Farbe",
+			"Pattern": "Muster",
+			"Coarse (4 × 4)": "Grob (4 × 4)",
+			"Fine (8 × 8)": "Fein (8 × 8)",
+			"Random": "Zufällig",
+			"Pixel size": "Pixelgröße"
+		}
+	}
 }
 */
 

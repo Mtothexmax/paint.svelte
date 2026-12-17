@@ -3,6 +3,7 @@
 // outside the selection becomes transparent. Implemented ONCE here and shared
 // by the toolbars of every selection/move tool (and the Image menu).
 
+import { m } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import { emptySelection } from '../core/selection/SelectionModel';
 import type { Rect } from '../core/geometry';
@@ -91,7 +92,7 @@ export function cropToSelection(renderer: EditorRenderer): boolean {
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push(surfaceEntry(surfaces, doc, {
-		label: 'Crop to Selection',
+		label: m.crop_to_selection_2(),
 		swaps: [
 			...swaps.map(({ before, after }) => ({ before, after })),
 			{ before: beforeSelection.maskId, after: null }

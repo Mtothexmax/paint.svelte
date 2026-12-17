@@ -3,6 +3,7 @@
 	// shows the current exposure; a click opens a small panel with the
 	// Exposure slider and how strongly shadows / midtones / highlights react.
 	// Closes on Escape or a click outside.
+	import { m } from '../../i18n';
 	import { onDestroy } from 'svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
 	import EffectSelect from '../common/EffectSelect.svelte';
@@ -63,12 +64,12 @@
 	onDestroy(close);
 
 	const BLEND_OPTIONS = [
-		{ value: 0, label: 'Exposure (stops)' },
-		{ value: 1, label: 'Add / Subtract' },
-		{ value: 2, label: 'Screen / Multiply' },
-		{ value: 3, label: 'Soft Light' },
-		{ value: 4, label: 'Overlay' },
-		{ value: 5, label: 'Color Dodge / Burn' }
+		{ value: 0, label: m.exposure_stops() },
+		{ value: 1, label: m.add_subtract() },
+		{ value: 2, label: m.screen_multiply() },
+		{ value: 3, label: m.soft_light() },
+		{ value: 4, label: m.overlay() },
+		{ value: 5, label: m.color_dodge_burn() }
 	];
 	let blendIndex = $state(Math.max(0, EXPOSURE_BLENDS.indexOf($brushExposureBlend)));
 	$effect(() => {
@@ -96,10 +97,10 @@
 	class:on={open}
 	aria-expanded={open}
 	aria-haspopup="dialog"
-	title="Exposure settings: amount and which tones it affects"
+	title={m.exposure_settings_amount_and_which_tones_it()}
 	onclick={toggle}
 >
-	Exposure <span class="exp-val">{label}</span> ▾
+	{m.exposure()} <span class="exp-val">{label}</span> ▾
 </button>
 
 {#if open}
@@ -108,17 +109,17 @@
 		use:portal
 		class="exp-panel"
 		role="dialog"
-		aria-label="Exposure settings"
+		aria-label={m.exposure_settings()}
 		style="left:{pos.left}px; {pos.top !== null ? `top:${pos.top}px;` : `bottom:${pos.bottom}px;`} width:{PANEL_W}px; max-height:{pos.maxH}px;"
 	>
-		<FilterSlider label="Exposure" min={-100} max={100} step={1} default={30} centerTick bind:value={$brushExposure} />
-		<p class="exp-hint">Positive brightens, negative darkens (right button: the opposite).</p>
-		<EffectSelect label="Blend Mode" options={BLEND_OPTIONS} default={0} bind:value={blendIndex} />
-		<p class="exp-hint">Paired modes: the first one brightens, the second darkens (negative exposure).</p>
-		<div class="exp-head">Affects</div>
-		<FilterSlider label="Shadows" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureShadows} />
-		<FilterSlider label="Midtones" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureMidtones} />
-		<FilterSlider label="Highlights" min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureHighlights} />
+		<FilterSlider label={m.exposure()} min={-100} max={100} step={1} default={30} centerTick bind:value={$brushExposure} />
+		<p class="exp-hint">{m.positive_brightens_negative_darkens_right()}</p>
+		<EffectSelect label={m.blend_mode_2()} options={BLEND_OPTIONS} default={0} bind:value={blendIndex} />
+		<p class="exp-hint">{m.paired_modes_the_first_one_brightens_the()}</p>
+		<div class="exp-head">{m.affects()}</div>
+		<FilterSlider label={m.shadows()} min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureShadows} />
+		<FilterSlider label={m.midtones()} min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureMidtones} />
+		<FilterSlider label={m.highlights()} min={0} max={100} step={1} unit="%" default={100} bind:value={$brushExposureHighlights} />
 	</div>
 {/if}
 

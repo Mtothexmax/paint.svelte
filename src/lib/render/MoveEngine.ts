@@ -25,6 +25,7 @@
 // commits the floating pixels, the mask and the ants through the homography
 // that maps the selection box onto the resulting quad.
 
+import { m as msg } from '../i18n';
 import { Rectangle, Sprite } from 'pixi.js';
 import type { Point, Rect } from '../core/geometry';
 import { framePointsFromLoops, framePointsFromRect, type FramePoints } from '../core/geometry';
@@ -221,7 +222,7 @@ export class MoveEngine {
 		this.committed = after;
 		const session = this.session;
 		this.doc.history.push({
-			label: 'Transform',
+			label: msg.transform_2(),
 			tag: { floatSession: session },
 			undo: () => {
 				if (this.active && this.session === session) this.restore(before);
@@ -1287,7 +1288,7 @@ export class MoveEngine {
 		});
 		this.reset();
 
-		const label = this.pastedAtDrop ? (hooks?.label ?? 'Paste') : warped ? (this.mode === 'rotate' ? 'Rotate Selection' : 'Distort Selection') : 'Move Selection';
+		const label = this.pastedAtDrop ? (hooks?.label ?? msg.paste()) : warped ? (this.mode === 'rotate' ? msg.rotate_selection() : msg.distort_selection()) : msg.move_selection();
 		doc.setDirty(true);
 		doc.history.push(surfaceEntry(surfaces, doc, {
 			label,

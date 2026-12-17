@@ -18,6 +18,7 @@
 // texture per animation frame). The selection limits both modes. One
 // undoable surface swap on finish, like a brush stroke.
 
+import { m as msg } from '../i18n';
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { Point } from '../core/geometry';
 import type { ImageDocument } from '../core/document/ImageDocument';
@@ -486,7 +487,7 @@ export class ToneWarpEngine {
 		const { workId, beforeId } = this;
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
-		const label = this.s?.mode === 'warp' ? 'Warp Brush' : 'Exposure Brush';
+		const label = this.s?.mode === 'warp' ? msg.warp_brush() : msg.exposure_brush();
 		doc.history.push(layerSwapEntry(renderer, doc, layer, label, beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);

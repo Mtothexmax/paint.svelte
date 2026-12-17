@@ -4,6 +4,7 @@
 // shader, if it has one, is in a second comment. The plugins in ./builtin use
 // exactly the same format as the ones people install. Guide: PLUGINS.md.
 
+import { getLocale } from '../i18n';
 import type { EffectParam, EffectSettings, ResolvedEffect } from '../effects/types';
 import { shaderFilters } from './shader';
 
@@ -37,6 +38,8 @@ export interface PluginDefinition {
 	script: string | null;
 	/** Width of the window, if the plugin asks for one. */
 	width: number | null;
+	/** The plugin's own translations into the app's language. */
+	texts: Record<string, string>;
 }
 
 type Json = Record<string, unknown>;
@@ -110,8 +113,15 @@ function readPasses(code: string, first: number): ShaderPass[] {
 	return passes;
 }
 
+/** `"translations": { "de": { "English text": "German text" } }`; what is
+ * missing (or not a text) stays as it is. */
+function readTexts(json: Json, locale: string): Record<string, string> {
+	const all = isObject(json.translations) ? json.translations[locale] : null;
+	return isObject(all) ? Object.fromEntries(Object.entries(all).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
+}
+
 /** Reads and checks a plugin file; throws an Error made for showing. */
-export function parsePlugin(source: string): PluginDefinition {
+export function parsePlugin(source: string, locale: string = getLocale()): PluginDefinition {
 	if (source.length > MAX_LENGTH) throw new Error('The file is too large for a plugin.');
 	const header = /^\uFEFF?\s*\/\*\s*paint-plugin\b([\s\S]*?)\*\//.exec(source);
 	if (!header) throw new Error('This is not a plugin: it must start with /* paint-plugin { … } */.');
@@ -126,7 +136,9 @@ export function parsePlugin(source: string): PluginDefinition {
 	if (!/^[a-z0-9]+([.-][a-z0-9]+)*$/.test(id)) throw new Error('"id" may only have small letters, digits, "." and "-".');
 	const controls = json.controls ?? [];
 	if (!Array.isArray(controls) || controls.length > MAX_CONTROLS) throw new Error(`"controls" must be a list (at most ${MAX_CONTROLS}).`);
-	const params = controls.map(toParam);
+	const texts = readTexts(json, locale);
+	const own = (s: string) => (Object.hasOwn(texts, s) ? texts[s] : s);
+	const params = controls.map(toParam).map((p) => ({ ...p, label: own(p.label), ...(p.options && { options: p.options.map((o) => ({ ...o, label: own(o.label) })) }) }));
 	const keys = new Set(params.map((p) => p.key));
 	if (keys.size !== params.length) throw new Error('Two controls have the same "key".');
 	for (const p of params)
@@ -145,17 +157,18 @@ export function parsePlugin(source: string): PluginDefinition {
 	}
 	return {
 		id,
-		name: text(json, 'name', 60),
+		name: own(text(json, 'name', 60)),
 		icon: text(json, 'icon', 8, '🧩') || '🧩',
 		version: text(json, 'version', 20, '1.0'),
 		author: text(json, 'author', 100, ''),
 		license: text(json, 'license', 100, ''),
 		website: /^https?:\/\//i.test(website) ? website : '',
-		description: text(json, 'description', 500, ''),
+		description: own(text(json, 'description', 500, '')),
 		params,
 		passes,
 		script: type === 'script' ? source : null,
-		width: typeof json.width === 'number' ? Math.max(280, Math.min(900, json.width)) : null
+		width: typeof json.width === 'number' ? Math.max(280, Math.min(900, json.width)) : null,
+		texts
 	};
 }
 

@@ -4,6 +4,7 @@
 // tool). Outline uses the foreground colour, fill the background colour —
 // Paint.NET behaviour. After commit no live shape object remains.
 
+import { m } from '../i18n';
 import { CanvasSource, Container, Sprite, Texture, type RenderTexture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import type { RGBA } from '../core/color';
@@ -201,7 +202,7 @@ export function commitShapeToLayer(renderer: EditorRenderer, doc: ImageDocument,
 	layerObj.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 
-	doc.history.push(layerSwapEntry(renderer, doc, layerObj, 'Shape', beforeId, afterId));
+	doc.history.push(layerSwapEntry(renderer, doc, layerObj, m.shape_2(), beforeId, afterId));
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	return true;

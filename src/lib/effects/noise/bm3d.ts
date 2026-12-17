@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition } from '../types';
 import { runCpuParallel } from '../cpu/run';
 import { bm3dOverlap } from '../cpu/bm3d';
@@ -6,23 +7,23 @@ import { bm3dOverlap } from '../cpu/bm3d';
 // WebGPU compute shaders when available (../gpu/bm3dGpu.ts), otherwise — or
 // if the GPU run fails — the CPU in parallel Web Workers (../cpu/bm3d.ts).
 const definition: EffectDefinition = {
-	label: 'BM3D Denoise',
+	label: m.bm3d_denoise(),
 	icon: '🧽',
 	params: [
-		{ key: 'sigma', label: 'Noise Level (σ)', min: 1, max: 100, step: 1, default: 20 },
+		{ key: 'sigma', label: m.noise_level(), min: 1, max: 100, step: 1, default: 20 },
 		{
 			key: 'quality',
-			label: 'Quality',
+			label: m.quality(),
 			kind: 'select',
 			default: 0,
 			options: [
-				{ value: 0, label: 'Fast (preview-friendly)' },
-				{ value: 1, label: 'Normal' },
-				{ value: 2, label: 'High (slow)' }
+				{ value: 0, label: m.fast_preview_friendly() },
+				{ value: 1, label: m.normal() },
+				{ value: 2, label: m.high_slow() }
 			]
 		},
-		{ key: 'wiener', label: 'Wiener refinement (2nd step)', kind: 'checkbox', default: 1 },
-		{ key: 'gpu', label: 'Use WebGPU (faster)', kind: 'checkbox', default: 1 }
+		{ key: 'wiener', label: m.wiener_refinement_2nd_step(), kind: 'checkbox', default: 1 },
+		{ key: 'gpu', label: m.use_webgpu_faster(), kind: 'checkbox', default: 1 }
 	],
 	filter: () => [],
 	isNoop: () => false,

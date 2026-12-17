@@ -4,6 +4,7 @@
 // (surface-swap undo, same pattern as the shapes tool). Optional arrow heads
 // orient along the end tangents. After commit no live object remains.
 
+import { m } from '../i18n';
 import { CanvasSource, Container, Sprite, Texture, type RenderTexture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import type { RGBA } from '../core/color';
@@ -203,7 +204,7 @@ export function commitLineToLayer(renderer: EditorRenderer, doc: ImageDocument, 
 	layerObj.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 
-	doc.history.push(layerSwapEntry(renderer, doc, layerObj, 'Line', beforeId, afterId));
+	doc.history.push(layerSwapEntry(renderer, doc, layerObj, m.line(), beforeId, afterId));
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	return true;

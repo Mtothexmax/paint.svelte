@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -57,12 +58,12 @@ const TWIST_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Twist',
+    label: m.twist(),
     icon: '🌀',
     params: [
         {
             key: 'amount',
-            label: 'Amount',
+            label: m.amount(),
             min: -100,
             max: 100,
             step: 1,
@@ -71,7 +72,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'radiusPercentage',
-            label: 'Radius Percentage',
+            label: m.radius_percentage(),
             min: 0,
             max: 100,
             step: 1,
@@ -79,7 +80,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'center',
-            label: 'Center',
+            label: m.center(),
             kind: 'xy',
             minX: 0,
             maxX: 100,

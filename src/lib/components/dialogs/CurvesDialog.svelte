@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Layer: components. Paint.NET-style Curves dialog: channel tabs (RGB / R / G / B),
 	// SVG spline editor, live preview and apply via the same off-screen pipeline.
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
@@ -94,11 +95,11 @@
 	function apply() {
 		const r = getEditorRenderer();
 		r.setActiveLayerFilterPreview(null);
-		if (applyFilterSwap(r, 'Curves', () => curvesFilter(curve))) {
+		if (applyFilterSwap(r, m.curves(), () => curvesFilter(curve))) {
 			rememberLastApplied({
 				menu: 'adjustments',
-				name: 'Curves',
-				apply: () => applyFilterSwap(getEditorRenderer(), 'Curves', () => curvesFilter(curve))
+				name: m.curves(),
+				apply: () => applyFilterSwap(getEditorRenderer(), m.curves(), () => curvesFilter(curve))
 			});
 			closeDialog();
 		}
@@ -238,13 +239,13 @@
 
 <svelte:window onkeydown={onEnterKey} />
 
-<MovableDialog title="Curves" onClose={cancel} width={420} dock>
+<MovableDialog title={m.curves()} onClose={cancel} width={420} dock>
 	{#snippet titleLeft()}
 		<span class="filter-switcher">
 			<button
 				class="m-menu-btn"
-				title="Change adjustment"
-				aria-label="Change adjustment"
+				title={m.change_adjustment()}
+				aria-label={m.change_adjustment()}
 				aria-expanded={switcherOpen}
 				onclick={() => (switcherOpen = !switcherOpen)}
 			><img src={SwitchIcon} class="m-btn-ic" alt="" draggable="false" /></button>
@@ -265,13 +266,13 @@
 			<button
 				class="m-menu-btn"
 				title={prevDef.label}
-				aria-label="Previous adjustment: {prevDef.label}"
+				aria-label={m.previous_adjustment({ prevDef: prevDef.label })}
 				onclick={() => switchAdj(prevId)}
 			><img src={PrevIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 			<button
 				class="m-menu-btn"
 				title={nextDef.label}
-				aria-label="Next adjustment: {nextDef.label}"
+				aria-label={m.next_adjustment({ nextDef: nextDef.label })}
 				onclick={() => switchAdj(nextId)}
 			><img src={NextIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 		{/if}
@@ -336,7 +337,7 @@
 	</div>
 
 	<div class="row">
-		<button class="btn-reset" onclick={resetChannel}>Reset {CHANNELS.find((c) => c.key === activeChannel)?.label}</button>
+		<button class="btn-reset" onclick={resetChannel}>{m.reset({ name: CHANNELS.find((c) => c.key === activeChannel)?.label ?? '' })}</button>
 	</div>
 
 	{#snippet footerLeft()}
@@ -344,8 +345,8 @@
 	{/snippet}
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={cancel}>Cancel</button>
-		<button class="btn-primary" onclick={apply}>Apply</button>
+		<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+		<button class="btn-primary" onclick={apply}>{m.apply()}</button>
 	{/snippet}
 </MovableDialog>
 

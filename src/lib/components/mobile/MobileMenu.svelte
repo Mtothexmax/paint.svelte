@@ -4,6 +4,7 @@
 	// The search field lives in the sheet head (MobileSheets) and is bound in
 	// via `query`. Item ids are command ids; picking one runs it and closes
 	// the sheet.
+	import { m as msg } from '../../i18n';
 	import { menus, adjustmentGroups, type MenuEntry } from '../../services/menuService';
 	import { commands } from '../../services/commandRegistry';
 	import { commandIcons } from '../../services/commandIcons';
@@ -16,10 +17,12 @@
 		icon: string;
 	}
 	interface Group {
+		id?: string;
 		label: string | null;
 		items: Item[];
 	}
 	interface Section {
+		id: string;
 		label: string;
 		groups: Group[];
 	}
@@ -49,8 +52,9 @@
 	/** Rebuilt when the (lazy) effect catalog arrives; labels come from the
 	 * command registry. */
 	const allSections: Section[] = $derived($menus.map((m) => {
-		if (m.label === 'Adjustments') {
+		if (m.id === 'adjustments') {
 			return {
+				id: m.id,
 				label: m.label,
 				groups: $adjustmentGroups.map((g) => ({
 					label: g.label,
@@ -58,16 +62,18 @@
 				}))
 			};
 		}
-		if (m.label === 'Effects') {
+		if (m.id === 'effects') {
 			return {
+				id: m.id,
 				label: m.label,
 				groups: ($effectCatalog?.effectMenusWithEntries ?? []).map((g) => ({
+					id: g.id,
 					label: g.label,
 					items: g.effects.map((e) => item(`effects.${e.id}`, e.icon))
 				}))
 			};
 		}
-		return { label: m.label, groups: entriesToGroups(m.entries) };
+		return { id: m.id, label: m.label, groups: entriesToGroups(m.entries) };
 	}));
 
 	interface Props {
@@ -78,18 +84,18 @@
 	}
 	let { query = $bindable(''), effectsOnly = false }: Props = $props();
 
-	const byLabel = (label: string) => allSections.filter((s) => s.label === label);
+	const byId = (id: string) => allSections.filter((s) => s.id === id);
 	const sections: Section[] = $derived(
 		effectsOnly
 			? [
-					...byLabel('Effects').flatMap((s) =>
-						s.groups.map((g) => ({ label: g.label ?? s.label, groups: [{ ...g, label: null }] }))
+					...byId('effects').flatMap((s) =>
+						s.groups.map((g) => ({ id: g.id ?? s.id, label: g.label ?? s.label, groups: [{ ...g, label: null }] }))
 					),
-					...byLabel('Adjustments')
+					...byId('adjustments')
 				]
 			: allSections
 	);
-	let section = $state<string>('All');
+	let section = $state<string>('all');
 	/** Effect sub-groups start expanded; each can be folded away by tapping its heading. */
 	let collapsed = $state<Record<string, boolean>>({});
 
@@ -108,19 +114,20 @@
 		return out;
 	});
 
-	const shown = $derived(section === 'All' ? sections : sections.filter((s) => s.label === section));
+	const shown = $derived(section === 'all' ? sections : sections.filter((s) => s.id === section));
 
 	// --- swipe between categories -----------------------------------------
 	// Horizontal swipe on the menu content: left → next category, right →
 	// previous (All, File, View, …). Vertical scrolling is untouched; the chip
 	// row keeps its own horizontal scroll.
-	const order = $derived(['All', ...sections.map((x) => x.label)]);
+	const chips = $derived([{ id: 'all', label: msg.all() }, ...sections]);
+	const order = $derived(chips.map((x) => x.id));
 	let slideDir = $state<0 | 1 | -1>(0);
 	let chipsEl: HTMLDivElement | undefined = $state();
 	let swipeStart: { x: number; y: number } | null = null;
 
-	function goSection(label: string, dir: 1 | -1 | 0 = 0) {
-		section = label;
+	function goSection(id: string, dir: 1 | -1 | 0 = 0) {
+		section = id;
 		slideDir = dir;
 		// keep the active chip visible
 		queueMicrotask(() => {
@@ -175,24 +182,24 @@
 			{@render tile(r.item, r.where)}
 		{/each}
 	</div>
-	{#if !results.length}<p class="m-empty">Nothing matches “{query.trim()}”.</p>{/if}
+	{#if !results.length}<p class="m-empty">{msg.nothing_matches({ query: query.trim() })}</p>{/if}
 {:else}
 	<div class="m-chips" bind:this={chipsEl}>
-		{#each order as label (label)}
+		{#each chips as chip (chip.id)}
 			<button
 				class="m-chip"
-				class:on={section === label}
-				onclick={() => goSection(label, order.indexOf(label) > order.indexOf(section) ? 1 : -1)}>{label}</button
+				class:on={section === chip.id}
+				onclick={() => goSection(chip.id, order.indexOf(chip.id) > order.indexOf(section) ? 1 : -1)}>{chip.label}</button
 			>
 		{/each}
 	</div>
 	<div class="m-swipe" ontouchstart={onSwipeStart} ontouchend={onSwipeEnd} role="presentation">
 	{#key section}
 	<div class="m-section" class:from-right={slideDir === 1} class:from-left={slideDir === -1}>
-	{#each shown as s (s.label)}
+	{#each shown as s (s.id)}
 		{#each s.groups as g (g.label ?? '')}
-			{@const key = `${s.label}/${g.label}`}
-			{@const collapsible = s.label === 'Effects' && section === 'All'}
+			{@const key = `${s.id}/${g.label}`}
+			{@const collapsible = s.id === 'effects' && section === 'all'}
 			{#if g.label}
 				{#if collapsible}
 					<button class="m-group m-group-btn" onclick={() => (collapsed = { ...collapsed, [key]: !collapsed[key] })}>

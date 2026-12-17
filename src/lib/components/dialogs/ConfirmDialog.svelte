@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Layer: components. Generic "are you sure?" question: title, message, a
 	// confirm button (Enter) and Cancel (Escape / close).
+	import { m } from '../../i18n';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { dialog, closeDialog, type ConfirmPayload } from '../../services/dialogService';
 
@@ -29,7 +30,7 @@
 	{#if payload.detail}<p class="cf-hint">{payload.detail}</p>{/if}
 
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={closeDialog}>Cancel</button>
+		<button class="btn-secondary" onclick={closeDialog}>{m.cancel()}</button>
 		{#if payload.secondaryLabel}
 			<button class="btn-secondary" onclick={secondary}>{payload.secondaryLabel}</button>
 		{/if}

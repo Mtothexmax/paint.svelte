@@ -12,7 +12,19 @@
 		{ "key": "clean", "label": "Clean up (%)", "type": "range", "min": 0, "max": 45, "default": 0, "step": 1 },
 		{ "key": "recolor", "label": "Recolor the lines", "type": "checkbox", "default": false },
 		{ "key": "color", "label": "Line color", "type": "color", "default": "#000000", "showWhen": {"key": "recolor", "values": [1]} }
-	]
+	],
+	"translations": {
+		"de": {
+			"Line Art to Transparent": "Strichzeichnung freistellen",
+			"Removes the paper of a drawing: white (or black) becomes transparent.": "Entfernt das Papier einer Zeichnung: Weiß (oder Schwarz) wird durchsichtig.",
+			"Remove": "Entfernen",
+			"White": "Weiß",
+			"Black": "Schwarz",
+			"Clean up (%)": "Säubern (%)",
+			"Recolor the lines": "Linien umfärben",
+			"Line color": "Linienfarbe"
+		}
+	}
 }
 */
 

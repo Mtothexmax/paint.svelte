@@ -12,7 +12,18 @@
 		{ "key": "columns", "label": "Columns", "type": "range", "min": 1, "max": 12, "default": 3, "step": 1 },
 		{ "key": "rows", "label": "Rows", "type": "range", "min": 1, "max": 12, "default": 3, "step": 1 },
 		{ "key": "grid", "label": "Show the grid lines", "type": "checkbox", "default": true }
-	]
+	],
+	"translations": {
+		"de": {
+			"Grid Warp": "Gitterverzerrung",
+			"Bends the picture with a grid of points you drag.": "Verbiegt das Bild mit einem Gitter aus Punkten, die du ziehst.",
+			"Columns": "Spalten",
+			"Rows": "Zeilen",
+			"Show the grid lines": "Gitterlinien zeigen",
+			"Drag the points on the picture. Arrow keys move the selected point.": "Zieh die Punkte auf dem Bild. Die Pfeiltasten bewegen den ausgewählten Punkt.",
+			"Undo last move": "Letzte Bewegung zurücknehmen"
+		}
+	}
 }
 */
 // @ts-nocheck: runs in its own page, see PLUGINS.md
@@ -210,9 +221,9 @@ function changeGrid(newColumns, newRows) {
 // --- Window -----------------------------------------------------------------
 
 const hint = document.createElement('p');
-hint.textContent = 'Drag the points on the picture. Arrow keys move the selected point.';
+hint.textContent = paint.text('Drag the points on the picture. Arrow keys move the selected point.');
 const back = document.createElement('button');
-back.textContent = 'Undo last move';
+back.textContent = paint.text('Undo last move');
 back.onclick = () => {
 	const last = undo.pop();
 	({ columns, rows, moves } = last);

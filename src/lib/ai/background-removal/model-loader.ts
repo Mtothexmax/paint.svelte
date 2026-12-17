@@ -11,6 +11,7 @@
 //   static host cannot guarantee. Without `crossOriginIsolated` we pin
 //   `numThreads = 1` and skip the proxy worker.
 
+import { m } from '../../i18n';
 import * as ort from 'onnxruntime-web';
 import type { InferenceSession } from 'onnxruntime-web';
 import { MODELS, modelUrl, type PinnedModel } from './models';
@@ -90,7 +91,7 @@ export async function detectBackend(): Promise<BackendInfo> {
 			webgpuAvailable: false,
 			maxStorageBuffers: null,
 			highQualitySupported: false,
-			note: 'WebGPU is unavailable in this browser — the CPU fallback is much slower.'
+			note: m.webgpu_is_unavailable_in_this_browser_the()
 		};
 		return backendCache;
 	}
@@ -114,7 +115,7 @@ export async function detectBackend(): Promise<BackendInfo> {
 			webgpuAvailable: false,
 			maxStorageBuffers: null,
 			highQualitySupported: false,
-			note: 'WebGPU initialisation failed — the CPU fallback is much slower.'
+			note: m.webgpu_initialisation_failed_the_cpu()
 		};
 		return backendCache;
 	}
@@ -139,16 +140,16 @@ export async function downloadModelBytes(
 	try {
 		res = await fetch(modelUrl(model), { signal });
 	} catch (err) {
-		if (signal.aborted) throw new BackgroundRemovalError('aborted', 'Model download was cancelled.');
+		if (signal.aborted) throw new BackgroundRemovalError('aborted', m.model_download_was_cancelled());
 		throw new BackgroundRemovalError(
 			'download-failed',
-			`Could not reach Hugging Face (${err instanceof Error ? err.message : 'network error'}). Check the connection and retry.`
+			m.could_not_reach_hugging_face_check_the({ message: err instanceof Error ? err.message : m.network_error() })
 		);
 	}
 	if (!res.ok || !res.body) {
 		throw new BackgroundRemovalError(
 			'download-failed',
-			`Model download failed (HTTP ${res.status}). Retry, or check the Hugging Face status page.`
+			m.model_download_failed_http_retry_or_check({ status: res.status })
 		);
 	}
 	const headerTotal = Number(res.headers.get('content-length'));
@@ -164,7 +165,7 @@ export async function downloadModelBytes(
 			} catch {
 				/* ignore */
 			}
-			throw new BackgroundRemovalError('aborted', 'Model download was cancelled.');
+			throw new BackgroundRemovalError('aborted', m.model_download_was_cancelled());
 		}
 		if (done) break;
 		if (value) {
@@ -182,7 +183,7 @@ export async function downloadModelBytes(
 	if (bytes.byteLength !== model.byteSize) {
 		throw new BackgroundRemovalError(
 			'download-failed',
-			`Downloaded ${bytes.byteLength} bytes but expected ${model.byteSize} — the file changed upstream. Aborted safely; retry to fetch the pinned revision.`
+			m.downloaded_bytes_but_expected_the_file({ byteLength: bytes.byteLength, byteSize: model.byteSize })
 		);
 	}
 	// Integrity: the file must be byte-identical to the pinned one before
@@ -190,7 +191,7 @@ export async function downloadModelBytes(
 	if (!(await matchesPinnedSha256(bytes.buffer as ArrayBuffer, model.sha256))) {
 		throw new BackgroundRemovalError(
 			'integrity-mismatch',
-			'The downloaded model does not match its pinned SHA-256 checksum. It was discarded and not used.'
+			m.the_downloaded_model_does_not_match_its()
 		);
 	}
 	return bytes.buffer as ArrayBuffer;
@@ -223,7 +224,7 @@ export async function ensureModelBytes(
 	} catch (err) {
 		throw new BackgroundRemovalError(
 			'session-failed',
-			`Downloaded model failed the WebGPU compatibility rewrite (${err instanceof Error ? err.message : 'unknown error'}). Not stored, not used.`
+			m.downloaded_model_failed_the_webgpu({ message: err instanceof Error ? err.message : m.unknown_error() })
 		);
 	}
 	if (!cached) {
@@ -286,19 +287,19 @@ export async function ensureSession(
 				graphOptimizationLevel: 'all'
 			});
 		} catch (err) {
-			const detail = err instanceof Error ? err.message : 'unknown error';
+			const detail = err instanceof Error ? err.message : m.unknown_error();
 			// ORT latches a failed `initWasm()` for the lifetime of the tab: every
 			// later attempt — including a manual CPU retry — rethrows this message
 			// instead of initialising again. Say so, otherwise "Retry" looks dead.
 			const latched = /previous call to ['"]?initWasm\(\)['"]? failed/i.test(detail);
 			const hint = latched
-				? ' The WebAssembly runtime already failed to initialise in this tab; reload the page, then try again.'
+				? m.the_webassembly_runtime_already_failed_to()
 				: '';
 			throw new BackgroundRemovalError(
 				'session-failed',
 				ep === 'webgpu'
-					? `Could not start the model on WebGPU (${detail}).${hint}`
-					: `Could not start the model on the CPU fallback (${detail}).${hint}`
+					? m.could_not_start_the_model_on_webgpu({ detail, hint })
+					: m.could_not_start_the_model_on_the_cpu({ detail, hint })
 			);
 		}
 	};
@@ -314,7 +315,7 @@ export async function ensureSession(
 	if (model.requiresWebGpu) {
 		throw new BackgroundRemovalError(
 			'no-webgpu',
-			'High quality needs WebGPU, which this browser does not provide — the 1024 graph cannot fit the CPU memory budget. Use Balanced instead.'
+			m.high_quality_needs_webgpu_which_this_browser()
 		);
 	}
 	const session = await tryCreate('wasm');

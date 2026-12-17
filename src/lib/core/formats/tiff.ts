@@ -2,6 +2,7 @@
 // first use; first page only), writing is one zlib-compressed RGBA strip
 // with straight alpha.
 
+import { m } from '../../i18n';
 import { compress } from './compress';
 import type { RawImage } from './tga';
 
@@ -15,11 +16,11 @@ export async function decodeTiff(buffer: ArrayBuffer): Promise<RawImage> {
 	const pages = UTIF.decode(buffer);
 	// A page without a size is metadata only (camera raw, EXIF).
 	const page = pages.find((d) => d.t256 && d.t257);
-	if (!page) throw new Error('No image in this TIFF.');
+	if (!page) throw new Error(m.no_image_in_this_tiff());
 	UTIF.decodeImage(buffer, page);
 	const rgba = UTIF.toRGBA8(page);
 	const { width, height } = page;
-	if (!width || !height || rgba.length < width * height * 4) throw new Error('Unsupported TIFF.');
+	if (!width || !height || rgba.length < width * height * 4) throw new Error(m.unsupported_tiff());
 	const pixels = new Uint8ClampedArray(width * height * 4);
 	pixels.set(rgba.subarray(0, pixels.length));
 	// ExtraSamples 1: the colours are stored multiplied with alpha.

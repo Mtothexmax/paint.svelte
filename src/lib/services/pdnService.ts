@@ -5,6 +5,7 @@
 // Like PSD: live layer effects and text are written rendered into the layer
 // pixels. Blend modes only one side knows become Normal.
 
+import { m } from '../i18n';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from '../render/EditorRenderer';
 import { extractStraightBytes } from '../render/readback';
@@ -58,7 +59,7 @@ export async function pdnFileToDocument(
 		width,
 		height,
 		image.layers.map((l, i) => ({
-			name: l.name || `Layer ${i + 1}`,
+			name: l.name || m.layer_2({ layers: i + 1 }),
 			visible: l.visible,
 			opacity: l.opacity / 255,
 			blendMode: BLEND_IDS[l.blend] ?? 'normal',

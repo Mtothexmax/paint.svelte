@@ -1,9 +1,10 @@
+import { m } from '../../i18n';
 import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition } from '../types';
 
 // Classic sepia toning (Paint.NET's Sepia is a fixed, one-shot matrix).
 const definition: EffectDefinition = {
-	label: 'Sepia',
+	label: m.sepia(),
 	icon: '📜',
 	params: [],
 	filter: () => {

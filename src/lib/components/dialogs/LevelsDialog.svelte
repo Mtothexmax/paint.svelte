@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './LevelsDialog.css';
 	// Layer: components. Paint.NET-style "Levels Adjustment" dialog: input and
@@ -342,13 +343,13 @@
 			closeDialog();
 			return;
 		}
-		if (applyFilterSwap(r, 'Levels', () => def.filter(settings))) {
+		if (applyFilterSwap(r, m.levels(), () => def.filter(settings))) {
 			saveSettings('effects.levels', settings);
 			const snapshot = { ...settings };
 			rememberLastApplied({
 				menu: 'adjustments',
-				name: 'Levels',
-				apply: () => applyFilterSwap(getEditorRenderer(), 'Levels', () => def.filter(snapshot))
+				name: m.levels(),
+				apply: () => applyFilterSwap(getEditorRenderer(), m.levels(), () => def.filter(snapshot))
 			});
 			closeDialog();
 		}
@@ -388,13 +389,13 @@
 <svelte:window onkeydown={onEnterKey} />
 
 {#if def}
-	<MovableDialog title="Levels Adjustment" onClose={cancel} width={680} dock>
+	<MovableDialog title={m.levels_adjustment()} onClose={cancel} width={680} dock>
 		{#snippet titleLeft()}
 			<span class="filter-switcher">
 				<button
 					class="m-menu-btn"
-					title="Change adjustment"
-					aria-label="Change adjustment"
+					title={m.change_adjustment()}
+					aria-label={m.change_adjustment()}
 					aria-expanded={switcherOpen}
 					onclick={() => (switcherOpen = !switcherOpen)}
 				><img src={SwitchIcon} class="m-btn-ic" alt="" draggable="false" /></button>
@@ -415,13 +416,13 @@
 				<button
 					class="m-menu-btn"
 					title={prevDef.label}
-					aria-label="Previous adjustment: {prevDef.label}"
+					aria-label={m.previous_adjustment({ prevDef: prevDef.label })}
 					onclick={() => switchAdj(prevId)}
 				><img src={PrevIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 				<button
 					class="m-menu-btn"
 					title={nextDef.label}
-					aria-label="Next adjustment: {nextDef.label}"
+					aria-label={m.next_adjustment({ nextDef: nextDef.label })}
 					onclick={() => switchAdj(nextId)}
 				><img src={NextIcon} class="m-btn-ic" alt="" draggable="false" /></button>
 			{/if}
@@ -435,7 +436,7 @@
 			<div class="lv-bargroup">
 				<div class="lv-side">
 					<span class="lv-ctl">
-						<span class="lv-sw" style="background:{gray(inWhite)}" title="Input white point"></span>
+						<span class="lv-sw" style="background:{gray(inWhite)}" title={m.input_white_point()}></span>
 						<input
 							class="lv-num"
 							type="number"
@@ -443,12 +444,12 @@
 							max={255}
 							step={1}
 							value={inWhite}
-							aria-label="Input white point"
+							aria-label={m.input_white_point()}
 							onchange={(e) => commitNum((e.currentTarget as HTMLInputElement).value, 'inW')}
 						/>
 					</span>
 					<span class="lv-ctl">
-						<span class="lv-sw" style="background:{gray(inBlack)}" title="Input black point"></span>
+						<span class="lv-sw" style="background:{gray(inBlack)}" title={m.input_black_point()}></span>
 						<input
 							class="lv-num"
 							type="number"
@@ -456,7 +457,7 @@
 							max={255}
 							step={1}
 							value={inBlack}
-							aria-label="Input black point"
+							aria-label={m.input_black_point()}
 							onchange={(e) => commitNum((e.currentTarget as HTMLInputElement).value, 'inB')}
 						/>
 					</span>
@@ -496,10 +497,10 @@
 							max={255}
 							step={1}
 							value={outWhite}
-							aria-label="Output white point"
+							aria-label={m.output_white_point()}
 							onchange={(e) => commitNum((e.currentTarget as HTMLInputElement).value, 'outW')}
 						/>
-						<span class="lv-sw" style="background:{gray(outWhite)}" title="Output white point"></span>
+						<span class="lv-sw" style="background:{gray(outWhite)}" title={m.output_white_point()}></span>
 					</span>
 					<span class="lv-ctl">
 						<input
@@ -509,10 +510,10 @@
 							max={10}
 							step={0.01}
 							value={gamma.toFixed(2)}
-							aria-label="Gamma"
+							aria-label={m.gamma()}
 							onchange={(e) => commitGamma((e.currentTarget as HTMLInputElement).value)}
 						/>
-						<span class="lv-sw" style="background:{gray(midGrayVal)}" title="Gamma midtone"></span>
+						<span class="lv-sw" style="background:{gray(midGrayVal)}" title={m.gamma_midtone()}></span>
 					</span>
 					<span class="lv-ctl">
 						<input
@@ -522,10 +523,10 @@
 							max={255}
 							step={1}
 							value={outBlack}
-							aria-label="Output black point"
+							aria-label={m.output_black_point()}
 							onchange={(e) => commitNum((e.currentTarget as HTMLInputElement).value, 'outB')}
 						/>
-						<span class="lv-sw" style="background:{gray(outBlack)}" title="Output black point"></span>
+						<span class="lv-sw" style="background:{gray(outBlack)}" title={m.output_black_point()}></span>
 					</span>
 				</div>
 			</div>
@@ -553,11 +554,11 @@
 
 		{#snippet actions()}
 			<div class="lv-actions">
-				<button class="btn-secondary" onclick={doAuto}>Auto</button>
-				<button class="btn-secondary" onclick={doReset}>Reset</button>
+				<button class="btn-secondary" onclick={doAuto}>{m.auto()}</button>
+				<button class="btn-secondary" onclick={doReset}>{m.reset_2()}</button>
 				<span class="lv-sp"></span>
-				<button class="btn-primary" disabled={noop} onclick={apply}>OK</button>
-				<button class="btn-secondary" onclick={cancel}>Cancel</button>
+				<button class="btn-primary" disabled={noop} onclick={apply}>{m.ok()}</button>
+				<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
 			</div>
 		{/snippet}
 	</MovableDialog>

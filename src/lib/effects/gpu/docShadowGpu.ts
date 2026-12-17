@@ -15,6 +15,7 @@
 //
 // Anything going wrong throws; the caller falls back to the CPU worker.
 
+import { m } from '../../i18n';
 import type { DocShadowOptions } from '../cpu/docShadow';
 import { abortError, getDevice, readBuffer } from './device';
 
@@ -229,7 +230,7 @@ export async function removeDocShadowsGpu(
 	const device = await getDevice();
 	const n = w * h;
 	const bytes = n * 4;
-	if (bytes > device.limits.maxStorageBufferBindingSize) throw new Error('Image too large for this GPU');
+	if (bytes > device.limits.maxStorageBufferBindingSize) throw new Error(m.image_too_large_for_this_gpu());
 	const P = await pipes(device);
 	const rd = Math.max(0, Math.round(o.dilateRadius));
 	const rm = Math.max(0, Math.round(o.medianRadius));

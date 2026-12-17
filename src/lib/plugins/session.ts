@@ -10,10 +10,11 @@
 // What the script asks for (its shader, a list of effects, or pixels) is
 // offered to the effect window as an ordinary effect, see `effect`.
 
+import { getLocale } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import { renderFilterChain } from '../effects/apply';
 import { pixelsToSurface, readActiveLayerPixels } from '../effects/cpu/layerIo';
-import { effectById, getEffectCatalog } from '../effects/registry';
+import { effectById, getEffectCatalog, menuName } from '../effects/registry';
 import { asFilterChain, needsPixels, runsCompute, type CpuImage, type EffectParam, type EffectSettings, type ResolvedEffect } from '../effects/types';
 import { getEditorRenderer } from '../render/EditorRenderer';
 import { extractStraightBytes } from '../render/readback';
@@ -205,8 +206,10 @@ export class PluginSession {
 			height: doc.height,
 			selection: bounds && { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
 			values: valuesOf(this.params, settings),
-			effects: (getEffectCatalog()?.effects ?? []).filter(usable).map((e) => ({ id: e.id, name: e.label, icon: e.icon ?? '', menu: e.menu, controls: e.params.flatMap(split).map(describe) })),
-			saved
+			effects: (getEffectCatalog()?.effects ?? []).filter(usable).map((e) => ({ id: e.id, name: e.label, icon: e.icon ?? '', menu: menuName(e.menu), controls: e.params.flatMap(split).map(describe) })),
+			saved,
+			language: getLocale(),
+			texts: this.plugin.texts
 		};
 		frame.onload = () => {
 			frame.onload = null;

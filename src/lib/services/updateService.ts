@@ -2,6 +2,7 @@
 // window. Only in the installed apps: the web app is always current and a
 // store updates its own copies. The request carries nothing about the user.
 
+import { m } from '../i18n';
 import { get, writable } from 'svelte/store';
 import { isNewer } from '../core/version';
 import { updateWay } from '../platform/updates';
@@ -46,7 +47,7 @@ interface Release {
 /** The newer release, or null when this version is the latest. */
 export async function findUpdate(way: 'setup' | 'manual'): Promise<Update | null> {
 	const answer = await fetch(LATEST, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
-	if (!answer.ok) throw new Error(`GitHub answered ${answer.status}.`);
+	if (!answer.ok) throw new Error(m.github_answered({ status: answer.status }));
 	const release = (await answer.json()) as Release;
 	save({ lastCheck: Date.now() });
 	const tag = String(release.tag_name ?? '');

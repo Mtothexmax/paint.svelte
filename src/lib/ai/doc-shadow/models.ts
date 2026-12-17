@@ -7,6 +7,8 @@
 // browser cannot fetch them. Verified 2026-12-04: browser fetch from the
 // pinned resolve URL succeeds and the SHA-256 below matches the GitHub file.
 
+import { m } from '../../i18n';
+
 export type DocShadowQuality = 'fast' | 'high';
 
 export interface DocShadowModel {
@@ -39,8 +41,8 @@ export const QUALITY_LONG_SIDE: Record<DocShadowQuality, number> = {
 };
 
 export const QUALITY_LABEL: Record<DocShadowQuality, string> = {
-	fast: 'Fast · 512',
-	high: 'High · 1024'
+	fast: m.fast_512(),
+	high: m.high_1024()
 };
 
 export const DEFAULT_DOC_SHADOW_QUALITY: DocShadowQuality = 'high';

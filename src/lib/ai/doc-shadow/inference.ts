@@ -9,6 +9,7 @@
 // changes. (Verified locally: raw upscaled output is visibly blurred, the
 // gain-transfer result keeps the source's sharpness.)
 
+import { m } from '../../i18n';
 import * as ort from 'onnxruntime-web';
 import { BackgroundRemovalError } from '../background-removal/types';
 
@@ -50,8 +51,8 @@ function checkOutput(out: Float32Array): void {
 		if (!Number.isFinite(v)) bad++;
 		else if (v > max) max = v;
 	}
-	if (bad > out.length * 0.001) throw new Error(`the model returned ${bad} invalid values`);
-	if (max < 1e-3) throw new Error('the model returned an empty image');
+	if (bad > out.length * 0.001) throw new Error(m.the_model_returned_invalid_values({ bad }));
+	if (max < 1e-3) throw new Error(m.the_model_returned_an_empty_image());
 }
 
 function isAllTransparent(px: Uint8ClampedArray): boolean {
@@ -96,7 +97,7 @@ export async function runDocShadow(
 ): Promise<HTMLCanvasElement> {
 	const width = source.width;
 	const height = source.height;
-	if (width < 1 || height < 1) throw new BackgroundRemovalError('empty-source', 'The source layer has no pixels.');
+	if (width < 1 || height < 1) throw new BackgroundRemovalError('empty-source', m.the_source_layer_has_no_pixels());
 	const { w: mw, h: mh } = modelDims(width, height, longSide);
 
 	// 1 — model input: downscaled copy over white (transparent areas read as paper).
@@ -130,7 +131,7 @@ export async function runDocShadow(
 	} catch (err) {
 		throw new BackgroundRemovalError(
 			'inference-failed',
-			`Shadow removal failed (${err instanceof Error ? err.message : 'unknown error'}).`
+			m.shadow_removal_failed({ message: err instanceof Error ? err.message : m.unknown_error() })
 		);
 	}
 	await yieldToUi();
@@ -187,7 +188,7 @@ export async function runDocShadow(
 	if (isAllTransparent(sp)) {
 		throw new BackgroundRemovalError(
 			'empty-source',
-			`Could not read the layer's pixels (${width}×${height}) — the browser may be out of image memory. Try a smaller image or close other tabs.`
+			m.could_not_read_the_layers_pixels_x_the({ width, height })
 		);
 	}
 	const result = makeCanvas(width, height);
@@ -229,7 +230,7 @@ export async function runDocShadow(
 	if (isAllTransparent(probe) && !isAllTransparent(sp.subarray(Math.floor(height / 2) * width * 4, (Math.floor(height / 2) + 1) * width * 4))) {
 		throw new BackgroundRemovalError(
 			'inference-failed',
-			`Could not create the result image (${width}×${height}) — the browser may be out of image memory. Try a smaller image or close other tabs.`
+			m.could_not_create_the_result_image_x_the({ width, height })
 		);
 	}
 	return result;

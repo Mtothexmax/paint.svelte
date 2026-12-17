@@ -4,6 +4,7 @@
 // (the algorithms are tight loops that never yield, so that is the only way
 // to actually stop them) and the next run starts a fresh one.
 
+import { getLocale } from '../../i18n';
 import type { CpuImage, EffectSettings } from '../types';
 import type { CpuAlgorithm, WorkerRequest, WorkerResponse } from './protocol';
 
@@ -91,7 +92,7 @@ export function runCpuParallel(
 			wk.onerror = (e) => finish(new Error(e.message || 'Worker failed'));
 			const buffer = input.pixels.slice(a * w * 4, b * w * 4).buffer;
 			const mask = input.mask ? input.mask.slice(a * w, b * w).buffer : undefined;
-			const msg: WorkerRequest = { id: s, algorithm, pixels: buffer, width: w, height: b - a, mask, settings: { ...settings } };
+			const msg: WorkerRequest = { id: s, algorithm, pixels: buffer, width: w, height: b - a, mask, settings: { ...settings }, locale: getLocale() };
 			wk.postMessage(msg, mask ? [buffer, mask] : [buffer]);
 		}
 		if (remaining === 0) finish(null, out);
@@ -139,7 +140,8 @@ export function runCpuAlgorithm(
 			width: input.width,
 			height: input.height,
 			mask,
-			settings: { ...settings }
+			settings: { ...settings },
+			locale: getLocale()
 		};
 		w.postMessage(msg, mask ? [buffer, mask] : [buffer]);
 	});

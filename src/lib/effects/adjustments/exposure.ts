@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
@@ -24,12 +25,12 @@ ${ADJUST_GLSL}
 `;
 
 const definition: EffectDefinition = {
-	label: 'Exposure',
+	label: m.exposure(),
 	icon: '📷',
 	params: [
 		{
 			key: 'exposure',
-			label: 'Exposure',
+			label: m.exposure(),
 			min: -5,
 			max: 5,
 			step: 0.1,

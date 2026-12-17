@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './MovableDialog.css';
 	// Reusable MOVABLE popup (Paint.NET style): drag by the title bar, close
 	// button, optional close via Esc. Non-modal → the canvas stays interactive.
@@ -144,7 +145,7 @@
 		{#if titleLeft}<span class="m-title-left">{@render titleLeft()}</span>{/if}
 		<span class="m-title-text">{title}</span>
 		{#if titleRight}<span class="m-title-right">{@render titleRight()}</span>{/if}
-		<button class="m-close" title="Close" aria-label="Close" onclick={onClose}><img
+		<button class="m-close" title={m.close()} aria-label={m.close()} onclick={onClose}><img
 				src={CloseIcon}
 				class="m-btn-ic"
 				alt=""
@@ -163,7 +164,7 @@
 	{#if docked}
 		<button
 			class="m-fold"
-			aria-label={folded ? 'Show settings' : 'Hide settings'}
+			aria-label={folded ? m.show_settings() : m.hide_settings()}
 			aria-expanded={!folded}
 			onclick={() => fold(!folded)}><img src={FoldIcon} alt="" draggable="false" /></button>
 	{/if}

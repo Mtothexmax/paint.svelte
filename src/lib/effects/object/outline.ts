@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -78,12 +79,12 @@ const OUTLINE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Outline',
+    label: m.outline(),
     icon: '⬜',
     params: [
         {
             key: 'width',
-            label: 'Width',
+            label: m.width(),
             min: 1,
             max: 20,
             step: 1,
@@ -91,7 +92,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'color',
-            label: 'Color',
+            label: m.color(),
             min: 0,
             max: 0xffffff,
             step: 1,
@@ -100,7 +101,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'blurRadius',
-            label: 'Blur radius',
+            label: m.blur_radius(),
             min: 0,
             max: 20,
             step: 1,

@@ -12,6 +12,8 @@
 // Verified 2026-12-05: CORS open on the pinned resolve URLs, SHA-256 from the
 // Hub's LFS metadata (and re-checked locally after download).
 
+import { m } from '../../i18n';
+
 export type UpscaleModelId = 'realesrgan' | 'swin2sr';
 
 export interface UpscaleModel {
@@ -37,7 +39,7 @@ export interface UpscaleModel {
 export const UPSCALE_MODELS: Record<UpscaleModelId, UpscaleModel> = {
 	realesrgan: {
 		id: 'realesrgan',
-		label: 'Real-ESRGAN (fast)',
+		label: m.real_esrgan_fast(),
 		repo: 'vlad-grig/realesr-general-x4v3-onnx',
 		revision: '0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231',
 		file: 'onnx/model.onnx',
@@ -52,7 +54,7 @@ export const UPSCALE_MODELS: Record<UpscaleModelId, UpscaleModel> = {
 	},
 	swin2sr: {
 		id: 'swin2sr',
-		label: 'Swin2SR (slow)',
+		label: m.swin2sr_slow(),
 		repo: 'Xenova/swin2SR-classical-sr-x2-64',
 		revision: '71e28a83cfb61f5dc95bafdeebf2815167914f2b',
 		file: 'onnx/model.onnx',

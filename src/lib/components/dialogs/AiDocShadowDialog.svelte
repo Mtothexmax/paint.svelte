@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import './AiBackgroundRemovalDialog.css';
 	// Layer: components. Progress dialog for client-side document shadow
@@ -51,7 +52,7 @@
 	/** null while the IndexedDB check is in flight. */
 	let cached = $state<boolean | null>(null);
 	const needsConsent = $derived(cached === false && !settings.downloadGranted);
-	let backendText = $state('Detecting hardware…');
+	let backendText = $state(m.detecting_hardware());
 	let progress = $state<DocShadowProgress | null>(null);
 	let error = $state<string | null>(null);
 	let sourceLabel = $state('…');
@@ -64,15 +65,15 @@
 	function phaseLabel(p: DocShadowProgress): string {
 		switch (p.phase) {
 			case 'downloading':
-				return `Downloading model (${sizeMB} MB)…`;
+				return m.downloading_model_mb({ sizeMB });
 			case 'loading':
-				return p.fromCache ? 'Loading cached model…' : 'Loading model…';
+				return p.fromCache ? m.loading_cached_model_more() : m.loading_model_more();
 			case 'inferring':
-				return `Removing shadows (${p.backend === 'webgpu' ? 'WebGPU' : 'CPU'})…`;
+				return m.removing_shadows({ backend: p.backend === 'webgpu' ? 'WebGPU' : 'CPU' });
 			case 'compositing':
-				return 'Applying the lighting correction at full resolution…';
+				return m.applying_the_lighting_correction_at_full();
 			case 'done':
-				return 'Done.';
+				return m.done();
 		}
 	}
 
@@ -83,15 +84,15 @@
 	onMount(() => {
 		const doc = documentRegistry.active;
 		const layer = doc?.layers.find((l) => l.id === payload.layerId) ?? doc?.activeLayer ?? null;
-		sourceLabel = layer ? `"${layer.name}" (${doc!.width} × ${doc!.height})` : 'no layer';
+		sourceLabel = layer ? `"${layer.name}" (${doc!.width} × ${doc!.height})` : m.no_layer();
 		void hasCachedDocShadowModel(DOC_SHADOW_MODEL)
 			.then((c) => (cached = c))
 			.catch(() => (cached = false));
 		void detectBackend().then((info) => {
 			backendText =
 				info.backend === 'webgpu'
-					? 'Backend: WebGPU (CPU fallback if the GPU fails).'
-					: `Backend: CPU. ${info.note ?? 'Processing will be slower.'}`;
+					? m.backend_webgpu_cpu_fallback_if_the_gpu_fails()
+					: m.backend_cpu_note({ note: info.note ?? m.processing_will_be_slower() });
 		});
 	});
 
@@ -139,7 +140,7 @@
 			error =
 				err instanceof AiModelError
 					? err.message
-					: `Unexpected error (${err instanceof Error ? err.message : 'unknown'}).`;
+					: m.unexpected_error({ message: err instanceof Error ? err.message : m.unknown_error() });
 			status = 'error';
 		} finally {
 			if (!stale()) aborter = null;
@@ -154,22 +155,20 @@
 	}
 </script>
 
-<MovableDialog title="Remove Document Shadows" onClose={cancel} width={380}>
+<MovableDialog title={m.remove_document_shadows_2()} onClose={cancel} width={380}>
 	<div class="ai-body">
-		<p class="ai-source">Source layer: <strong>{sourceLabel}</strong></p>
+		<p class="ai-source">{m.source_layer()} <strong>{sourceLabel}</strong></p>
 		<p class="ai-note">
-			Removes shadows and uneven lighting from a photographed page so the paper turns evenly white.
-			Runs entirely in this browser — no upload. The original layer is kept; the result lands on a new
-			layer above it.
+			{m.removes_shadows_and_uneven_lighting_from_a()}
 		</p>
 
-		<div class="seg ai-quality" role="group" aria-label="Quality">
+		<div class="seg ai-quality" role="group" aria-label={m.quality()}>
 			<button
 				class="seg-btn"
 				class:on={settings.quality === 'fast'}
 				onclick={() => setQuality('fast')}
 				disabled={status === 'working'}
-				title="Faster; may leave a faint grey trace of soft shadows"
+				title={m.faster_may_leave_a_faint_grey_trace_of_soft()}
 			>
 				{QUALITY_LABEL.fast}
 			</button>
@@ -178,16 +177,15 @@
 				class:on={settings.quality === 'high'}
 				onclick={() => setQuality('high')}
 				disabled={status === 'working'}
-				title="Slower; removes soft shadows almost completely"
+				title={m.slower_removes_soft_shadows_almost()}
 			>
 				{QUALITY_LABEL.high}
 			</button>
 		</div>
 		<p class="ai-detail">
-			{settings.quality === 'high'
-				? 'Analyses the page at 1024 px — best for cast shadows (hands, phones).'
-				: 'Analyses the page at 512 px — about 4× faster, good for mild uneven light.'}
-			Text keeps the original sharpness either way.
+			{m.text_keeps_the_original_sharpness_either_way({ quality: settings.quality === 'high'
+				? m.analyses_the_page_at_1024_px_best_for_cast()
+				: m.analyses_the_page_at_512_px_about_4_x_faster() })}
 		</p>
 
 		<label class="ai-detail" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -200,13 +198,12 @@
 					persist();
 				}}
 			/>
-			Whiten paper (scanned look)
+			{m.whiten_paper_scanned_look()}
 		</label>
 
 		{#if needsConsent}
-			<p class="ai-consent" role="group" aria-label="Download consent">
-				First run needs a one-time download: the DocShadow model ({sizeMB} MB) from Hugging Face. It is
-				stored in this browser's cache and reused offline — your images never leave this device.
+			<p class="ai-consent" role="group" aria-label={m.download_consent()}>
+				{m.first_run_needs_a_one_time_download_the_2({ sizeMB })}
 			</p>
 		{/if}
 
@@ -226,7 +223,7 @@
 					{#if progress.phase === 'downloading' && progress.totalBytes}
 						{fmtMB(progress.loadedBytes)} / {fmtMB(progress.totalBytes)}
 					{:else if progress.fromCache && (progress.phase === 'loading' || progress.phase === 'done')}
-						from local cache
+						{m.from_local_cache()}
 					{/if}
 				</div>
 			</div>
@@ -239,7 +236,7 @@
 		{/if}
 
 		<p class="ai-detail">
-			Model: DocShadow (Li et al., ICCV 2023), MIT license.
+			{m.model_docshadow_li_et_al_iccv_2023_mit()}
 		</p>
 	</div>
 
@@ -249,15 +246,15 @@
 
 	{#snippet actions()}
 		{#if status === 'working'}
-			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled>Working…</button>
+			<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+			<button class="btn-primary" disabled>{m.working()}</button>
 		{:else if needsConsent}
-			<button class="btn-secondary" onclick={cancel}>Not now</button>
-			<button class="btn-primary" onclick={start}>Download ({sizeMB} MB)</button>
+			<button class="btn-secondary" onclick={cancel}>{m.not_now()}</button>
+			<button class="btn-primary" onclick={start}>{m.download_mb({ sizeMB })}</button>
 		{:else}
-			<button class="btn-secondary" onclick={cancel}>Close</button>
+			<button class="btn-secondary" onclick={cancel}>{m.close()}</button>
 			<button class="btn-primary" onclick={start}>
-				{status === 'error' ? 'Retry' : 'Remove Shadows'}
+				{status === 'error' ? m.retry() : m.remove_shadows()}
 			</button>
 		{/if}
 	{/snippet}

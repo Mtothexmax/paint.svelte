@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { documentAspect, makeGlFilter } from '../shaders';
 
@@ -53,12 +54,12 @@ const VIGNETTE_REMOVAL_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Vignette Removal',
+	label: m.vignette_removal(),
 	icon: '🔆',
 	params: [
 		{
 			key: 'amount',
-			label: 'Amount',
+			label: m.amount(),
 			min: 0,
 			max: 100,
 			step: 1,
@@ -66,7 +67,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'start',
-			label: 'Start Radius (%)',
+			label: m.start_radius(),
 			min: 0,
 			max: 90,
 			step: 1,
@@ -74,7 +75,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'falloff',
-			label: 'Falloff',
+			label: m.falloff(),
 			min: 0.5,
 			max: 4,
 			step: 0.1,
@@ -83,7 +84,7 @@ const definition: EffectDefinition = {
 		// The optical centre is a POSITION in image space (yDown, like Bulge).
 		{
 			key: 'center',
-			label: 'Center',
+			label: m.center(),
 			kind: 'xy',
 			minX: 0,
 			maxX: 100,

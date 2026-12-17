@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './TabBar.css';
 	// Layer: components. Floating document switcher: one small cell per open
 	// image showing a thumbnail + a tiny filename. Horizontally scrollable.
@@ -60,7 +61,7 @@
 			<span
 				class="fltab-close"
 				role="button"
-				aria-label="Close {doc.name}"
+				aria-label={m.close_2({ doc: doc.name })}
 				tabindex="-1"
 				onclick={(e) => {
 					e.stopPropagation();

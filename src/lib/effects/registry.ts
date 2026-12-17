@@ -8,6 +8,7 @@
 // definitions (session restore, …) awaits `loadEffects()`; UI reads the
 // `effectCatalog` store and updates when it arrives.
 
+import { m as msg } from '../i18n';
 import { writable, type Readable } from 'svelte/store';
 import type { ResolvedEffect } from './types';
 
@@ -27,6 +28,8 @@ const MENU_ORDER = ['blurs', 'distort', 'noise', 'photo', 'render', 'stylize'];
 const NOT_EFFECTS = new Set([ADJUSTMENTS_MENU, SEGMENTATION_MENU]);
 
 export interface EffectGroup {
+	/** Lower-case English name, whatever language the label is in. */
+	id: string;
 	label: string;
 	effects: ResolvedEffect[];
 }
@@ -42,6 +45,21 @@ export interface EffectCatalog {
 	effectMenusWithEntries: readonly EffectGroup[];
 	byId: ReadonlyMap<string, ResolvedEffect>;
 }
+
+/** The menus' names as shown; a menu without an entry keeps its own name. */
+const MENU_NAMES: Record<string, string> = {
+	adjustments: msg.adjustments(),
+	segmentation: msg.segmentation(),
+	blurs: msg.blurs(),
+	distort: msg.distort(),
+	noise: msg.noise(),
+	object: msg.object(),
+	photo: msg.photo(),
+	plugins: msg.plugins(),
+	render: msg.render(),
+	stylize: msg.stylize()
+};
+export const menuName = (menu: string): string => MENU_NAMES[menuKey(menu)] ?? menu;
 
 const menuKey = (label: string) => label.toLowerCase().replace(/[^a-z]/g, '');
 
@@ -60,7 +78,7 @@ function buildCatalog(resolved: ResolvedEffect[]): EffectCatalog {
 	};
 	const effectMenusWithEntries = [...groups]
 		.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
-		.map(([label, list]) => ({ label, effects: list }));
+		.map(([menu, list]) => ({ id: menuKey(menu), label: menuName(menu), effects: list }));
 	return {
 		effects,
 		adjustmentEffects: effects.filter((e) => e.menu === ADJUSTMENTS_MENU),

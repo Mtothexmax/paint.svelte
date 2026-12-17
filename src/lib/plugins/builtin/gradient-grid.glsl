@@ -20,7 +20,34 @@
 		{ "key": "mirror", "label": "Mirrored", "type": "checkbox", "default": false },
 		{ "key": "lines", "label": "Lines", "type": "checkbox", "default": false },
 		{ "key": "lineColor", "label": "Line color", "type": "color", "default": "#000000", "showWhen": {"key": "lines", "values": [1]} }
-	]
+	],
+	"translations": {
+		"de": {
+			"Gradient Grid": "Verlaufsraster",
+			"A repeating grid of small gradients.": "Ein Raster aus kleinen Verläufen.",
+			"Type": "Art",
+			"Square": "Quadratisch",
+			"Conical": "Kegelförmig",
+			"Horizontal": "Waagerecht",
+			"Vertical": "Senkrecht",
+			"Diagonal down": "Diagonal abwärts",
+			"Diagonal up": "Diagonal aufwärts",
+			"Size": "Größe",
+			"First color": "Erste Farbe",
+			"First opacity (%)": "Erste Deckkraft (%)",
+			"Second color": "Zweite Farbe",
+			"Second opacity (%)": "Zweite Deckkraft (%)",
+			"Mixing": "Mischung",
+			"RGB (linear light)": "RGB (lineares Licht)",
+			"Color wheel, short way": "Farbkreis, kurzer Weg",
+			"Color wheel, long way": "Farbkreis, langer Weg",
+			"Range start (%)": "Bereichsanfang (%)",
+			"Range end (%)": "Bereichsende (%)",
+			"Mirrored": "Gespiegelt",
+			"Lines": "Linien",
+			"Line color": "Linienfarbe"
+		}
+	}
 }
 */
 

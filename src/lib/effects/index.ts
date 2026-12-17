@@ -6,6 +6,7 @@ export {
 	getEffectCatalog,
 	loadEffects,
 	onEffectsLoaded,
+	menuName,
 	ADJUSTMENTS_MENU,
 	SEGMENTATION_MENU,
 	type EffectCatalog,

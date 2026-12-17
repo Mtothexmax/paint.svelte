@@ -5,6 +5,7 @@
 // threshold — the dialog previews live. Cancel restores the selection as it
 // was; Apply keeps the new one (selections are not undoable in this app).
 
+import { m } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import type { SelectionModel } from '../core/selection/SelectionModel';
 import type { SurfaceId } from '../core/layers/Layer';
@@ -132,7 +133,7 @@ export function beginSelectionMorph(): SelectionMorph | null {
 			// recorded change.
 			const result: SelectionModel = { ...sel };
 			Object.assign(sel, saved);
-			recordSelection('Update Selection', () => {
+			recordSelection(m.update_selection(), () => {
 				Object.assign(sel, result);
 				renderer.refreshActiveSelection();
 				documentRegistry.notifyChange(doc);

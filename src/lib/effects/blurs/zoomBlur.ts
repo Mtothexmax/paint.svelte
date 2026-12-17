@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -49,12 +50,12 @@ const ZOOM_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Zoom Blur',
+    label: m.zoom_blur(),
     icon: '🎯',
     params: [
         {
             key: 'amount',
-            label: 'Amount',
+            label: m.amount(),
             min: 0,
             max: 100,
             step: 1,
@@ -65,7 +66,7 @@ const definition: EffectDefinition = {
         // numbers. `yDown` because the centre is a position in IMAGE space.
         {
             key: 'center',
-            label: 'Center',
+            label: m.center(),
             kind: 'xy',
             minX: 0,
             maxX: 100,

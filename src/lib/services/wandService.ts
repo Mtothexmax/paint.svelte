@@ -10,6 +10,7 @@
 // changing tolerance or flood mode rebuilds it from its original click —
 // combined with the selection as it was BEFORE that click for add/subtract.
 
+import { m } from '../i18n';
 import { get } from 'svelte/store';
 import { documentRegistry } from '../core/document/registry';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
@@ -81,7 +82,7 @@ export type WandResult = 'ok' | 'out-of-bounds' | 'empty' | 'no-selection' | 'fa
  * from the shared fill settings.
  */
 export function applyWandSelection(seedX: number, seedY: number, mode: SelectionMode): WandResult {
-	const result = recordSelection('Magic Wand', () => applyWandSelectionImpl(seedX, seedY, mode), (r) => r === 'ok');
+	const result = recordSelection(m.magic_wand(), () => applyWandSelectionImpl(seedX, seedY, mode), (r) => r === 'ok');
 	if (result === 'ok' && lastWand) lastWand.history = lastSelectionRecord();
 	return result;
 }

@@ -2,6 +2,7 @@
 	// Layer: components. Generic single-sheet effect dialog: renders one slider
 	// per param of the registered effect, with live preview, persisted
 	// last-used settings and the standard repeat-after-apply integration.
+	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
 	import { onMount } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
@@ -150,8 +151,8 @@
 		{/snippet}
 
 		{#snippet actions()}
-			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled={noop} onclick={apply}>Apply</button>
+			<button class="btn-secondary" onclick={cancel}>{m.cancel()}</button>
+			<button class="btn-primary" disabled={noop} onclick={apply}>{m.apply()}</button>
 		{/snippet}
 	</MovableDialog>
 {/if}

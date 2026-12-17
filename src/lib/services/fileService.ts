@@ -1,6 +1,7 @@
 // Layer: services. Open/decode/validate/create/export documents. Talks to the
 // renderer only through the render singleton (no direct pixi use).
 
+import { m } from '../i18n';
 import { newId } from '../core/id';
 import { ImageDocument, type ViewState } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
@@ -57,10 +58,10 @@ let untitledCounter = 0;
 
 /** Creates a new blank document with the requested background. */
 export async function createNewDocument(req: NewCanvasRequest): Promise<boolean> {
-	const name = req.name?.trim() || `Untitled ${++untitledCounter}`;
+	const name = req.name?.trim() || m.untitled({ n: ++untitledCounter });
 	const validation = validateSize(req.width, req.height, deviceMaxTextureSize() ?? undefined);
 	if (!validation.ok) {
-		showNotice(validation.error ?? 'Invalid size.', 'error');
+		showNotice(validation.error ?? m.invalid_size(), 'error');
 		return false;
 	}
 	const renderer = await rendererReady;
@@ -87,7 +88,7 @@ export function openFromPicker(dir?: string | null): void {
 			.then((paths) => openPaths(paths))
 			.catch((err) => {
 				console.error(err);
-				showNotice('Could not show the Open dialog.', 'error');
+				showNotice(m.could_not_show_the_open_dialog(), 'error');
 			});
 		return;
 	}
@@ -95,12 +96,12 @@ export function openFromPicker(dir?: string | null): void {
 	// (no PSD, nothing outside the gallery); ask which one is wanted.
 	if (isAndroidApp()) {
 		openDialog('confirm', {
-			title: 'Open',
-			message: 'Open a picture from the gallery, or browse all files?',
-			detail: 'Files shows every folder and also PSD, PDN, TIFF and TGA files.',
-			confirmLabel: 'Pictures',
+			title: m.open(),
+			message: m.open_a_picture_from_the_gallery_or_browse(),
+			detail: m.files_shows_every_folder_and_also_psd_pdn(),
+			confirmLabel: m.pictures(),
 			onConfirm: () => showFileInput('image/*'),
-			secondaryLabel: 'Files',
+			secondaryLabel: m.files(),
 			onSecondary: () => showFileInput('*/*')
 		} satisfies ConfirmPayload);
 		return;
@@ -143,7 +144,7 @@ export async function openPaths(paths: string[]): Promise<void> {
 			unreadable++;
 		}
 	}
-	if (unreadable) showNotice(`Could not read ${unreadable} file(s).`, 'error');
+	if (unreadable) showNotice(m.could_not_read_file_s({ unreadable }), 'error');
 	if (files.length) await openFiles(files, filePaths);
 }
 
@@ -161,14 +162,14 @@ export async function revertActiveDocument(): Promise<void> {
 	try {
 		file = await readPathAsFile(path);
 	} catch {
-		showToast(`Cannot revert: “${baseName(path)}” no longer exists or cannot be read.`);
+		showToast(m.cannot_revert_no_longer_exists_or_cannot_be({ path: baseName(path) }));
 		return;
 	}
 	openDialog('confirm', {
-		title: 'Revert',
-		message: `Reload “${baseName(path)}” from disk?`,
-		detail: 'All changes and the undo history of this image are lost.',
-		confirmLabel: 'Revert',
+		title: m.revert(),
+		message: m.reload_from_disk({ path: baseName(path) }),
+		detail: m.all_changes_and_the_undo_history_of_this(),
+		confirmLabel: m.revert(),
 		onConfirm: async () => {
 			if (!documentRegistry.getById(doc.id)) return;
 			const index = documentRegistry.indexOf(doc.id);
@@ -179,7 +180,7 @@ export async function revertActiveDocument(): Promise<void> {
 			documentRegistry.move(fresh.id, index);
 			documentRegistry.close(doc.id);
 			documentRegistry.setActive(fresh.id);
-			showNotice(`Reverted to the saved “${baseName(path)}”.`);
+			showNotice(m.reverted_to_the_saved({ path: baseName(path) }));
 		}
 	} satisfies ConfirmPayload);
 }
@@ -249,7 +250,7 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
 			// The texture now owns a copy; the bitmap can be released.
 			bitmap.close();
 			const doc = new ImageDocument({
-				name: file.name || 'Image',
+				name: file.name || m.image(),
 				width: w,
 				height: h,
 				surfaceId,
@@ -263,13 +264,13 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
 		}
 	}
 	if (ok > 0) {
-		showNotice(`Opened ${ok} document${ok > 1 ? 's' : ''}.`);
+		showNotice(ok === 1 ? m.opened_1_document() : m.opened_documents({ ok }));
 	}
 	if (failed > 0) {
 		showNotice(
 			failed === files.length
-				? 'Could not open the file(s): unsupported or too large.'
-				: `${failed} file(s) skipped (unsupported or too large).`,
+				? m.could_not_open_the_file_s_unsupported_or_too()
+				: m.file_s_skipped_unsupported_or_too_large({ failed }),
 			'error'
 		);
 	}
@@ -282,7 +283,7 @@ export async function openFiles(fileList: FileList | File[], paths?: (string | n
  */
 export async function openFromClipboard(): Promise<void> {
 	if (typeof navigator === 'undefined' || !navigator.clipboard?.read) {
-		showNotice('Clipboard access is not available here.', 'error');
+		showNotice(m.clipboard_access_is_not_available_here(), 'error');
 		return;
 	}
 	try {
@@ -297,7 +298,7 @@ export async function openFromClipboard(): Promise<void> {
 			const v = validateSize(bitmap.width, bitmap.height, deviceMaxTextureSize() ?? undefined);
 			if (tooBig || !v.ok) {
 				bitmap.close();
-				showNotice('Clipboard image is too large.', 'error');
+				showNotice(m.clipboard_image_is_too_large(), 'error');
 				return;
 			}
 			const renderer = await rendererReady;
@@ -305,14 +306,14 @@ export async function openFromClipboard(): Promise<void> {
 			const h = bitmap.height;
 			const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 			bitmap.close();
-			openSurfaceAsDocument(surfaceId, w, h, 'Clipboard');
-			showNotice('Opened image from clipboard.');
+			openSurfaceAsDocument(surfaceId, w, h, m.clipboard());
+			showNotice(m.opened_image_from_clipboard());
 			return;
 		}
-		showNotice('Clipboard contains no image.', 'error');
+		showNotice(m.clipboard_contains_no_image(), 'error');
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not read the clipboard.', 'error');
+		showNotice(m.could_not_read_the_clipboard(), 'error');
 	}
 }
 
@@ -325,19 +326,19 @@ export async function pasteIntoNewImage(): Promise<void> {
 	const bitmap = await readSystemClipboardImage();
 	if (!bitmap) {
 		const copy = takeClipboardCopy();
-		if (copy) openSurfaceAsDocument(copy.surfaceId, copy.width, copy.height, 'Clipboard');
-		else showNotice('Clipboard contains no image.', 'error');
+		if (copy) openSurfaceAsDocument(copy.surfaceId, copy.width, copy.height, m.clipboard());
+		else showNotice(m.clipboard_contains_no_image(), 'error');
 		return;
 	}
 	const { width, height } = bitmap;
 	if (width * height > 2 ** 26 || !validateSize(width, height, deviceMaxTextureSize() ?? undefined).ok) {
 		bitmap.close();
-		showNotice('Clipboard image is too large.', 'error');
+		showNotice(m.clipboard_image_is_too_large(), 'error');
 		return;
 	}
 	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
 	bitmap.close();
-	openSurfaceAsDocument(surfaceId, width, height, 'Clipboard');
+	openSurfaceAsDocument(surfaceId, width, height, m.clipboard());
 }
 
 /**
@@ -367,7 +368,7 @@ async function encodeAs(renderer: EditorRenderer, doc: ImageDocument, format: Sa
 	if (format === 'psd') return documentToPsdBlob(renderer, doc);
 	if (format === 'pdn') {
 		const blob = await documentToPdnBlob(renderer, doc);
-		if (blendModesLostInPdn(doc)) showToast('Paint.NET does not have every blend mode used here; those layers were saved as Normal.');
+		if (blendModesLostInPdn(doc)) showToast(m.paint_net_does_not_have_every_blend_mode());
 		return blob;
 	}
 	if (format !== 'tiff' && format !== 'tga') return encodeDocument(renderer, doc, format);
@@ -392,7 +393,7 @@ async function encodeAs(renderer: EditorRenderer, doc: ImageDocument, format: Sa
 export async function exportActiveDocument(format: 'png' | 'jpg' | ExtraFormat = 'png'): Promise<boolean> {
 	const doc = documentRegistry.active;
 	if (!doc) {
-		showNotice('No document is open.', 'error');
+		showNotice(m.no_document_is_open(), 'error');
 		return false;
 	}
 	const renderer = await rendererReady;
@@ -404,7 +405,7 @@ export async function exportActiveDocument(format: 'png' | 'jpg' | ExtraFormat =
 					? await exportPng(renderer, doc)
 					: await saveToDownloads(await encodeAs(renderer, doc, format), `${doc.name.replace(/\.[^.]+$/, '')}.${format}`);
 		if (saved.path) {
-			showNotice(saved.pathCopied ? `Saved to ${saved.path} (path copied)` : `Saved to ${saved.path}`);
+			showNotice(saved.pathCopied ? m.saved_to_path_copied({ path: saved.path }) : m.saved_to({ path: saved.path }));
 		}
 		doc.markSaved();
 		documentRegistry.notifyChange(doc);
@@ -412,7 +413,7 @@ export async function exportActiveDocument(format: 'png' | 'jpg' | ExtraFormat =
 	} catch (err) {
 		console.error(err);
 		// Android reports why (e.g. a missing storage permission).
-		showNotice(isAndroidApp() && err instanceof Error ? `Export failed: ${err.message}` : 'Export failed.', 'error');
+		showNotice(isAndroidApp() && err instanceof Error ? m.export_failed({ message: err.message }) : m.export_failed_2(), 'error');
 		return false;
 	}
 }
@@ -427,7 +428,7 @@ export async function saveActiveDocument(): Promise<boolean> {
 	if (!isDesktopApp()) return exportActiveDocument('png');
 	const doc = documentRegistry.active;
 	if (!doc) {
-		showNotice('No document is open.', 'error');
+		showNotice(m.no_document_is_open(), 'error');
 		return false;
 	}
 	const format = doc.filePath ? formatOfPath(doc.filePath) : null;
@@ -444,18 +445,18 @@ export async function saveActiveDocumentAs(): Promise<boolean> {
 	if (!isDesktopApp()) return exportActiveDocument('png');
 	const doc = documentRegistry.active;
 	if (!doc) {
-		showNotice('No document is open.', 'error');
+		showNotice(m.no_document_is_open(), 'error');
 		return false;
 	}
 	const current = doc.filePath ? formatOfPath(doc.filePath) : null;
-	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || 'Image';
+	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || m.image();
 	const format: SaveFormat = current ?? 'png';
 	let path: string | null;
 	try {
 		path = await pickSavePath(`${stem}.${format === 'jpeg' ? 'jpg' : format}`, doc.filePath ? dirName(doc.filePath) : null, format);
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not show the Save dialog.', 'error');
+		showNotice(m.could_not_show_the_save_dialog(), 'error');
 		return false;
 	}
 	if (!path) return false;
@@ -477,16 +478,16 @@ export async function saveActiveDocumentAsFormat(format: ExtraFormat): Promise<b
 	if (!isDesktopApp()) return exportActiveDocument(format);
 	const doc = documentRegistry.active;
 	if (!doc) {
-		showNotice('No document is open.', 'error');
+		showNotice(m.no_document_is_open(), 'error');
 		return false;
 	}
-	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || 'Image';
+	const stem = (doc.filePath ? baseName(doc.filePath) : doc.name).replace(/\.[^.]+$/, '') || m.image();
 	let path: string | null;
 	try {
 		path = await pickSavePath(`${stem}.${format}`, doc.filePath ? dirName(doc.filePath) : null, format);
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not show the Save dialog.', 'error');
+		showNotice(m.could_not_show_the_save_dialog(), 'error');
 		return false;
 	}
 	if (!path) return false;
@@ -503,7 +504,7 @@ async function writeDocument(doc: ImageDocument, path: string, format: SaveForma
 		await writePath(path, blob);
 	} catch (err) {
 		console.error(err);
-		showNotice(`Could not save ${baseName(path)}.`, 'error');
+		showNotice(m.could_not_save({ path: baseName(path) }), 'error');
 		return false;
 	}
 	doc.filePath = path;
@@ -516,7 +517,7 @@ async function writeDocument(doc: ImageDocument, path: string, format: SaveForma
 		})
 		.catch(() => rememberRecent(path, baseName(path), ''));
 	documentRegistry.notifyChange(doc);
-	showNotice(`Saved ${baseName(path)}`);
+	showNotice(m.saved({ path: baseName(path) }));
 	return true;
 }
 

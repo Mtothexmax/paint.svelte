@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -5,6 +6,15 @@ import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string };
+
+/** Translations: messages/<locale>.json → src/lib/paraglide (see I18N.md). */
+const translations = () =>
+	paraglideVitePlugin({
+		project: './project.inlang',
+		outdir: './src/lib/paraglide',
+		strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
+		emitTsDeclarations: true
+	});
 
 export default defineConfig({
 	// App version for Settings ▸ About (from package.json).
@@ -15,7 +25,10 @@ export default defineConfig({
 		// endlessly and burn CPU. Native packages land in dist/.
 		watch: { ignored: ['**/src-tauri/**', '**/dist/**'] }
 	},
+	// Workers are built on their own and do not get the plugins below.
+	worker: { format: 'es', plugins: () => [translations()] },
 	plugins: [
+		translations(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

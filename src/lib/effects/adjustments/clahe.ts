@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import { BufferImageSource, type Filter } from 'pixi.js';
 import { claheCurves, type ClaheGrid } from '../cpu/clahe';
 import { runCpuAlgorithm } from '../cpu/run';
@@ -168,20 +169,20 @@ function claheFilter(data: Counted, s: EffectSettings): Filter {
 }
 
 const definition: EffectDefinition = {
-	label: 'CLAHE Equalization',
+	label: m.clahe_equalization(),
 	icon: '📊',
 	params: [
-		{ key: 'clipLimit', label: 'Contrast Limit', min: 1, max: 10, step: 0.1, default: 2 },
-		{ key: 'tiles', label: 'Tiles (per side)', min: 1, max: 32, step: 1, default: 8 },
-		{ key: 'amount', label: 'Amount (%)', min: 0, max: 100, step: 1, default: 100 },
+		{ key: 'clipLimit', label: m.contrast_limit(), min: 1, max: 10, step: 0.1, default: 2 },
+		{ key: 'tiles', label: m.tiles_per_side(), min: 1, max: 32, step: 1, default: 8 },
+		{ key: 'amount', label: m.amount_2(), min: 0, max: 100, step: 1, default: 100 },
 		{
 			key: 'mode',
-			label: 'Channels',
+			label: m.channels(),
 			kind: 'select',
 			default: 0,
 			options: [
-				{ value: 0, label: 'Luminance (keeps colours)' },
-				{ value: 1, label: 'RGB channels separately' }
+				{ value: 0, label: m.luminance_keeps_colours() },
+				{ value: 1, label: m.rgb_channels_separately() }
 			]
 		}
 	],

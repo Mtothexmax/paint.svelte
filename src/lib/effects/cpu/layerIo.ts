@@ -1,6 +1,7 @@
 // Layer: effects/cpu. Moves pixels between the active layer (GPU surface) and
 // CPU effects, and runs a CPU effect end to end (read → worker → apply).
 
+import { m as msg } from '../../i18n';
 import { documentRegistry } from '../../core/document/registry';
 import type { EditorRenderer } from '../../render/EditorRenderer';
 import { extractStraightBytes } from '../../render/readback';
@@ -78,7 +79,7 @@ export async function applyCpuEffect(
 ): Promise<boolean> {
 	const input = readActiveLayerPixels(renderer);
 	if (!input) return false;
-	showNotice(`${def.label}: computing…`);
+	showNotice(msg.computing_more({ def: def.label }));
 	const { signal } = new AbortController();
 	try {
 		if (def.prepare) {

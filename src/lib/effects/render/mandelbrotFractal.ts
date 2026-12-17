@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -110,12 +111,12 @@ const MANDELBROT_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-    label: 'Mandelbrot Fractal',
+    label: m.mandelbrot_fractal(),
     icon: '🪸',
 	params: [
 		{
 			key: 'offset',
-			label: 'Offset',
+			label: m.offset(),
 			kind: 'xy',
 			minX: -2,
 			maxX: 2,
@@ -127,7 +128,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'zoom',
-			label: 'Zoom',
+			label: m.zoom(),
 			min: 0,
 			max: 100,
 			step: 0.5,
@@ -135,7 +136,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'angle',
-			label: 'Angle',
+			label: m.angle(),
 			min: 0,
 			max: 360,
 			step: 1,
@@ -144,7 +145,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'factor',
-			label: 'Factor',
+			label: m.factor(),
 			min: 1,
 			max: 10,
 			step: 1,
@@ -152,7 +153,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'quality',
-			label: 'Quality',
+			label: m.quality(),
 			min: 1,
 			max: 2,
 			step: 1,
@@ -160,7 +161,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'invertColors',
-			label: 'Invert Colors',
+			label: m.invert_colors(),
 			kind: 'checkbox',
 			min: 0,
 			max: 1,

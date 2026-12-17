@@ -2,6 +2,7 @@
 // new-layer. The clipboard is intentionally NOT per document: copy in tab A,
 // paste into tab B works. Cut = Copy + one 'Cut' history entry (the erase).
 
+import { m } from '../i18n';
 import { documentRegistry } from '../core/document/registry';
 import { createRasterLayer, type SurfaceId } from '../core/layers/Layer';
 import type { Rect } from '../core/geometry';
@@ -123,7 +124,7 @@ function dibToBmpBlob(dib: Uint8Array): Blob {
 	} else {
 		paletteBytes = 0;
 	}
-	if (14 + infoSize + paletteBytes > dib.length) throw new Error('Truncated DIB.');
+	if (14 + infoSize + paletteBytes > dib.length) throw new Error(m.truncated_dib());
 	const header = new DataView(new ArrayBuffer(14));
 	header.setUint16(0, 0x4d42, true); // 'BM'
 	header.setUint32(2, 14 + dib.length, true);
@@ -142,7 +143,7 @@ export async function decodeClipboardImageBlob(blob: Blob): Promise<ImageBitmap>
 		// Fall through to the DIB sniff below.
 	}
 	const bytes = new Uint8Array(await blob.arrayBuffer());
-	if (!isBareDib(bytes)) throw new Error('Not a decodable image.');
+	if (!isBareDib(bytes)) throw new Error(m.not_a_decodable_image());
 	return await createImageBitmap(dibToBmpBlob(bytes));
 }
 
@@ -181,7 +182,7 @@ export function copySelection(): boolean {
 	dropContent();
 	content = { surfaceId: regionId, width: bounds.width, height: bounds.height, x: bounds.x, y: bounds.y };
 	lastCopy = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
-	showNotice('Copied.');
+	showNotice(m.copied_3());
 	// Mirror onto the system clipboard too, so Ctrl+V pastes through the
 	// browser (and so the copy is usable in other apps). Until this resolves
 	// we assume it did NOT work, so the internal clipboard still answers
@@ -192,7 +193,7 @@ export function copySelection(): boolean {
 			onSystemClipboard = true;
 		},
 		() => {
-			showNotice('Copied. System clipboard unavailable here.', 'error');
+			showNotice(m.copied_system_clipboard_unavailable_here(), 'error');
 		}
 	);
 	return true;
@@ -204,7 +205,7 @@ export function cutSelection(): boolean {
 	if (!doc || !hasEditorRenderer()) return false;
 	finishFloatingMove();
 	if (!copySelection()) return false;
-	return deleteSelection('Cut');
+	return deleteSelection(m.cut());
 }
 
 /**
@@ -221,7 +222,7 @@ export async function copyImage(): Promise<boolean> {
 		blob = await documentToPngBlob(renderer, doc);
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not copy the image.', 'error');
+		showNotice(m.could_not_copy_the_image(), 'error');
 		return false;
 	}
 	// Internal clipboard (same PNG the system gets) so paste-as-new-layer
@@ -231,7 +232,7 @@ export async function copyImage(): Promise<boolean> {
 		bitmap = await createImageBitmap(blob);
 	} catch (err) {
 		console.error(err);
-		showNotice('Could not copy the image.', 'error');
+		showNotice(m.could_not_copy_the_image(), 'error');
 		return false;
 	}
 	const surfaceId = renderer.surfaces.createFromBitmap(bitmap);
@@ -239,7 +240,7 @@ export async function copyImage(): Promise<boolean> {
 	dropContent();
 	content = { surfaceId, width: doc.width, height: doc.height, x: 0, y: 0 };
 	lastCopy = { x: 0, y: 0, width: doc.width, height: doc.height };
-	showNotice('Copied image to clipboard.');
+	showNotice(m.copied_image_to_clipboard());
 	// Mirror onto the system clipboard too (same flag contract as
 	// copySelection: until this resolves, the internal copy answers Ctrl+V).
 	onSystemClipboard = false;
@@ -247,7 +248,7 @@ export async function copyImage(): Promise<boolean> {
 		await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
 		onSystemClipboard = true;
 	} catch {
-		showNotice('Copied. System clipboard unavailable here.', 'error');
+		showNotice(m.copied_system_clipboard_unavailable_here(), 'error');
 	}
 	return true;
 }
@@ -264,11 +265,11 @@ export async function copyImage(): Promise<boolean> {
 export function pasteAsNewLayer(): boolean {
 	const doc = documentRegistry.active;
 	if (!doc) {
-		showNotice('No document is open.', 'error');
+		showNotice(m.no_document_is_open(), 'error');
 		return false;
 	}
 	if (!content) {
-		showNotice('Clipboard is empty.', 'error');
+		showNotice(m.clipboard_is_empty(), 'error');
 		return false;
 	}
 	if (!hasEditorRenderer()) return false;
@@ -277,7 +278,7 @@ export function pasteAsNewLayer(): boolean {
 	const surfaces = getEditorRenderer().surfaces;
 	if (!surfaces.has(content.surfaceId)) {
 		content = null;
-		showNotice('Clipboard is empty.', 'error');
+		showNotice(m.clipboard_is_empty(), 'error');
 		return false;
 	}
 
@@ -354,7 +355,7 @@ function pasteAt(srcId: SurfaceId, w: number, h: number, target: PasteTarget, x 
 		if (intoNewLayer) {
 			const surfaceId = surfaces.create(doc.width, doc.height);
 			surfaces.clear(surfaceId);
-			const layer = createRasterLayer(surfaceId, 'Pasted Layer');
+			const layer = createRasterLayer(surfaceId, m.pasted_layer());
 			const index = active ? doc.layers.indexOf(active) + 1 : doc.layers.length;
 			added = { layer, index, prevActiveId: doc.activeLayerId };
 			doc.insertLayer(layer, index);
@@ -401,7 +402,7 @@ function pasteHooks(
 	};
 	let disposed = false;
 	return {
-		label: added ? 'Paste Into New Layer' : 'Paste',
+		label: added ? m.paste_into_new_layer() : m.paste(),
 		undo: () => {
 			removeAdded();
 			restoreSelectionState(doc, before);
@@ -493,7 +494,7 @@ function pasteIntoNewImage(srcId: SurfaceId, w: number, h: number): void {
 	const surfaces = getEditorRenderer().surfaces;
 	const surfaceId = surfaces.create(w, h);
 	surfaces.blitRegion(srcId, surfaceId, 0, 0, 'normal', 1);
-	openSurfaceAsDocument(surfaceId, w, h, 'Pasted Image');
+	openSurfaceAsDocument(surfaceId, w, h, m.pasted_image());
 }
 
 /** Grows the canvas (centred, like Pinta) to at least `w`×`h`. Recorded
@@ -523,7 +524,7 @@ function fitActiveView(): void {
 function commitPasteLayer(surfaceId: SurfaceId): void {
 	const doc = documentRegistry.active!;
 	const renderer = getEditorRenderer();
-	const layer = createRasterLayer(surfaceId, 'Pasted Layer');
+	const layer = createRasterLayer(surfaceId, m.pasted_layer());
 	const index = doc.layers.length;
 
 	doc.insertLayer(layer, index);
@@ -533,7 +534,7 @@ function commitPasteLayer(surfaceId: SurfaceId): void {
 	documentRegistry.notifyChange(doc);
 
 	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
-		label: 'Paste',
+		label: m.paste(),
 		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
@@ -619,7 +620,7 @@ export async function clipboardImage(): Promise<{ bitmap: ImageBitmap; origin: {
 export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> {
 	const doc = documentRegistry.active;
 	if (!doc) {
-		showNotice('No document is open.', 'error');
+		showNotice(m.no_document_is_open(), 'error');
 		return false;
 	}
 	const bitmap = await readSystemClipboardImage();
@@ -627,7 +628,7 @@ export async function pasteFromClipboard(target: PasteTarget): Promise<boolean> 
 	if (bitmap) return pasteBitmapAsLayer(bitmap);
 	if (!content) {
 		takePasteTarget();
-		showNotice('Clipboard is empty.', 'error');
+		showNotice(m.clipboard_is_empty(), 'error');
 		return false;
 	}
 	return pasteAsNewLayer();

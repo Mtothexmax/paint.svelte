@@ -13,7 +13,22 @@
 		{ "key": "green", "label": "Magenta – Green", "type": "range", "min": -100, "max": 100, "default": 0, "step": 1 },
 		{ "key": "blue", "label": "Yellow – Blue", "type": "range", "min": -100, "max": 100, "default": 0, "step": 1 },
 		{ "key": "keep", "label": "Keep brightness", "type": "checkbox", "default": true }
-	]
+	],
+	"translations": {
+		"de": {
+			"Color Balance": "Farbbalance",
+			"Shifts the colours of the shadows, midtones or highlights.": "Verschiebt die Farben der Tiefen, Mitteltöne oder Lichter.",
+			"Range": "Bereich",
+			"Everything": "Alles",
+			"Shadows": "Tiefen",
+			"Midtones": "Mitteltöne",
+			"Highlights": "Lichter",
+			"Cyan – Red": "Cyan – Rot",
+			"Magenta – Green": "Magenta – Grün",
+			"Yellow – Blue": "Gelb – Blau",
+			"Keep brightness": "Helligkeit beibehalten"
+		}
+	}
 }
 */
 

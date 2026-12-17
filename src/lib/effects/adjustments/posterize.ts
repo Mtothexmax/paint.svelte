@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
@@ -30,12 +31,12 @@ ${ADJUST_GLSL}
 `;
 
 const definition: EffectDefinition = {
-	label: 'Posterize',
+	label: m.posterize(),
 	icon: '🎚',
 	params: [
 		{
 			key: 'levels',
-			label: 'Colors per channel',
+			label: m.colors_per_channel(),
 			min: 2,
 			// 256, not 255: the formula is round(v * (n-1)) / (n-1), which is an
 			// exact identity for 8-bit input only when n-1 = 255, i.e. n = 256.

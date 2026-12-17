@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
 
@@ -40,12 +41,12 @@ const RED_EYE_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Red Eye Removal',
+	label: m.red_eye_removal(),
 	icon: '👁',
 	params: [
 		{
 			key: 'strength',
-			label: 'Strength',
+			label: m.strength(),
 			min: 0,
 			max: 100,
 			step: 1,

@@ -11,6 +11,7 @@
 // place instead of pushing a new one. Undo/redo keep working: undo returns to
 // the pre-fill surface, redo to the latest rebuild.
 
+import { m } from '../i18n';
 import { get } from 'svelte/store';
 import { documentRegistry } from '../core/document/registry';
 import type { RGBA } from '../core/color';
@@ -131,7 +132,7 @@ export function applyFill(seedX: number, seedY: number, color: RGBA): FillResult
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	const label = () => (rec.mode === 'global' ? 'Fill' : 'Paint Bucket');
+	const label = () => (rec.mode === 'global' ? m.fill() : m.paint_bucket());
 	rec.entry = surfaceEntry(surfaces, doc, {
 		label: label(),
 		swaps: () => [{ before: rec.beforeId, after: rec.afterId }],
@@ -188,7 +189,7 @@ export function reapplyLastFill(): boolean {
 	rec.afterId = afterId;
 	rec.tolerance = tolerance;
 	rec.mode = mode;
-	rec.entry.label = mode === 'global' ? 'Fill' : 'Paint Bucket';
+	rec.entry.label = mode === 'global' ? m.fill() : m.paint_bucket();
 	layer.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 	// The replaced surface is fully superseded (undo points at beforeId,

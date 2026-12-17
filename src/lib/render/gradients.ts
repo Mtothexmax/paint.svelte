@@ -5,6 +5,7 @@
 // tools). Modes: linear, radial, diamond, conical. Repeats: none (clamped),
 // wrapped (tiled), mirrored (triangle wave).
 
+import { m as msg } from '../i18n';
 import { CanvasSource, Container, Sprite, Texture, type RenderTexture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import type { RGBA } from '../core/color';
@@ -194,7 +195,7 @@ export function commitGradientToLayer(
 	layerObj.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 
-	doc.history.push(layerSwapEntry(renderer, doc, layerObj, 'Gradient', beforeId, afterId));
+	doc.history.push(layerSwapEntry(renderer, doc, layerObj, msg.gradient(), beforeId, afterId));
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	return true;

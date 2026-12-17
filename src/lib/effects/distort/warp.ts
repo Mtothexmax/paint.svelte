@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { documentAspect, makeGlFilter } from '../shaders';
 
@@ -25,12 +26,12 @@ const WARP_FRAGMENT = `
 `;
 
 const definition: EffectDefinition = {
-	label: 'Warp',
+	label: m.warp(),
 	icon: '🌊',
 	params: [
 		{
 			key: 'strength',
-			label: 'Strength',
+			label: m.strength(),
 			min: -100,
 			max: 100,
 			step: 1,
@@ -40,7 +41,7 @@ const definition: EffectDefinition = {
 		// Focal point as a pad (image-space position -> Y runs downward).
 		{
 			key: 'center',
-			label: 'Center',
+			label: m.center(),
 			kind: 'xy',
 			minX: 0,
 			maxX: 100,

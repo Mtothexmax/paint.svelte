@@ -1,22 +1,23 @@
 <script lang="ts">
 	// Layer: components. File ▸ Settings ▸ Shortcuts: every command with its
 	// keys; click the keys and press new ones.
+	import { m } from '../../i18n';
 	import { onMount } from 'svelte';
 	import { commands, type CommandDef } from '../../services/commandRegistry';
-	import { assignShortcut, hasCustomShortcuts, isCustomShortcut, keymapVersion, resetAllShortcuts, resetShortcut } from '../../services/keymap';
-	import { comboFromEvent, isAssignable, showCombo } from '../../core/keys';
+	import { assignShortcut, hasCustomShortcuts, isCustomShortcut, keymapVersion, resetAllShortcuts, resetShortcut, showKeys } from '../../services/keymap';
+	import { comboFromEvent, isAssignable } from '../../core/keys';
 	import { loadEffects } from '../../effects';
 
 	const GROUPS: [prefix: string, title: string][] = [
-		['tools', 'Tools'],
-		['file', 'File'],
-		['edit', 'Edit'],
-		['view', 'View'],
-		['image', 'Image'],
-		['layers', 'Layers'],
-		['adjustments', 'Adjustments'],
-		['effects', 'Adjustments and effects with a window'],
-		['ai', 'AI']
+		['tools', m.tools()],
+		['file', m.file()],
+		['edit', m.edit()],
+		['view', m.view()],
+		['image', m.image()],
+		['layers', m.layers_2()],
+		['adjustments', m.adjustments()],
+		['effects', m.adjustments_and_effects_with_a_window()],
+		['ai', m.ai()]
 	];
 
 	let search = $state('');
@@ -61,12 +62,12 @@
 			return;
 		}
 		if (!isAssignable(combo)) {
-			note = `${showCombo(combo)} has a fixed use. Press other keys.`;
+			note = m.has_a_fixed_use_press_other_keys({ combo: showKeys(combo) });
 			return;
 		}
 		recording = null;
 		const other = assignShortcut(id, combo);
-		note = other ? `${showCombo(combo)} no longer runs “${name(other)}”.` : '';
+		note = other ? m.no_longer_runs({ combo: showKeys(combo), other: name(other) }) : '';
 	}
 
 	function record(id: string): void {
@@ -83,10 +84,10 @@
 <svelte:window onkeydowncapture={onKey} />
 
 <div class="sc-head">
-	<input type="search" class="sc-search" placeholder="Search commands or keys" aria-label="Search commands or keys" bind:value={search} onfocus={() => (recording = null)} />
-	<button type="button" class="mini-btn" disabled={!changed} onclick={() => { resetAllShortcuts(); note = ''; }}>Reset all</button>
+	<input type="search" class="sc-search" placeholder={m.search_commands_or_keys()} aria-label={m.search_commands_or_keys()} bind:value={search} onfocus={() => (recording = null)} />
+	<button type="button" class="mini-btn" disabled={!changed} onclick={() => { resetAllShortcuts(); note = ''; }}>{m.reset_all()}</button>
 </div>
-<p class="sc-note" aria-live="polite">{note || 'Click a shortcut, then press the new keys. Escape cancels.'}</p>
+<p class="sc-note" aria-live="polite">{note || m.click_a_shortcut_then_press_the_new_keys()}</p>
 
 <div class="sc-list">
 	{#each groups as group (group.title)}
@@ -96,19 +97,19 @@
 				<li>
 					<span class="sc-name">{row.name}</span>
 					{#if row.own}
-						<button type="button" class="sc-small" title="Back to the default keys" aria-label="Reset {row.name}" onclick={() => { resetShortcut(row.id); note = ''; }}>↺</button>
+						<button type="button" class="sc-small" title={m.back_to_the_default_keys()} aria-label={m.reset({ name: row.name })} onclick={() => { resetShortcut(row.id); note = ''; }}>↺</button>
 					{/if}
 					{#if row.keys}
-						<button type="button" class="sc-small" title="Remove the shortcut" aria-label="Remove the shortcut of {row.name}" onclick={() => clear(row.id)}>×</button>
+						<button type="button" class="sc-small" title={m.remove_the_shortcut()} aria-label={m.remove_the_shortcut_of({ row: row.name })} onclick={() => clear(row.id)}>×</button>
 					{/if}
-					<button type="button" class="sc-keys" class:rec={recording === row.id} class:own={row.own} aria-label="Shortcut of {row.name}: {row.keys || 'none'}" onclick={() => record(row.id)}>
-						{recording === row.id ? 'Press keys…' : row.keys || '—'}
+					<button type="button" class="sc-keys" class:rec={recording === row.id} class:own={row.own} aria-label={m.shortcut_of({ row: row.name, keys: row.keys || m.no_keys() })} onclick={() => record(row.id)}>
+						{recording === row.id ? m.press_keys() : row.keys || '—'}
 					</button>
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p class="sc-none">No command found.</p>
+		<p class="sc-none">{m.no_command_found()}</p>
 	{/each}
 </div>
 

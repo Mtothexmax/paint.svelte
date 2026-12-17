@@ -1,3 +1,4 @@
+import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { NOISE_GLSL, makeGlFilter } from '../shaders';
 
@@ -36,12 +37,12 @@ ${NOISE_GLSL}
 `;
 
 const definition: EffectDefinition = {
-	label: 'Flames',
+	label: m.flames(),
 	icon: '🔥',
 	params: [
 		{
 			key: 'scale',
-			label: 'Scale',
+			label: m.scale_2(),
 			min: 1,
 			max: 40,
 			step: 1,
@@ -49,7 +50,7 @@ const definition: EffectDefinition = {
 		},
 		{
 			key: 'seed',
-			label: 'Seed',
+			label: m.seed(),
 			min: 0,
 			max: 1000,
 			step: 1,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../i18n';
 	import './FontDropdown.css';
 	// Layer: components/common. Font-family dropdown for the text tool: each
 	// row shows the family name in the standard UI font, then (after a tab)
@@ -211,10 +212,10 @@
 		bind:value={filter}
 		class={$isMobile ? 'm-search m-search-head' : 'fontdrop-search'}
 		type="text"
-		placeholder="Filter fonts…"
+		placeholder={m.filter_fonts_more()}
 		autocomplete="off"
 		spellcheck={false}
-		aria-label="Filter fonts"
+		aria-label={m.filter_fonts()}
 		oninput={() => {
 			if (listEl) listEl.scrollTop = 0;
 		}}
@@ -246,11 +247,11 @@
 		</button>
 	{/each}
 	{#if !visible.length}
-		<div class="fontdrop-foot">No fonts match “{filter.trim()}”.</div>
+		<div class="fontdrop-foot">{m.no_fonts_match({ value: filter.trim() })}</div>
 	{:else if filter.trim()}
-		<div class="fontdrop-foot">{visible.length} of {families.length}</div>
+		<div class="fontdrop-foot">{m.of({ visible: visible.length, families: families.length })}</div>
 	{:else if systemCount > 0}
-		<div class="fontdrop-foot">{systemCount} system fonts</div>
+		<div class="fontdrop-foot">{m.system_fonts({ systemCount })}</div>
 	{/if}
 {/snippet}
 
@@ -263,30 +264,30 @@
 			onclick={loadSystemFonts}
 		>
 			{#if systemFontsLoading}
-				Loading…
+				{m.loading()}
 			{:else if systemCount > 0}
-				Loaded {systemCount} system font{systemCount === 1 ? '' : 's'}
+				{m.loaded_system_fonts({ systemCount })}
 			{:else if systemFontsRequested && !systemFontsError}
-				No system fonts available
+				{m.no_system_fonts_available()}
 			{:else if systemFontsRequested && systemFontsError}
-				Could not load system fonts
+				{m.could_not_load_system_fonts()}
 			{:else}
-				Load system fonts…
+				{m.load_system_fonts()}
 			{/if}
 		</button>
 	{/if}
 {/snippet}
 
 <div class="fontdrop">
-	<button type="button" class="fsl-select fontdrop-btn" title="Font family" onclick={toggle} onkeydown={onKey}>
+	<button type="button" class="fsl-select fontdrop-btn" title={m.font_family()} onclick={toggle} onkeydown={onKey}>
 		<span class="fontdrop-current">{value}</span>
 		<span class="fontdrop-arrow">▾</span>
 	</button>
 	{#if $isMobile}
 		<div class="fontdrop-sheet" use:portal>
 			{#if open}<div class="fontdrop-backdrop" onclick={() => (open = false)} role="presentation"></div>{/if}
-			<MobileSheet {open} title="Font" onClose={() => (open = false)} head={search}>
-				<div class="fontdrop-list" bind:this={listEl} role="listbox" aria-label="Font family">
+			<MobileSheet {open} title={m.font()} onClose={() => (open = false)} head={search}>
+				<div class="fontdrop-list" bind:this={listEl} role="listbox" aria-label={m.font_family()}>
 					{@render rows()}
 				</div>
 				{@render systemFonts()}
@@ -294,7 +295,7 @@
 		</div>
 	{:else if open}
 		<div class="fontdrop-backdrop" onmousedown={() => (open = false)} onkeydown={onKey} role="presentation"></div>
-		<div class="fontdrop-pop" bind:this={popEl} role="listbox" aria-label="Font family">
+		<div class="fontdrop-pop" bind:this={popEl} role="listbox" aria-label={m.font_family()}>
 			<div class="fontdrop-search-row">{@render search()}</div>
 			<div class="fontdrop-list" bind:this={listEl}>
 				{@render rows()}
