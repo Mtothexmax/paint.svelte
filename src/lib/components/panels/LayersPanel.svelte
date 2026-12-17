@@ -617,12 +617,9 @@
 					<div class="layer-main">
 						<div class="layer-line">
 							{#if editingId === row.id}
-								<!-- size=1 keeps the <input>'s intrinsic width at one
-								character, so even a browser that ignores the
-								flex-basis: 0 in .layer-rename cannot widen the row. -->
 								<input
 									class="layer-rename"
-									size="1"
+									size={Math.max(editingName.length, 3)}
 									bind:this={editInput}
 									bind:value={editingName}
 									onkeydown={(e) => onRenameKey(row, e)}

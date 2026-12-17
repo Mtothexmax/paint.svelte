@@ -257,10 +257,7 @@
 .m-fab.on {
 	background: var(--accent);
 }
-.m-fab-fx {
-	background: var(--accent);
-}
-.m-fab-fx img {
+.m-fab img {
 	width: 24px;
 	height: 24px;
 	filter: invert(1);

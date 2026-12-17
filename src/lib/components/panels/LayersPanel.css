@@ -103,9 +103,9 @@ img.layer-thumb {
 	accent-color: var(--accent);
 }
 .layer-name {
-	/* flex-basis 0: the name never contributes its intrinsic width to the
-	   row, so it can only ever shrink, never widen the panel. */
-	flex: 1 1 0;
+	/* Only as wide as its text: a press beside the name belongs to the row
+	   (select), not to the rename field. It shrinks, never widens the panel. */
+	flex: 0 1 auto;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -132,13 +132,12 @@ img.layer-thumb {
 .layer-name.renameable {
 	cursor: text;
 }
-/* The inline editor occupies exactly the slot the name had. `flex-basis: 0`
-   plus `width: 0` means the <input>'s intrinsic width (its default `size`
-   of 20 characters, ~177px) can never widen the row — which is what used to
-   push a horizontal scrollbar into the panel the moment you clicked a name. */
+/* The inline editor is as wide as its text too (`size` where the browser does
+   not know `field-sizing`). `min-width: 0` lets it shrink, so it can never
+   widen the row and push a horizontal scrollbar into the panel. */
 .layer-rename {
-	flex: 1 1 0;
-	width: 0;
+	flex: 0 1 auto;
+	field-sizing: content;
 	min-width: 0;
 	max-width: 100%;
 	box-sizing: border-box;

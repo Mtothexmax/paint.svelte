@@ -45,7 +45,7 @@
 	>
 	<!-- Lowest = closest to the thumb: effects are what a phone is used for most. -->
 	<button
-		class="m-fab m-fab-fx"
+		class="m-fab"
 		class:on={$mobileSheet === 'effects'}
 		aria-label="Effects"
 		title="Effects"
