@@ -62,6 +62,7 @@
 	import SpotHealModeIcon from '@material-symbols/svg-400/rounded/healing-fill.svg';
 	import SegButton from '../common/SegButton.svelte';
 	import IconSplitButton from '../common/IconSplitButton.svelte';
+	import { OPTION_ICONS } from '../common/optionIcons';
 	import FontDropdown from '../common/FontDropdown.svelte';
 	import AlignLeftIcon from '../../assets/FormatAlignLeft.svg';
 	import AlignCenterIcon from '../../assets/FormatAlignCenter.svg';
@@ -182,19 +183,19 @@
 	const LINE_STYLE_OPTIONS = [
 		{
 			id: 'solid',
-			icon: '―',
+			icon: OPTION_ICONS.solid,
 			label: 'Solid',
 			description: 'Continuous line'
 		},
 		{
 			id: 'dashed',
-			icon: '┄',
+			icon: OPTION_ICONS.dashed,
 			label: 'Dashed',
 			description: 'Dashed line'
 		},
 		{
 			id: 'dotted',
-			icon: '┈',
+			icon: OPTION_ICONS.dotted,
 			label: 'Dotted',
 			description: 'Dotted line'
 		}
@@ -203,13 +204,13 @@
 	const ARROW_START_OPTIONS = [
 		{
 			id: 'off',
-			icon: '—',
+			icon: OPTION_ICONS.startPlain,
 			label: 'No Start Arrow',
 			description: 'Plain start point'
 		},
 		{
 			id: 'on',
-			icon: '◀',
+			icon: OPTION_ICONS.startArrow,
 			label: 'Start Arrow',
 			description: 'Arrow head at the start point'
 		}
@@ -218,13 +219,13 @@
 	const ARROW_END_OPTIONS = [
 		{
 			id: 'off',
-			icon: '—',
+			icon: OPTION_ICONS.endPlain,
 			label: 'No End Arrow',
 			description: 'Plain end point'
 		},
 		{
 			id: 'on',
-			icon: '▶',
+			icon: OPTION_ICONS.endArrow,
 			label: 'End Arrow',
 			description: 'Arrow head at the end point'
 		}
@@ -269,13 +270,13 @@
 	const AA_OPTIONS = [
 		{
 			id: 'pixel',
-			icon: '🔲',
+			icon: OPTION_ICONS.pixel,
 			label: 'Pixel-Perfect',
 			description: 'Hard pixel edges — no anti-aliasing when painting'
 		},
 		{
 			id: 'smooth',
-			icon: '◐',
+			icon: OPTION_ICONS.smooth,
 			label: 'Smooth',
 			description: 'Soft anti-aliased edges (uses hardness)'
 		}
@@ -284,19 +285,19 @@
 	const RATIO_OPTIONS = [
 		{
 			id: 'normal',
-			icon: '⛶',
+			icon: OPTION_ICONS.freeRatio,
 			label: 'Free Ratio',
 			description: 'Unconstrained rectangle size'
 		},
 		{
 			id: 'fixedRatio',
-			icon: '⬚',
+			icon: OPTION_ICONS.fixedRatio,
 			label: 'Fixed Ratio',
 			description: 'Keep a fixed width-to-height ratio'
 		},
 		{
 			id: 'fixedSize',
-			icon: '▣',
+			icon: OPTION_ICONS.fixedSize,
 			label: 'Fixed Size',
 			description: 'Always select the same size'
 		}
@@ -323,13 +324,13 @@
 	const ALPHA_OPTIONS = [
 		{
 			id: 'exclude',
-			icon: '⬛',
+			icon: OPTION_ICONS.noAlpha,
 			label: 'Hex without alpha',
 			description: 'Sampled hex excludes alpha (#RRGGBB)'
 		},
 		{
 			id: 'include',
-			icon: '▦',
+			icon: OPTION_ICONS.alpha,
 			label: 'Hex with alpha',
 			description: 'Sampled hex includes alpha (#RRGGBBAA)'
 		}

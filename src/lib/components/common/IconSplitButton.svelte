@@ -8,6 +8,7 @@
 // - Only ▾ opens the menu listing every option (icon, title, description).
 interface Option {
 	id: string;
+	/** The inside of a 24 × 24 svg, see optionIcons.ts. */
 	icon: string;
 	label: string;
 	description: string;
@@ -93,6 +94,10 @@ interface Option {
 	});
 </script>
 
+{#snippet svg(inside: string)}
+	<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">{@html inside}</svg>
+{/snippet}
+
 <button
 	bind:this={btn}
 	class="isp"
@@ -100,17 +105,17 @@ interface Option {
 	title={title || (current?.label ?? '')}
 >
 	<span class="isp-main" onclick={cycle}>
-		<span class="isp-icon">{current?.icon ?? ''}</span>
+		<span class="isp-icon">{@render svg(current?.icon ?? '')}</span>
 		{#if titleInButton}<span class="isp-label-inline">{current?.label ?? ''}</span>{/if}
 	</span>
-	<span class="isp-arrow" onclick={toggleMenu}>▾</span>
+	<span class="isp-arrow" onclick={toggleMenu}>{@render svg('<path fill="currentColor" stroke="none" d="M5 9h14l-7 8z"/>')}</span>
 </button>
 
 {#if open}
 	<div class="isp-menu" use:portal bind:this={menuEl} style="left:{menuPos.x}px; top:{menuPos.y}px; visibility:{placed ? 'visible' : 'hidden'};">
 		{#each options as opt (opt.id)}
 			<button class="isp-item" class:on={opt.id === value} onclick={() => select(opt.id)}>
-				<span class="isp-item-icon">{opt.icon}</span>
+				<span class="isp-item-icon">{@render svg(opt.icon)}</span>
 				<span class="isp-item-texts">
 					<span class="isp-item-label">{opt.label}</span>
 					<span class="isp-item-desc">{opt.description}</span>

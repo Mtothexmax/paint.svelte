@@ -210,8 +210,22 @@
 }
 .m-opts .isp {
 	height: 44px;
-	min-width: 48px;
 	border-radius: 10px;
+}
+.m-opts .isp-icon {
+	width: 46px;
+}
+.m-opts .isp-icon svg {
+	width: 26px;
+	height: 26px;
+}
+.m-opts .isp-arrow {
+	width: 30px;
+	color: var(--text-dim);
+}
+.m-opts .isp-arrow svg {
+	width: 14px;
+	height: 14px;
 }
 .m-opts input,
 .m-opts select {
