@@ -96,6 +96,8 @@
 	import ShapePreview from './ShapePreview.svelte';
 	import LinePreview from './LinePreview.svelte';
 	import PluginHandles from './PluginHandles.svelte';
+	import PixelGrid from './PixelGrid.svelte';
+	import { pixelGrid } from '../../state/view';
 	import { pluginHandles } from '../../state/pluginHandles';
 	import { handleKeyDown, handleKeyUp, isTextTarget, type KeyApi } from './keyboard';
 	import {
@@ -2782,6 +2784,7 @@ function onPointerDown(e: PointerEvent) {
 			></div>
 		{/each}
 	{/if}
+	{#if $pixelGrid}<PixelGrid />{/if}
 	{#if $pluginHandles}<PluginHandles />{/if}
 	{#if gradientDraft && documentRegistry.active}
 		{@const gd = gradientDraft}

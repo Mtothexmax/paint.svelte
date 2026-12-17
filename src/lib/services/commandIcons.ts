@@ -26,6 +26,7 @@ const STATIC_ICONS: Record<string, string> = {
 	'view.zoomOut': '🔎',
 	'view.actualSize': '⛶',
 	'view.fitWindow': '⤢',
+	'view.pixelGrid': '▦',
 	'view.checkerDark': '◑',
 	'view.checkerBright': '◐',
 	'view.layoutAuto': '🔄',

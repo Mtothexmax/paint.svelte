@@ -148,6 +148,8 @@ const VIEW_MENU: MenuDef = {
 		{ type: 'command', commandId: 'view.actualSize' },
 		{ type: 'command', commandId: 'view.fitWindow' },
 		{ type: 'separator' },
+		{ type: 'command', commandId: 'view.pixelGrid' },
+		{ type: 'separator' },
 		// Transparency checkerboard: also in File ▸ Settings ▸ General.
 		{ type: 'command', commandId: 'view.checkerDark' },
 		{ type: 'command', commandId: 'view.checkerBright' }

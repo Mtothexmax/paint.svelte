@@ -20,7 +20,7 @@ import {
 } from './fileService';
 import type { ViewState } from '../core/document/ImageDocument';
 import { get } from 'svelte/store';
-import { checkerTheme } from '../state/view';
+import { checkerTheme, pixelGrid } from '../state/view';
 import { addLayer, deleteLayer, duplicateLayer, flattenImage, flipLayer, mergeDown } from './layersService';
 import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
@@ -206,6 +206,13 @@ export function registerBuiltinCommands(): void {
 					return fitView(doc.width, doc.height, vw, vh);
 				}),
 			isEnabled: hasDoc
+		},
+		{
+			id: 'view.pixelGrid',
+			label: 'Pixel Grid',
+			shortcut: 'Ctrl+G',
+			checked: () => get(pixelGrid),
+			run: () => pixelGrid.update((on) => !on)
 		},
 		{
 			id: 'view.layoutAuto',

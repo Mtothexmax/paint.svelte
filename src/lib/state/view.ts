@@ -2,11 +2,14 @@
 // checkerboard theme (bright = white/light-gray, dark = gray/black).
 // Persisted in localStorage; applied to the renderer by the view commands.
 
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 export type CheckerTheme = 'bright' | 'dark';
 
 export const checkerTheme = writable<CheckerTheme>('dark');
+
+/** Lines between the pixels when zoomed in. */
+export const pixelGrid = writable(false);
 
 export function setCheckerTheme(theme: CheckerTheme): void {
 	checkerTheme.set(theme);
@@ -20,6 +23,7 @@ const VIEW_KEY = 'paint.svelte.viewSettings.v2';
 
 interface SavedView {
 	checker: CheckerTheme;
+	pixelGrid?: boolean;
 }
 
 if (typeof window !== 'undefined') {
@@ -28,16 +32,19 @@ if (typeof window !== 'undefined') {
 		if (raw) {
 			const p = JSON.parse(raw) as Partial<SavedView>;
 			if (p.checker === 'bright' || p.checker === 'dark') checkerTheme.set(p.checker);
+			pixelGrid.set(p.pixelGrid === true);
 		}
 	} catch {
 		/* storage unavailable — ignore */
 	}
-	checkerTheme.subscribe((theme) => {
+	const save = () => {
 		try {
-			const saved: SavedView = { checker: theme };
+			const saved: SavedView = { checker: get(checkerTheme), pixelGrid: get(pixelGrid) };
 			localStorage.setItem(VIEW_KEY, JSON.stringify(saved));
 		} catch {
 			/* ignore */
 		}
-	});
+	};
+	checkerTheme.subscribe(save);
+	pixelGrid.subscribe(save);
 }
