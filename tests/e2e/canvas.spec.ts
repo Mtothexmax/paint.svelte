@@ -428,3 +428,50 @@ test('dropped and pasted pictures', async ({ app }) => {
 	expect(s.labels.length).toBeGreaterThan(0);
 	done('paste');
 });
+
+test('what is drawn over the canvas follows every zoom', async ({ app }) => {
+	const { tool, drag, click, at } = await setup(app);
+	const off = async (selector: string, points: [number, number][]) => {
+		await app.evaluate(() => window.kit.frame());
+		const nubs = await app.locator(selector).all();
+		expect(nubs).toHaveLength(points.length);
+		let worst = 0;
+		for (const [i, nub] of nubs.entries()) {
+			const b = (await nub.boundingBox())!;
+			const p = await at(...points[i]);
+			worst = Math.max(worst, Math.abs(b.x + b.width / 2 - p.x), Math.abs(b.y + b.height / 2 - p.y));
+		}
+		return worst;
+	};
+	for (const [id, points] of [
+		['line', [[60, 60], [120, 80], [180, 100], [240, 120]]],
+		['gradient', [[60, 60], [240, 120]]]
+	] as [string, [number, number][]][]) {
+		for (const zoom of ['key', 'menu command', 'size of the window']) {
+			await tool(id);
+			await drag([60, 60], [240, 120]);
+			expect(await off('.line-nub', points), `${id} at first`).toBeLessThan(1.5);
+			if (zoom === 'key') await app.keyboard.press('Control+=');
+			else if (zoom === 'menu command') await app.evaluate(async () => (await window.kit.lib('services/commandRegistry.ts')).commands.run('view.actualSize'));
+			else {
+				const size = app.viewportSize()!;
+				await app.setViewportSize({ width: size.width + (id === 'line' ? -80 : 80), height: size.height });
+				await app.waitForTimeout(400);
+			}
+			expect.soft(await off('.line-nub', points), `${id} after ${zoom}`).toBeLessThan(1.5);
+			await app.keyboard.press('Escape');
+		}
+	}
+	await tool('select-rect');
+	await drag([60, 60], [240, 120]);
+	await tool('move-pixels');
+	await app.keyboard.press('Control+=');
+	const frame: [number, number][] = [[60, 60], [150, 60], [240, 60], [240, 90], [240, 120], [150, 120], [60, 120], [60, 90], [150, 90]];
+	expect.soft(await off(DRAGGER, frame), 'handles').toBeLessThan(1.5);
+	await tool('text');
+	await click(80, 80);
+	await app.keyboard.type('Hi');
+	await app.evaluate(async () => (await window.kit.lib('services/commandRegistry.ts')).commands.run('view.zoomIn'));
+	expect.soft(await off('.text-nub', [[80, 80]]), 'text').toBeLessThan(1.5);
+	await app.keyboard.press('Escape');
+});

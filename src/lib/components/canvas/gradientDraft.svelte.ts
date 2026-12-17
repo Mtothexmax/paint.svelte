@@ -10,7 +10,7 @@ import { getEditorRenderer } from '../../render/EditorRenderer';
 import { buildGradientSurface, commitGradientToLayer } from '../../render/gradients';
 import { gradientMode, gradientRepeat } from '../../state/gradients';
 import { backgroundColor, foregroundColor, showNotice } from '../../state/ui';
-import { nearestPoint, type CanvasView } from './canvasView';
+import { nearestPoint, type CanvasView } from './canvasView.svelte';
 
 interface GradientLine {
 	x0: number;

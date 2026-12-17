@@ -103,7 +103,6 @@ export class PolygonLasso {
 		doc.view.panX += dx;
 		doc.view.panY += dy;
 		getEditorRenderer().refreshActiveView();
-		this.tools.move.sync();
 		// The pointer didn't move, but the image under it did — refresh the
 		// rubber-band preview and the cursor readout for the new position.
 		const sp = this.tools.view.screenPoint({ clientX: this.pointer.x, clientY: this.pointer.y });

@@ -23,7 +23,7 @@ import { moveTransformFloating } from '../../state/moveTransform';
 import { activeToolId, moveToolMode } from '../../state/ui';
 import rotateClockwiseCursor from '../../assets/rotate-clockwise.svg';
 import rotateCounterclockwiseCursor from '../../assets/rotate-counterclockwise.svg';
-import { nearestPoint, type CanvasView } from './canvasView';
+import { nearestPoint, type CanvasView } from './canvasView.svelte';
 import { toolCodeOrLoad } from './toolEngines';
 
 /** The box the handles belong to and how it is transformed right now. */

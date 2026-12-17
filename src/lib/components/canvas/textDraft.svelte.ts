@@ -6,7 +6,6 @@ import { get } from 'svelte/store';
 import { m } from '../../i18n';
 import { documentRegistry } from '../../core/document/registry';
 import type { TextContent } from '../../core/layers/Layer';
-import { imageToScreen } from '../../render/Viewport';
 import { ensureSystemFontLoaded, withTimeout } from '../../services/fonts';
 import { commitTextDraft as persistTextDraft } from '../../services/textService';
 import {
@@ -19,14 +18,11 @@ import {
 	textUnderline
 } from '../../state/text';
 import { foregroundColor, showNotice } from '../../state/ui';
-import type { CanvasView } from './canvasView';
+import type { CanvasView } from './canvasView.svelte';
 
 interface TextAnchor {
 	imgX: number;
 	imgY: number;
-	sx: number;
-	sy: number;
-	zoom: number;
 	layerId: string | null;
 	/** Layer that was active when the draft opened. Selecting a different
 	 * layer while the draft is open commits it (see layersChanged). */
@@ -47,7 +43,7 @@ export class TextDraft {
 	private pendingSeq = 0;
 	/** > 0 while a text commit is writing its layer (see persist). */
 	private committing = 0;
-	private readonly view: CanvasView;
+	readonly view: CanvasView;
 
 	constructor(view: CanvasView) {
 		this.view = view;
@@ -89,13 +85,9 @@ export class TextDraft {
 			}
 		}
 		if (!layerId) this.value = '';
-		const snapped = imageToScreen(doc.view, ax, ay);
 		this.draft = {
 			imgX: ax,
 			imgY: ay,
-			sx: snapped.x,
-			sy: snapped.y,
-			zoom: doc.view.zoom,
 			layerId,
 			ownerLayerId: doc.activeLayerId ?? null
 		};
@@ -202,11 +194,6 @@ export class TextDraft {
 			const imgY = doc ? Math.round((ev.clientY - rect.top - doc.view.panY) / doc.view.zoom) : this.draft.imgY;
 			this.draft.imgX = imgX;
 			this.draft.imgY = imgY;
-			if (doc) {
-				const snapped = imageToScreen(doc.view, imgX, imgY);
-				this.draft.sx = snapped.x;
-				this.draft.sy = snapped.y;
-			}
 		};
 		const up = () => {
 			nub.removeEventListener('pointermove', move as EventListener);

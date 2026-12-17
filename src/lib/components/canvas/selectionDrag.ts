@@ -15,7 +15,7 @@ import {
 	statusBar,
 	type SelectionMode
 } from '../../state/ui';
-import type { CanvasView } from './canvasView';
+import type { CanvasView } from './canvasView.svelte';
 import { SELECT_DRAG_MIN, SELECT_KIND } from './tools';
 
 type Kind = 'rect' | 'ellipse' | 'lasso';

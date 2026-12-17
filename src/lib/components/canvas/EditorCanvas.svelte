@@ -142,6 +142,7 @@
 				// A float belongs to its document — switching docs resets it
 				// even when staying on the move tool.
 				if (move.floating) move.engine!.cancel();
+				tools.viewChanged();
 				tools.updateArmed();
 			}),
 			documentRegistry.events.on(RegistryEvents.changed, () => {
@@ -154,6 +155,7 @@
 				// the floating pixels (a paste included).
 				if (tool !== 'move-pixels' && move.floating) move.drop();
 				move.selectAllForHandles();
+				tools.viewChanged();
 				tools.updateArmed();
 			}),
 			brushSize.subscribe(() => tools.refreshRing()),
@@ -189,11 +191,12 @@
 			// so it is ready long before the first stroke or paste.
 			void loadToolCode().catch((err) => console.error('[tools] failed to load tool code:', err));
 			view.ready = true;
+			getEditorRenderer().onViewChanged = () => tools.viewChanged();
 			view.measure();
 			keepCanvasFocus(pasteCatcherEl, text, signal);
 			const ro = new ResizeObserver(() => view.measure());
 			ro.observe(host);
-			cleanups = [() => ro.disconnect(), ...follow()];
+			cleanups = [() => ro.disconnect(), () => (getEditorRenderer().onViewChanged = null), ...follow()];
 			listen(signal);
 			view.updateStatus();
 			tools.updateArmed();
@@ -241,11 +244,11 @@
 		style="position:absolute;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;outline:none;resize:none;overflow:hidden;opacity:0;z-index:-1;color:transparent;background:transparent;"
 	></textarea>
 	{#if shape.draft && documentRegistry.active}
-		<ShapePreview draft={shape.draft} view={documentRegistry.active.view} />
+		<ShapePreview draft={shape.draft} view={view.shown} />
 	{/if}
 	<TextDraftEditor {text} />
 	{#if line.draft && documentRegistry.active}
-		<LinePreview draft={line.draft} view={documentRegistry.active.view} />
+		<LinePreview draft={line.draft} view={view.shown} />
 		<DragPoints
 			points={line.points().map((p, i) => ({
 				...p,
@@ -256,7 +259,7 @@
 	{/if}
 	{#if $pixelGrid}<PixelGrid />{/if}
 	{#if $pluginHandles}<PluginHandles />{/if}
-	{#if gradient.draft}
+	{#if gradient.draft && documentRegistry.active}
 		<DragPoints
 			points={gradient.points().map((p, i) => ({
 				...p,

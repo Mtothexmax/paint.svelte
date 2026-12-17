@@ -10,7 +10,7 @@ import { getEditorRenderer } from '../../render/EditorRenderer';
 import { commitLineToLayer, straightLineControls } from '../../render/lines';
 import { lineArrowEnd, lineArrowStart, lineStyle, lineWidth } from '../../state/lines';
 import { backgroundColor, foregroundColor, showNotice } from '../../state/ui';
-import { nearestPoint, type CanvasView } from './canvasView';
+import { nearestPoint, type CanvasView } from './canvasView.svelte';
 
 const KEYS = ['p0', 'p1', 'p2', 'p3'] as const;
 

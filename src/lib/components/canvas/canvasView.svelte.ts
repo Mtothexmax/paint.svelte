@@ -1,6 +1,6 @@
 // Layer: components/canvas. The canvas element with the view on the picture:
 // page position <-> image pixel, pointer capture, size and status bar.
-import type { ImageDocument } from '../../core/document/ImageDocument';
+import type { ImageDocument, ViewState } from '../../core/document/ImageDocument';
 import { documentRegistry } from '../../core/document/registry';
 import type { Point } from '../../core/geometry';
 import { getEditorRenderer } from '../../render/EditorRenderer';
@@ -10,6 +10,8 @@ import { statusBar } from '../../state/ui';
 export class CanvasView {
 	/** The renderer is up. */
 	ready = false;
+	/** The active document's view, for what is drawn over the canvas. */
+	shown = $state.raw<ViewState>({ zoom: 1, panX: 0, panY: 0 });
 	/** The element around the canvas; it takes all pointer events. */
 	readonly element: () => HTMLElement;
 	/** Drawing-buffer size at the previous resize — views follow size changes. */
@@ -35,8 +37,7 @@ export class CanvasView {
 
 	/** Image pixels → screen, for what is drawn over the canvas. */
 	toScreen(points: Point[]): Point[] {
-		const view = documentRegistry.active?.view;
-		return view ? points.map((p) => imageToScreen(view, p.x, p.y)) : [];
+		return points.map((p) => imageToScreen(this.shown, p.x, p.y));
 	}
 
 	capturePointer(e: PointerEvent, element: HTMLElement = this.element()): void {

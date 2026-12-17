@@ -14,7 +14,7 @@ import { cloneSize } from '../../state/clone';
 import { recolorSize } from '../../state/recolor';
 import { activeToolId, brushSize, statusBar } from '../../state/ui';
 import eyedropperCursor from '../../assets/eyedropper-cursor.svg';
-import { CanvasView } from './canvasView';
+import { CanvasView } from './canvasView.svelte';
 import { ColorProbe } from './colorProbe.svelte';
 import { GradientDraft } from './gradientDraft.svelte';
 import { LineDraft } from './lineDraft.svelte';
@@ -128,14 +128,21 @@ export class CanvasTools {
 		this.refreshRing();
 	}
 
-	/** Zooms / pans the active document and everything drawn over it. */
+	/** Zooms / pans the active document. */
 	setView(view: ViewState): void {
 		const doc = documentRegistry.active;
 		if (!doc) return;
 		doc.view = view;
 		getEditorRenderer().refreshActiveView();
-		this.move.sync();
 		this.view.updateStatus(doc);
+	}
+
+	/** The view moved (wheel, fingers, a command, the window's size …): all that
+	 * is drawn over the canvas follows. */
+	viewChanged(): void {
+		const doc = documentRegistry.active;
+		if (doc) this.view.shown = { ...doc.view };
+		this.move.sync();
 		this.refreshRing();
 	}
 
@@ -165,7 +172,6 @@ export class CanvasTools {
 				doc.view.panX = this.pan.panX + (e.clientX - this.pan.x);
 				doc.view.panY = this.pan.panY + (e.clientY - this.pan.y);
 				getEditorRenderer().refreshActiveView();
-				this.move.sync();
 				return;
 			}
 			this.shape.moveTo(e, img);

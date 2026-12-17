@@ -37,6 +37,19 @@
 		void $fontsVersion;
 		return syntheticBoldStroke($textFontFamily, $textFontSize, $textBold, $textItalic);
 	});
+
+	const zoom = $derived(text.view.shown.zoom);
+	// Free typing: grow with the content instead of jailing it in a fixed box
+	// (width follows the longest line, height the lines) — also when another
+	// font or zoom changes the size of the lines.
+	$effect(() => {
+		void [text.value, zoom, text.draft?.imgX, text.draft?.imgY, boldStroke, $foregroundColor, $textFontFamily, $textFontSize];
+		void [$textBold, $textItalic, $textAlign, $textUnderline, $textStrike];
+		const el = text.area;
+		if (!el) return;
+		el.style.height = 'auto';
+		el.style.height = `${el.scrollHeight}px`;
+	});
 </script>
 
 {#each text.pending as pending (pending.id)}
@@ -45,10 +58,10 @@
 	<div class="text-draft text-pending pointer-events-none absolute z-30" style={pending.style} aria-hidden="true">{pending.text}</div>
 {/each}
 {#if text.draft}
-	{@const td = text.draft}
+	{@const at = text.view.toScreen([{ x: text.draft.imgX, y: text.draft.imgY }])[0]}
 	<div
 		class="text-nub absolute z-40"
-		style="left:{td.sx - 5}px; top:{td.sy - 5}px;"
+		style="left:{at.x - 5}px; top:{at.y - 5}px;"
 		title={m.drag_to_move_the_text()}
 		onpointerdown={(e) => text.dragHandle(e)}
 	></div>
@@ -56,17 +69,10 @@
 		bind:this={text.area}
 		bind:value={text.value}
 		class="text-draft select-text absolute z-30"
-		style="left:{td.sx}px; top:{td.sy}px; color:{rgbaToCss($foregroundColor)}; font-family:'{$textFontFamily}', sans-serif; font-size:{$textFontSize * td.zoom}px; font-weight:{$textBold ? 'bold' : 'normal'}; -webkit-text-stroke:{boldStroke * td.zoom}px currentColor; font-style:{$textItalic ? 'italic' : 'normal'}; text-align:{$textAlign}; text-decoration:{$textUnderline && $textStrike ? 'underline line-through' : $textUnderline ? 'underline' : $textStrike ? 'line-through' : 'none'}; line-height:1;"
+		style="left:{at.x}px; top:{at.y}px; color:{rgbaToCss($foregroundColor)}; font-family:'{$textFontFamily}', sans-serif; font-size:{$textFontSize * zoom}px; font-weight:{$textBold ? 'bold' : 'normal'}; -webkit-text-stroke:{boldStroke * zoom}px currentColor; font-style:{$textItalic ? 'italic' : 'normal'}; text-align:{$textAlign}; text-decoration:{$textUnderline && $textStrike ? 'underline line-through' : $textUnderline ? 'underline' : $textStrike ? 'line-through' : 'none'}; line-height:1;"
 		rows={1}
 		spellcheck={false}
 		placeholder={m.type_here()}
-		oninput={(e) => {
-			// Free typing: grow with the content instead of jailing it in a
-			// fixed box (width follows the longest line, height the lines).
-			const el = e.currentTarget as HTMLTextAreaElement;
-			el.style.height = 'auto';
-			el.style.height = `${el.scrollHeight}px`;
-		}}
 		onkeydown={(e) => {
 			if (e.key === 'Escape') {
 				e.preventDefault();

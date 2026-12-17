@@ -170,6 +170,10 @@ export class EditorRenderer {
 		for (const scene of this.scenes.values()) scene.setVeilVisible(visible);
 	}
 
+	/** Called whenever the active view moved, for what is drawn over the
+	 * canvas (components/canvas). */
+	onViewChanged: (() => void) | null = null;
+
 	/** Re-applies the active document's view transform to its scene. */
 	refreshActiveView(): void {
 		const doc = documentRegistry.active;
@@ -177,6 +181,7 @@ export class EditorRenderer {
 		const scene = this.activeScene;
 		if (!scene) return;
 		scene.applyView(doc.view.zoom, doc.view.panX, doc.view.panY);
+		this.onViewChanged?.();
 	}
 
 	/** Returns the active scene's pooled stroke target + preview overlay. */
