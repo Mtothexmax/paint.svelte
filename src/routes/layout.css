@@ -131,6 +131,49 @@ body {
 	display: flex;
 	align-items: center;
 }
+/* Two rows of tabs (App.svelte): the menu row and the room right of the tool
+   options are ONE surface, its ramp running over both rows (64px). The tool
+   options lie on it as a plate with a rounded end, as in Paint.NET. */
+.menubar-strip.plated,
+.options-strip.plated {
+	background-size:
+		160px 160px,
+		100% 64px;
+	background-repeat: repeat, no-repeat;
+}
+.menubar-strip.plated {
+	border-bottom-color: transparent;
+	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.09) inset;
+}
+.options-strip.plated {
+	background-position:
+		0 -30px,
+		0 -30px;
+	box-shadow:
+		0 -1px 0 rgba(0, 0, 0, 0.5) inset,
+		0 8px 18px -12px rgba(0, 0, 0, 0.65);
+}
+.options-strip.plated::before {
+	content: '';
+	position: absolute;
+	top: -1px;
+	bottom: 0;
+	left: 0;
+	width: var(--plate);
+	box-sizing: border-box;
+	background: linear-gradient(180deg, var(--chrome-bar1), var(--chrome-bar2));
+	border: solid rgba(0, 0, 0, 0.6);
+	border-width: 1px 1px 0 0;
+	border-top-right-radius: 12px;
+	box-shadow:
+		-1px 1px 0 rgba(255, 255, 255, 0.18) inset,
+		0 -1px 0 rgba(0, 0, 0, 0.5) inset,
+		3px 0 6px -2px rgba(0, 0, 0, 0.45);
+	pointer-events: none;
+}
+.options-strip.plated > * {
+	position: relative; /* above the plate */
+}
 .tooloptions-placeholder {
 	color: var(--text-faint);
 	opacity: 1;
@@ -379,9 +422,9 @@ body {
 	);
 }
 
-/* ---- floating tab tray (over the menu + options rows, right 50%) ----
-   Transparent: no own background, so the bar backgrounds that start on the
-   left run through to the right edge underneath the tabs. */
+/* ---- floating tab tray (over the menu + options rows, right 25%) ----
+   Transparent: no own background, the surface of the strips underneath
+   shows (see .plated). */
 .tab-tray-overlay {
 	position: absolute;
 	top: 0;

@@ -36,3 +36,33 @@ test('pixel grid: switched in the View menu, kept, only when zoomed in', async (
 	await app.keyboard.press('Control+g');
 	await expect(grid).toHaveCount(0);
 });
+
+test('the tool options end rounded behind their last control, beside two rows of tabs', async ({ app }) => {
+	await app.evaluate(() => window.kit.noise(300, 200));
+	const look = async (tool: string, width: number) => {
+		await app.setViewportSize({ width, height: 600 });
+		await app.evaluate(async (t) => (await window.kit.lib('state/ui.ts')).activeToolId.set(t), tool);
+		await app.waitForTimeout(250);
+		if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}-${width}-${tool}.png`, clip: { x: 0, y: 0, width, height: 110 } });
+		return app.evaluate(() => {
+			const strip = document.querySelector('.options-strip')!;
+			const right = Math.max(...[...strip.firstElementChild!.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width).map((r) => r.right));
+			return {
+				plate: strip.classList.contains('plated') ? parseFloat(getComputedStyle(strip, '::before').width) - right : null,
+				tabs: document.querySelector('.fltab-tray')!.getBoundingClientRect().left - right,
+				compact: !!document.querySelector('.tab-tray-overlay.compact')
+			};
+		});
+	};
+	for (const [tool, width] of [['brush', 1700], ['pan', 1700], ['lasso', 1280], ['text', 1280]] as [string, number][]) {
+		const s = await look(tool, width);
+		expect(s.compact).toBe(false);
+		expect(s.plate).toBeGreaterThanOrEqual(12);
+		expect(s.plate).toBeLessThan(14);
+		expect(s.tabs).toBeGreaterThan(s.plate!);
+	}
+	// No room beside them: the tabs sit in the menu row, nothing is cut off.
+	for (const [tool, width] of [['brush', 1280], ['text', 950]] as [string, number][]) {
+		expect(await look(tool, width)).toMatchObject({ plate: null, compact: true });
+	}
+});

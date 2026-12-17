@@ -63,6 +63,12 @@
 	/** Compact tray start: right after the menubar labels. */
 	let trayLeft = $state<number | null>(null);
 
+	/** With two rows the tool options are a plate that ends, rounded, behind
+	 * their last control; the rest of both rows is one surface for the tabs. */
+	const PLATE_PAD = 12;
+	let plateWidth = $state<number | null>(null);
+	let plated = $derived(hasDocs && !colorOpen && !mobile && plateWidth !== null);
+
 	/** Right edge of the last visible control inside a strip (its root is
 	 * full-width, so measure the root's children). */
 	function contentRight(strip: HTMLElement | undefined): number {
@@ -78,7 +84,9 @@
 
 	function updateTrayMode(): void {
 		const twoRowLeft = window.innerWidth * TRAY_FRACTION;
-		trayCompact = contentRight(optionsEl) > twoRowLeft - TRAY_GAP;
+		const optionsRight = contentRight(optionsEl);
+		trayCompact = optionsRight + PLATE_PAD > twoRowLeft - TRAY_GAP;
+		plateWidth = trayCompact ? null : Math.ceil(optionsRight + PLATE_PAD);
 		const menuRight = contentRight(menubarEl);
 		// The single row uses all the room right of the last menu (Effects).
 		trayLeft = trayCompact ? Math.round(menuRight + TRAY_GAP) : null;
@@ -197,11 +205,19 @@
 	{#if mobile}
 		<MobileTopBar />
 	{:else}
-		<div class="menubar-strip" bind:this={menubarEl}><MenuBar /></div>
+		<div class="menubar-strip" class:plated bind:this={menubarEl}><MenuBar /></div>
 	{/if}
 
 	{#if hasDocs && !colorOpen}
-		<div class="options-strip" class:m-opts={mobile} bind:this={optionsEl}><ToolOptions /></div>
+		<div
+			class="options-strip"
+			class:m-opts={mobile}
+			class:plated
+			style={plated ? `--plate:${plateWidth}px` : undefined}
+			bind:this={optionsEl}
+		>
+			<ToolOptions />
+		</div>
 		{#if !mobile}
 			<div
 				class="tab-tray-overlay"
