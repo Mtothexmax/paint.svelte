@@ -1,0 +1,1 @@
+async function e(e,t){return new Uint8Array(await new Response(new Blob([e]).stream().pipeThrough(t)).arrayBuffer())}var t=(t,n)=>e(t,new CompressionStream(n)),n=(t,n)=>e(t,new DecompressionStream(n));export{n,t};
