@@ -14,6 +14,7 @@ import autoLevelDef from '../effects/adjustments/autoLevel';
 import blackAndWhiteDef from '../effects/adjustments/blackAndWhite';
 import sepiaDef from '../effects/adjustments/sepia';
 import invertAlphaDef from '../effects/adjustments/invertAlpha';
+import { layerSwapEntry } from './surfaceHistory';
 
 /**
  * Applies a separable Gaussian blur (Pixi BlurFilter) to the active layer's
@@ -90,26 +91,7 @@ export function invertColorsScoped(renderer: EditorRenderer): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
-		label: 'Invert Colors',
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layer.surfaceId === afterId) {
-				layer.surfaceId = beforeId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layer.surfaceId === beforeId) {
-				layer.surfaceId = afterId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {
-			if (layer.surfaceId === afterId) surfaces.dispose(beforeId);
-			else surfaces.dispose(afterId);
-		}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layer, 'Invert Colors', beforeId, afterId));
 	return true;
 }
 

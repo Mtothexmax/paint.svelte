@@ -12,6 +12,7 @@ import { emptySelection } from '../core/selection/SelectionModel';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
+import { surfaceEntry } from './surfaceHistory';
 
 /** Content anchor along one axis of the canvas: -1 = start, 0 = center, 1 = end. */
 export type ResizeAnchor = -1 | 0 | 1;
@@ -107,9 +108,12 @@ function commitResize(renderer: EditorRenderer, doc: ImageDocument, plan: Resize
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(surfaces, doc, {
 		label: plan.label,
-		memoryBytes: plan.width * plan.height * 4 * plan.swaps.length,
+		swaps: [
+			...plan.swaps.map(({ before, after }) => ({ before, after })),
+			{ before: beforeSelection.maskId, after: null }
+		],
 		undo: () => {
 			doc.width = beforeW;
 			doc.height = beforeH;
@@ -133,15 +137,8 @@ function commitResize(renderer: EditorRenderer, doc: ImageDocument, plan: Resize
 			renderer.refreshActiveView();
 			renderer.refreshActiveSelection();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			const activeAfter = plan.swaps.every((s) => {
-				const layer = doc.layers.find((l) => l.id === s.layerId);
-				return layer && layer.surfaceId === s.after;
-			});
-			for (const s of plan.swaps) surfaces.dispose(activeAfter ? s.before : s.after);
 		}
-	});
+	}));
 }
 
 function snap(value: number, fallback: number): number {

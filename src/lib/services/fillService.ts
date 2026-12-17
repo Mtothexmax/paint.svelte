@@ -19,6 +19,7 @@ import { buildFillMaskSurface, intersectMaskWithSelection, maskHasContent, paint
 import type { HistoryEntry } from '../core/history/HistoryStack';
 import type { SurfaceId } from '../core/layers/Layer';
 import { fillTolerance, fillFloodMode, type FloodMode } from '../state/fill';
+import { surfaceEntry } from '../render/surfaceHistory';
 
 interface FillRecord {
 	docId: string;
@@ -131,9 +132,9 @@ export function applyFill(seedX: number, seedY: number, color: RGBA): FillResult
 	documentRegistry.notifyChange(doc);
 
 	const label = () => (rec.mode === 'global' ? 'Fill' : 'Paint Bucket');
-	rec.entry = {
+	rec.entry = surfaceEntry(surfaces, doc, {
 		label: label(),
-		memoryBytes: doc.width * doc.height * 4 * 2,
+		swaps: () => [{ before: rec.beforeId, after: rec.afterId }],
 		undo: () => {
 			if (layer.surfaceId === rec.afterId) {
 				layer.surfaceId = rec.beforeId;
@@ -145,12 +146,8 @@ export function applyFill(seedX: number, seedY: number, color: RGBA): FillResult
 				layer.surfaceId = rec.afterId;
 				renderer.rebuildActiveLayers();
 			}
-		},
-		dispose: () => {
-			if (layer.surfaceId === rec.afterId) surfaces.dispose(rec.beforeId);
-			else surfaces.dispose(rec.afterId);
 		}
-	};
+	});
 	doc.history.push(rec.entry);
 	lastFill = rec;
 	return 'ok';

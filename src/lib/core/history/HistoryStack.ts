@@ -2,18 +2,33 @@
 // Entries carry plain undo/redo/dispose closures — the paint/effect layers
 // create them (so core stays pixi-free). UI only observes this.
 
+import type { SurfaceId } from '../layers/Layer';
+
+/** One surface exchanged by a step (null: none on that side). */
+export interface SurfaceSwap {
+	before: SurfaceId | null;
+	after: SurfaceId | null;
+}
+
 export interface HistoryEntry {
 	label: string;
-	/** amount of GPU/RAM bytes retained while this entry is in the stack (0 = metadata). */
-	memoryBytes?: number;
+	/** Surfaces this step exchanged: undo needs `before`, redo needs `after`. */
+	swaps?: () => SurfaceSwap[];
+	/** Further surfaces only this step uses (selection copies). */
+	copies?: () => SurfaceId[];
 	undo: () => void;
 	redo: () => void;
-	/** releases snapshots when trimmed / dropped. */
-	dispose: () => void;
+	/** Releases what the step keeps when it leaves the history. `applied`:
+	 * the step is done (not undone) at that moment — its "before" state can
+	 * go; otherwise its "after" state. */
+	dispose: (applied: boolean) => void;
 	/** Optional marker so a feature can find its own entries again (e.g.
 	 * the steps of a floating Move Selected Pixels session). */
 	tag?: unknown;
 }
+
+/** The saved state fell out of the history: no position matches it. */
+const UNREACHABLE = Symbol('saved state dropped');
 
 export const HistoryEvents = {
 	change: 'change'
@@ -26,7 +41,7 @@ export class HistoryStack {
 	private listeners = new Set<() => void>();
 	/** The entry under the cursor when the document was last saved
 	 * (`null` = saved / opened with nothing done yet). */
-	private savedEntry: HistoryEntry | null = null;
+	private savedEntry: HistoryEntry | null | typeof UNREACHABLE = null;
 
 	constructor(opts: { maxEntries?: number } = {}) {
 		this.maxEntries = opts.maxEntries ?? 100;
@@ -73,17 +88,33 @@ export class HistoryStack {
 		// drop redo tail
 		while (this.entries.length > this.index + 1) {
 			const dropped = this.entries.pop()!;
-			dropped.dispose();
+			dropped.dispose(false);
 		}
 		this.entries.push(entry);
 		this.index = this.entries.length - 1;
 		// trim oldest if over the entry cap
 		while (this.entries.length > this.maxEntries) {
-			const oldest = this.entries.shift()!;
-			oldest.dispose();
-			this.index--;
+			this.shiftOldest();
 		}
 		this.emit();
+	}
+
+	private shiftOldest(): void {
+		const oldest = this.entries.shift()!;
+		this.index--;
+		// "Nothing done yet" now means the state after the dropped step.
+		if (this.savedEntry === oldest) this.savedEntry = null;
+		else if (this.savedEntry === null) this.savedEntry = UNREACHABLE;
+		oldest.dispose(true);
+	}
+
+	/** Drops the oldest step to free memory; `keep` steps stay undoable.
+	 * Returns false when there is none to drop. */
+	dropOldest(keep: number): boolean {
+		if (this.index + 1 <= Math.max(0, keep)) return false;
+		this.shiftOldest();
+		this.emit();
+		return true;
 	}
 
 	undo(): boolean {
@@ -125,7 +156,7 @@ export class HistoryStack {
 		let index = -1;
 		this.entries.forEach((e, i) => {
 			if (pred(e)) {
-				e.dispose();
+				e.dispose(i <= this.index);
 				return;
 			}
 			kept.push(e);
@@ -138,7 +169,14 @@ export class HistoryStack {
 	}
 
 	clear(): void {
-		for (const e of this.entries) e.dispose();
+		const { entries, index } = this;
+		// Newest undone step first, then the oldest done one: no step is asked
+		// to keep a state alive for one that goes next.
+		for (let i = entries.length - 1; i > index; i--) entries[i].dispose(false);
+		for (let i = 0; i <= index; i++) entries[i].dispose(true);
+		// Reset All after undoing everything stays "unsaved" / "saved" as it was.
+		const at = index >= 0 ? entries[index] : null;
+		this.savedEntry = at === this.savedEntry ? null : UNREACHABLE;
 		this.entries = [];
 		this.index = -1;
 		this.emit();

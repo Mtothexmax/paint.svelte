@@ -12,6 +12,7 @@ import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { asFilterChain, effectById } from '../effects';
 import { finishFloatingMove } from '../state/moveTransform';
 import type { EffectSettings } from '../effects';
+import { surfaceEntry } from '../render/surfaceHistory';
 
 function getDocAndLayer(layerId: string): { doc: import('../core/document/ImageDocument').ImageDocument; layer: Layer } | null {
 	const doc = documentRegistry.active;
@@ -214,9 +215,9 @@ export function bakeLayerEffects(layerId: string): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Render Layer Effects',
-		memoryBytes: w * h * 4 * 2,
+		swaps: [{ before: beforeId, after: afterId }],
 		undo: () => {
 			if (layer.surfaceId === afterId) {
 				layer.surfaceId = beforeId;
@@ -230,11 +231,7 @@ export function bakeLayerEffects(layerId: string): boolean {
 				delete layer.effects;
 				renderer.refreshLayerEffects(layerId);
 			}
-		},
-		dispose: () => {
-			if (layer.surfaceId === afterId) renderer.surfaces.dispose(beforeId);
-			else renderer.surfaces.dispose(afterId);
 		}
-	});
+	}));
 	return true;
 }

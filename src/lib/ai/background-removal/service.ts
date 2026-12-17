@@ -25,6 +25,7 @@ import {
 	type MatteResult,
 	type ProgressCallback
 } from './types';
+import { surfaceEntry } from '../../render/surfaceHistory';
 
 export interface RemoveBackgroundOptions {
 	quality: BackgroundRemovalQuality;
@@ -82,9 +83,9 @@ function commitCutoutLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: `Remove Background (${backend === 'webgpu' ? 'WebGPU' : 'CPU'})`,
-		memoryBytes: w * h * 4 * 2,
+		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			if (doc.layers.some((l) => l.id === prevActive)) doc.setActiveLayer(prevActive);
@@ -96,11 +97,8 @@ function commitCutoutLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 			doc.setActiveLayer(layer.id);
 			renderer.rebuildActiveLayers();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
 		}
-	});
+	}));
 }
 
 /**

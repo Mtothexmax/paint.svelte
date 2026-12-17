@@ -17,6 +17,7 @@ import { BackgroundRemovalError, type InferenceBackend } from '../background-rem
 import { DOC_SHADOW_MODEL, QUALITY_LONG_SIDE, type DocShadowQuality } from './models';
 import { getCachedDocShadowModel, putCachedDocShadowModel, pruneStaleDocShadowRevisions } from './cache';
 import { runDocShadow } from './inference';
+import { surfaceEntry } from '../../render/surfaceHistory';
 
 export type DocShadowPhase = 'downloading' | 'loading' | 'inferring' | 'compositing' | 'done';
 
@@ -138,9 +139,9 @@ function commitResultLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: `Remove Document Shadows (${backend === 'webgpu' ? 'WebGPU' : 'CPU'})`,
-		memoryBytes: doc.width * doc.height * 4 * 2,
+		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			if (doc.layers.some((l) => l.id === prevActive)) doc.setActiveLayer(prevActive);
@@ -152,11 +153,8 @@ function commitResultLayer(bitmap: ImageBitmap, sourceLayerId: string, backend: 
 			doc.setActiveLayer(layer.id);
 			renderer.rebuildActiveLayers();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
 		}
-	});
+	}));
 }
 
 /**

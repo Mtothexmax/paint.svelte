@@ -26,6 +26,7 @@ import type { Layer, SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
 import { stampDabFalloff } from './CloneEngine';
 import { extractStraightBytes } from './readback';
+import { layerSwapEntry } from './surfaceHistory';
 
 export type ToneWarpMode = 'exposure' | 'warp';
 export type WarpMode = 'push' | 'blur' | 'bulge' | 'pinch';
@@ -486,26 +487,7 @@ export class ToneWarpEngine {
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
 		const label = this.s?.mode === 'warp' ? 'Warp Brush' : 'Exposure Brush';
-		doc.history.push({
-			label,
-			memoryBytes: doc.width * doc.height * 4 * 2,
-			undo: () => {
-				if (layer.surfaceId === workId) {
-					layer.surfaceId = beforeId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			redo: () => {
-				if (layer.surfaceId === beforeId) {
-					layer.surfaceId = workId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			dispose: () => {
-				if (layer.surfaceId === workId) surfaces.dispose(beforeId);
-				else surfaces.dispose(workId);
-			}
-		});
+		doc.history.push(layerSwapEntry(renderer, doc, layer, label, beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 		this.reset();

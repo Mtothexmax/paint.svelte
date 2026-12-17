@@ -30,7 +30,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Nothing is built or published when a test fails.
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
   prepare:
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}

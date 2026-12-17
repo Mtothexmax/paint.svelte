@@ -114,7 +114,7 @@ function pushEntry(doc: ImageDocument, label: string, before: SelectionSnapshot)
 		after: snapshot(doc),
 		entry: {
 			label,
-			memoryBytes: doc.width * doc.height * 4 * 2,
+			copies: () => [before.maskCopy, record.after.maskCopy].filter((id) => id !== null),
 			undo: () => restore(doc, before, record.after),
 			redo: () => restore(doc, record.after, before),
 			dispose: () => {

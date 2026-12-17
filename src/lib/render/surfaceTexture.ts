@@ -18,8 +18,10 @@ import { RenderTexture } from 'pixi.js';
 /** Half-float surface format used for all layer/intermediate targets. */
 export const SURFACE_FORMAT = 'rgba16float' as const;
 
-/** Bytes per pixel for history accounting (informational only, no caps). */
-export const SURFACE_BYTES_PER_PIXEL = 8;
+/** Bytes per pixel of the surfaces this device uses. */
+export function surfaceBytesPerPixel(): number {
+	return isFloatRenderSupported() ? 8 : 4;
+}
 
 let floatSupport: boolean | null = null;
 

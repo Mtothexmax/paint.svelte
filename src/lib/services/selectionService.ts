@@ -24,6 +24,7 @@ import {
 import { showNotice } from '../state/ui';
 import { finishFloatingMove } from '../state/moveTransform';
 import { recordSelection } from './selectionHistory';
+import { layerSwapEntry } from '../render/surfaceHistory';
 
 function activeDoc(): ImageDocument | null {
 	return documentRegistry.active;
@@ -441,26 +442,7 @@ export function deleteSelection(label = 'Delete'): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
-		label,
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layer.surfaceId === afterId) {
-				layer.surfaceId = beforeId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layer.surfaceId === beforeId) {
-				layer.surfaceId = afterId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {
-			if (layer.surfaceId === afterId) surfaces.dispose(beforeId);
-			else surfaces.dispose(afterId);
-		}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layer, label, beforeId, afterId));
 	return true;
 }
 
@@ -498,26 +480,7 @@ export function fillSelection(color: RGBA): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
-		label: 'Fill',
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layer.surfaceId === afterId) {
-				layer.surfaceId = beforeId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layer.surfaceId === beforeId) {
-				layer.surfaceId = afterId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {
-			if (layer.surfaceId === afterId) surfaces.dispose(beforeId);
-			else surfaces.dispose(afterId);
-		}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layer, 'Fill', beforeId, afterId));
 	return true;
 }
 

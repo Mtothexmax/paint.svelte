@@ -13,6 +13,7 @@ import type { SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
 import { boundsOfLoops, fillShapeMask, invertSelectionMask, selectionOutlinePoints } from './selection';
 import { logTransformDebug } from './transformDebug';
+import { surfaceEntry } from './surfaceHistory';
 
 export class MoveSelectionEngine {
 	private renderer: EditorRenderer;
@@ -358,9 +359,9 @@ export class MoveSelectionEngine {
 		this.reset();
 
 		doc.setDirty(true);
-		doc.history.push({
+		doc.history.push(surfaceEntry(surfaces, doc, {
 			label: 'Move Selection',
-			memoryBytes: doc.width * doc.height * 4,
+			swaps: [{ before: oldMaskId, after: newMaskId }],
 			undo: () => {
 				sel.maskId = oldMaskId;
 				sel.kind = origKind;
@@ -384,16 +385,8 @@ export class MoveSelectionEngine {
 				sel.outlineLoops = newOutlineLoops ? newOutlineLoops.map((loop) => loop.map((pt) => ({ ...pt }))) : null;
 				renderer.refreshActiveSelection();
 				documentRegistry.notifyChange(doc);
-			},
-			dispose: () => {
-				// Free the snapshot that is NOT the live one.
-				if (sel.maskId === newMaskId && surfaces.has(oldMaskId)) {
-					surfaces.dispose(oldMaskId);
-				} else if (sel.maskId === oldMaskId && surfaces.has(newMaskId)) {
-					surfaces.dispose(newMaskId);
-				}
 			}
-		});
+		}));
 		return true;
 	}
 

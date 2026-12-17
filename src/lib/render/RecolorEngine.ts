@@ -24,6 +24,7 @@ import type { Layer, SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
 import { stampDabFalloff } from './CloneEngine';
 import { extractStraightRegion } from './readback';
+import { layerSwapEntry } from './surfaceHistory';
 
 export interface RecolorSettings {
 	size: number; // dab diameter in image px
@@ -301,26 +302,7 @@ export class RecolorEngine {
 		const { workId, beforeId } = this;
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
-		doc.history.push({
-			label: 'Recolor',
-			memoryBytes: doc.width * doc.height * 4 * 2,
-			undo: () => {
-				if (layer.surfaceId === workId) {
-					layer.surfaceId = beforeId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			redo: () => {
-				if (layer.surfaceId === beforeId) {
-					layer.surfaceId = workId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			dispose: () => {
-				if (layer.surfaceId === workId) surfaces.dispose(beforeId);
-				else surfaces.dispose(workId);
-			}
-		});
+		doc.history.push(layerSwapEntry(renderer, doc, layer, 'Recolor', beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 		this.reset();

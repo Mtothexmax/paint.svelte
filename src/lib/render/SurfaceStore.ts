@@ -13,7 +13,8 @@ import { netMesh } from './move/warpMesh';
 // compositing (merge, export) goes through layerBlend.ts instead — the
 // WebGL backbuffer only exists for the screen target.
 import 'pixi.js/advanced-blend-modes';
-import { createSurfaceTexture } from './surfaceTexture';
+import { createSurfaceTexture, surfaceBytesPerPixel } from './surfaceTexture';
+import { diffRect } from './surfaceDiff';
 import { LayerBlendFilter, advancedBlendModeIndex } from './layerBlend';
 import { newId } from '../core/id';
 import { type Point, type Rect } from '../core/geometry';
@@ -38,9 +39,21 @@ export const SPRITE_BLENDS: Record<string, Sprite['blendMode']> = {
 	add: 'add'
 };
 
+/** A surface kept as the difference to another one (see `pack`). */
+interface PackedSurface {
+	width: number;
+	height: number;
+	/** Surface the patch applies to; null: an empty (transparent) one. */
+	base: SurfaceId | null;
+	rect: Rect;
+	/** Pixels of `rect`; null when the surface equals its base. */
+	patch: RenderTexture | null;
+}
+
 export class SurfaceStore {
 	private app: Application | null = null;
 	private surfaces = new Map<SurfaceId, RenderTexture>();
+	private packed = new Map<SurfaceId, PackedSurface>();
 
 	attach(app: Application): void {
 		this.app = app;
@@ -72,17 +85,29 @@ export class SurfaceStore {
 	 */
 	restoreCopy(id: SurfaceId, fromId: SurfaceId): void {
 		const source = this.getTexture(fromId);
+		if (this.packed.has(id)) this.dispose(id);
 		let target = this.surfaces.get(id);
 		if (!target || target.width !== source.width || target.height !== source.height) {
 			if (target) target.destroy(true);
 			target = createSurfaceTexture(source.width, source.height);
 			this.surfaces.set(id, target);
 		}
-		const sprite = new Sprite(source);
-		const holder = new Container();
-		holder.addChild(sprite);
-		this.render(holder, target, true);
-		holder.destroy({ children: true });
+		this.copyPixels(source, { x: 0, y: 0, width: source.width, height: source.height }, target, 0, 0);
+	}
+
+	/**
+	 * Copies pixels bit by bit. Drawing a sprite does the same in theory, but
+	 * samples the texture, and not every graphics driver hits the pixel
+	 * centres exactly: copies of copies drifted.
+	 */
+	private copyPixels(source: RenderTexture, rect: Rect, target: RenderTexture, x: number, y: number): void {
+		this.requireApp().renderer.renderTarget.copyToTexture(
+			source,
+			target,
+			{ x: Math.round(rect.x), y: Math.round(rect.y) },
+			{ width: Math.round(rect.width), height: Math.round(rect.height) },
+			{ x, y }
+		);
 	}
 
 	/** Clears an owned surface to transparent. */
@@ -120,13 +145,111 @@ export class SurfaceStore {
 	}
 
 	has(id: SurfaceId): boolean {
-		return this.surfaces.has(id);
+		return this.surfaces.has(id) || this.packed.has(id);
 	}
 
+	/** The surface's texture. A packed surface is restored first. */
 	getTexture(id: SurfaceId): RenderTexture {
 		const tex = this.surfaces.get(id);
-		if (!tex) throw new Error(`Unknown surface: ${id}`);
+		if (tex) return tex;
+		if (this.packed.has(id)) return this.unpack(id);
+		throw new Error(`Unknown surface: ${id}`);
+	}
+
+	// --- packed surfaces ----------------------------------------------------
+	// The undo history keeps surfaces nobody looks at. They are stored as the
+	// rectangle in which they differ from a neighbouring state, and restored
+	// when somebody asks for their texture.
+
+	isPacked(id: SurfaceId): boolean {
+		return this.packed.has(id);
+	}
+
+	/** Graphics memory a surface takes. */
+	bytesOf(id: SurfaceId): number {
+		const p = this.packed.get(id);
+		const tex = p ? p.patch : this.surfaces.get(id);
+		return tex ? tex.width * tex.height * surfaceBytesPerPixel() : 0;
+	}
+
+	/**
+	 * Replaces the surface by its difference to `baseId` (null or a surface of
+	 * another size: to an empty surface). `rect` is the changed area when it is
+	 * known, otherwise it is measured. Nobody may hold the texture any more.
+	 */
+	pack(id: SurfaceId, baseId: SurfaceId | null, rect?: Rect): void {
+		const tex = this.surfaces.get(id);
+		if (!tex) return;
+		const { width, height } = tex;
+		let base = baseId !== null && baseId !== id && this.has(baseId) && !this.restsOn(baseId, id) ? baseId : null;
+		if (base) {
+			const size = this.packed.get(base) ?? this.surfaces.get(base)!;
+			if (size.width !== width || size.height !== height) base = null;
+		}
+		if (base !== baseId) rect = undefined;
+		const area = rect ?? diffRect(this.requireApp(), tex, base ? this.getTexture(base) : null);
+		// Others may be stored as a difference to this surface; they still can:
+		// it stays readable.
+		if (area && area.width === width && area.height === height) {
+			// Changed all over: the texture itself is the patch.
+			this.surfaces.delete(id);
+			this.packed.set(id, { width, height, base: null, rect: area, patch: tex });
+			return;
+		}
+		const patch = area ? this.cut(tex, area) : null;
+		this.surfaces.delete(id);
+		tex.destroy(true);
+		this.packed.set(id, { width, height, base, rect: area ?? { x: 0, y: 0, width: 0, height: 0 }, patch });
+	}
+
+	/** Restores `id` if it is packed. Returns the changed area when it was
+	 * stored as a difference to `baseId`, otherwise null. */
+	unpackFrom(id: SurfaceId, baseId: SurfaceId): Rect | null {
+		const p = this.packed.get(id);
+		if (!p) return null;
+		this.unpack(id);
+		return p.base === baseId && p.patch ? p.rect : null;
+	}
+
+	/** Whether `id` is stored, directly or not, as a difference to `other`. */
+	private restsOn(id: SurfaceId, other: SurfaceId): boolean {
+		for (let at: SurfaceId | null = id; at; at = this.packed.get(at)?.base ?? null) if (at === other) return true;
+		return false;
+	}
+
+	private unpack(id: SurfaceId): RenderTexture {
+		const own = this.packed.get(id)!;
+		const full = own.patch && own.rect.width === own.width && own.rect.height === own.height;
+		let tex: RenderTexture;
+		if (full) {
+			tex = own.patch!;
+		} else {
+			// Down to the first surface that exists in full, then back up.
+			const chain: PackedSurface[] = [];
+			let root: SurfaceId | null = id;
+			while (root && this.packed.has(root)) {
+				const p: PackedSurface = this.packed.get(root)!;
+				chain.push(p);
+				root = p.base;
+			}
+			tex = createSurfaceTexture(own.width, own.height);
+			if (root) this.copyPixels(this.getTexture(root), { x: 0, y: 0, width: own.width, height: own.height }, tex, 0, 0);
+			for (const p of chain.reverse()) {
+				if (!p.patch) continue;
+				const all = { x: 0, y: 0, width: p.rect.width, height: p.rect.height };
+				this.copyPixels(p.patch, all, tex, p.rect.x, p.rect.y);
+			}
+			own.patch?.destroy(true);
+		}
+		this.packed.delete(id);
+		this.surfaces.set(id, tex);
 		return tex;
+	}
+
+	private cut(source: RenderTexture, rect: Rect): RenderTexture {
+		const out = createSurfaceTexture(rect.width, rect.height);
+		this.copyPixels(source, rect, out, 0, 0);
+		return out;
 	}
 
 	/** Fills the entire surface with a solid color. */
@@ -140,17 +263,8 @@ export class SurfaceStore {
 
 	/** Copies a region of a surface into a new owned surface (GPU→GPU). */
 	copyRegion(id: SurfaceId, rect: Rect): SurfaceId {
-		const source = this.getTexture(id);
-		const out = createSurfaceTexture(rect.width, rect.height);
 		const outId = newId('sfc');
-		this.surfaces.set(outId, out);
-
-		const sprite = new Sprite(source);
-		const holder = new Container();
-		sprite.position.set(-rect.x, -rect.y);
-		holder.addChild(sprite);
-		this.render(holder, out, true);
-		holder.destroy({ children: true });
+		this.surfaces.set(outId, this.cut(this.getTexture(id), rect));
 		return outId;
 	}
 
@@ -312,8 +426,16 @@ export class SurfaceStore {
 	}
 
 	dispose(id: SurfaceId): void {
-		const tex = this.surfaces.get(id);
-		if (!tex) return;
+		if (!this.has(id)) return;
+		// Surfaces stored as a difference to this one must stand on their own.
+		for (const [other, p] of [...this.packed]) if (p.base === id) this.unpack(other);
+		const p = this.packed.get(id);
+		if (p) {
+			p.patch?.destroy(true);
+			this.packed.delete(id);
+			return;
+		}
+		const tex = this.surfaces.get(id)!;
 		tex.destroy(true);
 		this.surfaces.delete(id);
 	}
@@ -321,5 +443,7 @@ export class SurfaceStore {
 	disposeAll(): void {
 		for (const tex of this.surfaces.values()) tex.destroy(true);
 		this.surfaces.clear();
+		for (const p of this.packed.values()) p.patch?.destroy(true);
+		this.packed.clear();
 	}
 }

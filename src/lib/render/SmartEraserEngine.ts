@@ -31,6 +31,7 @@ import { makeDab } from './RecolorEngine';
 import { extractStraightRegion } from './readback';
 import { deltaE00, toLab, toleranceToDeltaE } from './smartWand';
 import { randomWalker, UNKNOWN } from './randomWalker';
+import { layerSwapEntry } from './surfaceHistory';
 
 export interface SmartEraserSettings {
 	size: number; // dab diameter in image px
@@ -337,26 +338,7 @@ export class SmartEraserEngine {
 		const { workId, beforeId } = this;
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
-		doc.history.push({
-			label: 'Smart Eraser',
-			memoryBytes: doc.width * doc.height * 4 * 2,
-			undo: () => {
-				if (layer.surfaceId === workId) {
-					layer.surfaceId = beforeId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			redo: () => {
-				if (layer.surfaceId === beforeId) {
-					layer.surfaceId = workId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			dispose: () => {
-				if (layer.surfaceId === workId) surfaces.dispose(beforeId);
-				else surfaces.dispose(workId);
-			}
-		});
+		doc.history.push(layerSwapEntry(renderer, doc, layer, 'Smart Eraser', beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 		this.reset();

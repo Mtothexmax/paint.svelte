@@ -26,3 +26,7 @@ dev_server.pid
 
 # Native app packages (Tauri builds)
 /dist
+
+# Browser tests
+/test-results
+/playwright-report

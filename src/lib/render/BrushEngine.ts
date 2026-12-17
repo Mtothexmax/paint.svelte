@@ -18,6 +18,7 @@ import type { ImageDocument } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import type { SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
+import { layerSwapEntry } from './surfaceHistory';
 
 export type PaintToolKind = 'brush' | 'pencil' | 'eraser';
 
@@ -630,25 +631,7 @@ export class BrushEngine {
 				this.strokeId, this.path.length, Math.max(0, this.path.length - 1),
 				rect.width, rect.height, rect.x, rect.y, eff.toFixed(2));
 		}
-		doc.history.push({
-			label,
-			memoryBytes: doc.width * doc.height * 4 * 2,
-			undo: () => {
-				if (layerObj.surfaceId === afterId) {
-					layerObj.surfaceId = beforeId;
-					this.renderer.rebuildActiveLayers();
-				}
-			},
-			redo: () => {
-				if (layerObj.surfaceId === beforeId) {
-					layerObj.surfaceId = afterId;
-					this.renderer.rebuildActiveLayers();
-				}
-			},
-			// note: snapshot surfaces are intentionally kept (freed when the
-			// document closes) — a memory budget can be added later.
-			dispose: () => {}
-		});
+		doc.history.push(layerSwapEntry(this.renderer, doc, layerObj, label, beforeId, afterId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 

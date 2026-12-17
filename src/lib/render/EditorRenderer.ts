@@ -16,6 +16,7 @@ import { extractStraightBytes } from './readback';
 import { checkerTheme } from '../state/view';
 import { get } from 'svelte/store';
 import { finishFloatingMove } from '../state/moveTransform';
+import { startHistoryMemory } from './historyMemory';
 
 type DocId = string;
 
@@ -74,6 +75,7 @@ export class EditorRenderer {
 		this.checkerDark = get(checkerTheme) === 'dark';
 		this.surfaces.attach(app);
 		this.wireRegistry();
+		this.unsubs.push(startHistoryMemory(this.surfaces));
 		// Render any documents that were already registered before init finished.
 		for (const doc of documentRegistry.all) this.addDoc(doc);
 		this.attachActive();
@@ -123,6 +125,7 @@ export class EditorRenderer {
 		if (this.activeScene === scene) this.activeScene = null;
 		scene.dispose();
 		this.scenes.delete(id);
+		scene.doc.history.clear(); // frees the surfaces its steps keep
 		this.disposeSelectionMask(scene.doc);
 		for (const layer of scene.doc.layers) this.surfaces.dispose(layer.surfaceId);
 	}

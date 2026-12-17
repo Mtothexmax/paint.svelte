@@ -10,6 +10,7 @@ import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { rasterizeText, blitTextCanvas, type TextCommitOptions } from '../render/text';
 import type { TextAlign } from '../state/text';
 import { finishFloatingMove } from '../state/moveTransform';
+import { surfaceEntry } from '../render/surfaceHistory';
 
 export interface TextDraftInput {
 	x: number;
@@ -82,9 +83,9 @@ export function commitTextDraft(
 		renderer.rebuildActiveLayers();
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
-		doc.history.push({
+		doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 			label: 'Edit Text',
-			memoryBytes: doc.width * doc.height * 4 * 2,
+			swaps: [{ before: beforeId, after: afterId }],
 			undo: () => {
 				if (layer.surfaceId === afterId) {
 					layer.surfaceId = beforeId;
@@ -100,12 +101,8 @@ export function commitTextDraft(
 					layer.text = { ...content, color: { ...content.color } };
 					renderer.rebuildActiveLayers();
 				}
-			},
-			dispose: () => {
-				if (layer.surfaceId === afterId) renderer.surfaces.dispose(beforeId);
-				else renderer.surfaces.dispose(afterId);
 			}
-		});
+		}));
 		return true;
 	}
 
@@ -116,9 +113,9 @@ export function commitTextDraft(
 	renderer.rebuildActiveLayers();
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Add Text Layer',
-		memoryBytes: doc.width * doc.height * 4,
+		swaps: [{ before: null, after: afterId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			if (doc.activeLayerId === layer.id && doc.layers.length) {
@@ -132,11 +129,8 @@ export function commitTextDraft(
 			doc.setActiveLayer(layer.id);
 			renderer.rebuildActiveLayers();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(afterId);
 		}
-	});
+	}));
 	return true;
 }
 

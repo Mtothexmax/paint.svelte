@@ -57,7 +57,8 @@ export interface PasteFloatHooks {
 	undo(): void;
 	redo(): void;
 	cancel(): void;
-	dispose(): void;
+	dispose(applied: boolean): void;
+	copies(): string[];
 }
 type PasteFloatHandler = (
 	surfaceId: string,

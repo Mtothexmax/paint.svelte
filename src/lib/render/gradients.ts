@@ -12,6 +12,7 @@ import { documentRegistry } from '../core/document/registry';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from './EditorRenderer';
 import type { GradientMode, GradientRepeat } from '../state/gradients';
+import { layerSwapEntry } from './surfaceHistory';
 
 export interface GradientCommitOptions {
 	/** Gradient line in image px (P0 = foreground end). */
@@ -193,23 +194,7 @@ export function commitGradientToLayer(
 	layerObj.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 
-	doc.history.push({
-		label: 'Gradient',
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layerObj.surfaceId === afterId) {
-				layerObj.surfaceId = beforeId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layerObj.surfaceId === beforeId) {
-				layerObj.surfaceId = afterId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layerObj, 'Gradient', beforeId, afterId));
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	return true;

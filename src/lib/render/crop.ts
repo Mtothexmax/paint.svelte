@@ -10,6 +10,7 @@ import type { SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
 import { blitMaskedInto } from './selection';
 import { extractStraightBytes } from './readback';
+import { surfaceEntry } from './surfaceHistory';
 
 /** Bounding box (integer, clamped to the surface) of all non-zero-alpha
  * pixels of a mask surface, via a single GPU readback. */
@@ -89,9 +90,12 @@ export function cropToSelection(renderer: EditorRenderer): boolean {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(surfaces, doc, {
 		label: 'Crop to Selection',
-		memoryBytes: bounds.width * bounds.height * 4 * swaps.length,
+		swaps: [
+			...swaps.map(({ before, after }) => ({ before, after })),
+			{ before: beforeSelection.maskId, after: null }
+		],
 		undo: () => {
 			doc.width = beforeW;
 			doc.height = beforeH;
@@ -119,14 +123,7 @@ export function cropToSelection(renderer: EditorRenderer): boolean {
 			renderer.refreshActiveView();
 			renderer.refreshActiveSelection();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			const activeAfter = swaps.every((s) => {
-				const layer = doc.layers.find((l) => l.id === s.layerId);
-				return layer && layer.surfaceId === s.after;
-			});
-			for (const s of swaps) surfaces.dispose(activeAfter ? s.before : s.after);
 		}
-	});
+	}));
 	return true;
 }

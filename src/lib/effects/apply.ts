@@ -10,6 +10,7 @@ import { blitMaskedInto, eraseSelectionRegion } from '../render/selection';
 import type { SurfaceId } from '../core/layers/Layer';
 import { asFilterChain, needsPixels, type EffectContext, type EffectSettings, type ResolvedEffect } from './types';
 import { finishFloatingMove } from '../state/moveTransform';
+import { layerSwapEntry } from '../render/surfaceHistory';
 
 /**
  * Renders `src` through a chain of filters into `target`. A single pass is
@@ -94,26 +95,7 @@ export function applyFilterSwap(
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
-		label,
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layer.surfaceId === after) {
-				layer.surfaceId = before;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layer.surfaceId === before) {
-				layer.surfaceId = after;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {
-			if (layer.surfaceId === after) surfaces.dispose(before);
-			else surfaces.dispose(after);
-		}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layer, label, before, after));
 	return true;
 }
 

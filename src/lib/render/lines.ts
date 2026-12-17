@@ -12,6 +12,7 @@ import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from './EditorRenderer';
 import type { ShapeLineStyle } from '../state/shapes';
 import type { LineArrow } from '../state/lines';
+import { layerSwapEntry } from './surfaceHistory';
 
 export interface Vec {
 	x: number;
@@ -202,23 +203,7 @@ export function commitLineToLayer(renderer: EditorRenderer, doc: ImageDocument, 
 	layerObj.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 
-	doc.history.push({
-		label: 'Line',
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layerObj.surfaceId === afterId) {
-				layerObj.surfaceId = beforeId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layerObj.surfaceId === beforeId) {
-				layerObj.surfaceId = afterId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layerObj, 'Line', beforeId, afterId));
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	return true;

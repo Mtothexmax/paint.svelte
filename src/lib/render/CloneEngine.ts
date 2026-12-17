@@ -21,6 +21,7 @@ import { documentRegistry } from '../core/document/registry';
 import type { Layer, SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
 import { extractStraightBytes } from './readback';
+import { layerSwapEntry } from './surfaceHistory';
 
 export type StampMode = 'clone' | 'heal' | 'spot';
 
@@ -430,26 +431,7 @@ export class CloneEngine {
 	private commit(doc: ImageDocument, layer: Layer, beforeId: SurfaceId, workId: SurfaceId, label: string): void {
 		const renderer = this.renderer;
 		const surfaces = renderer.surfaces;
-		doc.history.push({
-			label,
-			memoryBytes: doc.width * doc.height * 4 * 2,
-			undo: () => {
-				if (layer.surfaceId === workId) {
-					layer.surfaceId = beforeId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			redo: () => {
-				if (layer.surfaceId === beforeId) {
-					layer.surfaceId = workId;
-					renderer.rebuildActiveLayers();
-				}
-			},
-			dispose: () => {
-				if (layer.surfaceId === workId) surfaces.dispose(beforeId);
-				else surfaces.dispose(workId);
-			}
-		});
+		doc.history.push(layerSwapEntry(renderer, doc, layer, label, beforeId, workId));
 		doc.setDirty(true);
 		documentRegistry.notifyChange(doc);
 	}

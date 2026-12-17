@@ -20,6 +20,7 @@ import { isDesktopApp, readClipboardImage } from '../platform/desktopFiles';
 import { finishFloatingMove, pasteAsFloat, pasteFloatAvailable, type PasteFloatHooks } from '../state/moveTransform';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { Layer } from '../core/layers/Layer';
+import { surfaceEntry } from '../render/surfaceHistory';
 
 interface ClipboardContent {
 	surfaceId: SurfaceId;
@@ -371,7 +372,7 @@ function pasteAt(srcId: SurfaceId, w: number, h: number, target: PasteTarget, x 
 		}
 		// No float possible: undo the preparations, then a plain new layer.
 		hooks.cancel();
-		hooks.dispose();
+		hooks.dispose(false);
 	}
 	const surfaceId = surfaces.create(doc.width, doc.height);
 	// Anything that does not fit is clipped by the surface (that is the
@@ -421,13 +422,15 @@ function pasteHooks(
 			restoreSelectionState(doc, before);
 			documentRegistry.notifyChange(doc);
 		},
-		dispose: () => {
+		copies: () => [before.maskCopy, pasted.maskCopy].filter((id) => id !== null),
+		dispose: (applied) => {
 			if (disposed) return;
 			disposed = true;
 			releaseSelectionState(before);
 			releaseSelectionState(pasted);
-			// A layer this paste added that is not in the document any more.
-			if (added && !doc.layers.includes(added.layer) && renderer.surfaces.has(added.layer.surfaceId)) {
+			// The layer a taken-back paste had added. (While the paste is done, a
+			// layer missing from the document belongs to the step that removed it.)
+			if (!applied && added && !doc.layers.includes(added.layer) && renderer.surfaces.has(added.layer.surfaceId)) {
 				renderer.surfaces.dispose(added.layer.surfaceId);
 			}
 		}
@@ -529,9 +532,9 @@ function commitPasteLayer(surfaceId: SurfaceId): void {
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Paste',
-		memoryBytes: doc.width * doc.height * 4 * 2,
+		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			const last = doc.layers[doc.layers.length - 1];
@@ -544,11 +547,8 @@ function commitPasteLayer(surfaceId: SurfaceId): void {
 			doc.setActiveLayer(layer.id);
 			renderer.rebuildActiveLayers();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
 		}
-	});
+	}));
 }
 
 /**

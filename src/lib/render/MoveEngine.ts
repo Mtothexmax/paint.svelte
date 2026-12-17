@@ -75,6 +75,7 @@ import {
 	type RotateRing
 } from './move/gizmo3d';
 import { beginGesture, isTranslationHandle, netIndex, ringAxis, type TransformGesture, type TransformHandle, type TransformState } from './move/types';
+import { surfaceEntry } from './surfaceHistory';
 
 export type MoveBeginResult = 'ok' | 'none';
 /** Re-exported so the canvas / pointer layers keep their existing imports. */
@@ -221,7 +222,6 @@ export class MoveEngine {
 		const session = this.session;
 		this.doc.history.push({
 			label: 'Transform',
-			memoryBytes: 0,
 			tag: { floatSession: session },
 			undo: () => {
 				if (this.active && this.session === session) this.restore(before);
@@ -1166,7 +1166,7 @@ export class MoveEngine {
 			!surfaces.has(this.floatingId) ||
 			!doc.selection.active
 		) {
-			this.pasteHooks?.dispose();
+			this.pasteHooks?.dispose(false);
 			this.reset();
 			return false;
 		}
@@ -1289,9 +1289,13 @@ export class MoveEngine {
 
 		const label = this.pastedAtDrop ? (hooks?.label ?? 'Paste') : warped ? (this.mode === 'rotate' ? 'Rotate Selection' : 'Distort Selection') : 'Move Selection';
 		doc.setDirty(true);
-		doc.history.push({
+		doc.history.push(surfaceEntry(surfaces, doc, {
 			label,
-			memoryBytes: w * h * 4 * 4, // before/after layer + old/new mask
+			swaps: [
+				{ before: beforeId, after: afterId },
+				{ before: oldMaskId, after: newMaskId }
+			],
+			copies: hooks?.copies,
 			undo: () => {
 				if (layer.surfaceId === afterId) {
 					layer.surfaceId = beforeId;
@@ -1335,18 +1339,8 @@ export class MoveEngine {
 					this.renderer.refreshActiveSelection();
 				}
 			},
-			dispose: () => {
-				// free whichever snapshot is NOT the live surface (same policy as Delete)
-				if (layer.surfaceId === afterId) {
-					surfaces.dispose(beforeId);
-					if (sel.maskId === newMaskId && oldMaskId) surfaces.dispose(oldMaskId);
-				} else {
-					surfaces.dispose(afterId);
-					if (sel.maskId === oldMaskId) surfaces.dispose(newMaskId);
-				}
-				hooks?.dispose();
-			}
-		});
+			onDispose: (applied) => hooks?.dispose(applied)
+		}));
 		documentRegistry.notifyChange(doc);
 		this.renderer.refreshActiveSelection();
 		return true;
@@ -1383,7 +1377,7 @@ export class MoveEngine {
 		this.reset();
 		if (hooks) {
 			hooks.cancel();
-			hooks.dispose();
+			hooks.dispose(false);
 		}
 		this.renderer.refreshActiveSelection();
 	}
@@ -1426,7 +1420,11 @@ export interface PasteHooks {
 	undo(): void;
 	redo(): void;
 	cancel(): void;
-	dispose(): void;
+	/** `applied`: the paste is done (its layer belongs to the document or to a
+	 * later step), so only the copies go. */
+	dispose(applied: boolean): void;
+	/** Surfaces only the hooks use (see HistoryEntry.copies). */
+	copies(): SurfaceId[];
 }
 
 interface FloatSnapshot {

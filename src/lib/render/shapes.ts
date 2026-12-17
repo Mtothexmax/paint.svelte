@@ -11,6 +11,7 @@ import { documentRegistry } from '../core/document/registry';
 import type { ImageDocument } from '../core/document/ImageDocument';
 import type { EditorRenderer } from './EditorRenderer';
 import type { ShapeDrawStyle, ShapeKind, ShapeLineStyle } from '../state/shapes';
+import { layerSwapEntry } from './surfaceHistory';
 
 export interface ShapeCommitOptions {
 	/** Normalized box (top-left + size) in image px. */
@@ -200,23 +201,7 @@ export function commitShapeToLayer(renderer: EditorRenderer, doc: ImageDocument,
 	layerObj.surfaceId = afterId;
 	renderer.rebuildActiveLayers();
 
-	doc.history.push({
-		label: 'Shape',
-		memoryBytes: doc.width * doc.height * 4 * 2,
-		undo: () => {
-			if (layerObj.surfaceId === afterId) {
-				layerObj.surfaceId = beforeId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		redo: () => {
-			if (layerObj.surfaceId === beforeId) {
-				layerObj.surfaceId = afterId;
-				renderer.rebuildActiveLayers();
-			}
-		},
-		dispose: () => {}
-	});
+	doc.history.push(layerSwapEntry(renderer, doc, layerObj, 'Shape', beforeId, afterId));
 	doc.setDirty(true);
 	documentRegistry.notifyChange(doc);
 	return true;

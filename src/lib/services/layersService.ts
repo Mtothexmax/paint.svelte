@@ -9,6 +9,7 @@ import { getEditorRenderer } from '../render/EditorRenderer';
 import { documentToPngBlob } from '../render/export';
 import { finishFloatingMove } from '../state/moveTransform';
 import { showNotice } from '../state/ui';
+import { surfaceEntry } from '../render/surfaceHistory';
 
 function touch(doc: import('../core/document/ImageDocument').ImageDocument) {
 	doc.setDirty(true);
@@ -46,8 +47,9 @@ export function addLayer(): void {
 	rebuild();
 	touch(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Add Layer',
+		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			ensureActive(doc, layer.id);
@@ -59,11 +61,8 @@ export function addLayer(): void {
 			doc.setActiveLayer(layer.id);
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
 		}
-	});
+	}));
 }
 
 /**
@@ -84,9 +83,9 @@ export function addLayerFromBitmap(bitmap: ImageBitmap, name: string): void {
 	rebuild();
 	touch(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Import Layer',
-		memoryBytes: doc.width * doc.height * 4,
+		swaps: [{ before: null, after: surfaceId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			ensureActive(doc, layer.id);
@@ -98,11 +97,8 @@ export function addLayerFromBitmap(bitmap: ImageBitmap, name: string): void {
 			doc.setActiveLayer(layer.id);
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
 		}
-	});
+	}));
 }
 
 /** Deletes a layer (never the last one). */
@@ -123,8 +119,9 @@ export function deleteLayer(id?: string): void {
 	rebuild();
 	touch(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Delete Layer',
+		swaps: [{ before: surfaceId, after: null }],
 		undo: () => {
 			doc.insertLayer(layer, index);
 			if (wasActive) doc.setActiveLayer(layer.id);
@@ -136,11 +133,8 @@ export function deleteLayer(id?: string): void {
 			ensureActive(doc, layer.id);
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(surfaceId);
 		}
-	});
+	}));
 }
 
 /** Moves the given layer by `delta` (reorder). */
@@ -325,8 +319,12 @@ export function mergeDown(): void {
 	rebuild();
 	touch(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(surfaces, doc, {
 		label: 'Merge Down',
+		swaps: [
+			{ before: belowBefore, after: merged },
+			{ before: active.surfaceId, after: null }
+		],
 		undo: () => {
 			below.surfaceId = belowBefore;
 			doc.insertLayer(active, index);
@@ -340,16 +338,8 @@ export function mergeDown(): void {
 			ensureActive(doc, activeId);
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(active)) {
-				surfaces.dispose(belowBefore);
-				surfaces.dispose(active.surfaceId);
-			} else {
-				surfaces.dispose(merged);
-			}
 		}
-	});
+	}));
 }
 
 /** Flattens the image: composites all visible layers (opacity + blend modes
@@ -390,8 +380,9 @@ export async function flattenImage(): Promise<void> {
 	rebuild();
 	touch(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(surfaces, doc, {
 		label: 'Flatten Image',
+		swaps: [{ before: null, after: surfaceId }, ...before.map((l) => ({ before: l.surfaceId, after: null }))],
 		undo: () => {
 			doc.layers.splice(0, doc.layers.length, ...before);
 			doc.setActiveLayer(beforeActive);
@@ -403,16 +394,8 @@ export async function flattenImage(): Promise<void> {
 			doc.setActiveLayer(flat.id);
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (doc.layers.includes(flat)) {
-				// Flattened state is current — the originals are obsolete.
-				for (const l of before) surfaces.dispose(l.surfaceId);
-			} else {
-				surfaces.dispose(surfaceId);
-			}
 		}
-	});
+	}));
 }
 
 /** Duplicates the given layer (pixels copied via GPU region copy). */
@@ -442,8 +425,9 @@ export function duplicateLayer(id: string): void {
 	rebuild();
 	touch(doc);
 
-	doc.history.push({
+	doc.history.push(surfaceEntry(renderer.surfaces, doc, {
 		label: 'Duplicate Layer',
+		swaps: [{ before: null, after: copyId }],
 		undo: () => {
 			doc.removeLayer(layer.id);
 			ensureActive(doc, layer.id);
@@ -455,11 +439,8 @@ export function duplicateLayer(id: string): void {
 			doc.setActiveLayer(layer.id);
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			if (!doc.layers.includes(layer)) renderer.surfaces.dispose(copyId);
 		}
-	});
+	}));
 }
 
 /** Sets a layer's blend mode (undoable). Unknown ids are ignored. */
@@ -580,9 +561,9 @@ export function flipLayer(direction: 'horizontal' | 'vertical'): void {
 	layer.surfaceId = afterId;
 	rebuild();
 	touch(doc);
-	doc.history.push({
+	doc.history.push(surfaceEntry(surfaces, doc, {
 		label: direction === 'horizontal' ? 'Flip Layer Horizontal' : 'Flip Layer Vertical',
-		memoryBytes: w * h * 8,
+		swaps: [{ before: beforeId, after: afterId }],
 		undo: () => {
 			layer.surfaceId = beforeId;
 			rebuild();
@@ -592,11 +573,6 @@ export function flipLayer(direction: 'horizontal' | 'vertical'): void {
 			layer.surfaceId = afterId;
 			rebuild();
 			documentRegistry.notifyChange(doc);
-		},
-		dispose: () => {
-			// free whichever snapshot is not live
-			if (layer.surfaceId === afterId) surfaces.dispose(beforeId);
-			else surfaces.dispose(afterId);
 		}
-	});
+	}));
 }
