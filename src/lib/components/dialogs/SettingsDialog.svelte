@@ -12,6 +12,8 @@
 	import { closeDialog } from '../../services/dialogService';
 	import { commands } from '../../services/commandRegistry';
 	import { layoutMode, setLayoutMode } from '../../state/mobile';
+	import FilterSlider from '../common/FilterSlider.svelte';
+	import { JPEG_DEFAULTS, jpegSettings, setJpegSettings } from '../../state/jpeg';
 	import { checkerTheme } from '../../state/view';
 	import { showRecentImages } from '../../state/recent';
 	import { autoUpdateCheck, checkNow, setAutoUpdateCheck } from '../../services/updateService';
@@ -99,6 +101,22 @@
 					<SegButton on={$checkerTheme === 'dark'} onclick={() => setChecker('dark')} label={m.dark()} />
 					<SegButton on={$checkerTheme === 'bright'} onclick={() => setChecker('bright')} label={m.bright()} />
 				</div>
+
+				<h2>{m.jpeg_files()}</h2>
+				<FilterSlider
+					label={m.quality()}
+					min={1}
+					max={100}
+					step={1}
+					default={JPEG_DEFAULTS.quality}
+					unit="%"
+					bind:value={() => $jpegSettings.quality, (quality) => setJpegSettings({ quality })}
+				/>
+				<label class="st-check st-below">
+					<input type="checkbox" checked={!$jpegSettings.ask} onchange={(e) => setJpegSettings({ ask: !e.currentTarget.checked })} />
+					{m.jpeg_always_this_quality()}
+				</label>
+				<p class="st-hint">{$jpegSettings.ask ? m.jpeg_ask_hint() : m.jpeg_always_hint()}</p>
 
 				{#if updatable}
 					<h2>{m.updates()}</h2>
@@ -209,6 +227,9 @@
 		align-items: center;
 		gap: 8px;
 		cursor: pointer;
+	}
+	.st-below {
+		margin-top: 10px;
 	}
 	.st-update {
 		display: flex;

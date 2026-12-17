@@ -1,12 +1,20 @@
 // Layer: services. Open/decode/validate/create/export documents. Talks to the
 // renderer only through the render singleton (no direct pixi use).
 
+import { get } from 'svelte/store';
 import { m } from '../i18n';
 import { newId } from '../core/id';
 import { ImageDocument, type ViewState } from '../core/document/ImageDocument';
 import { documentRegistry } from '../core/document/registry';
 import { MAX_DIMENSION, validateSize } from '../core/limits';
-import { compositeDocumentToCanvas, destroyComposite, encodeDocument, exportJpg, exportPng } from '../render/export';
+import {
+	canvasToJpegBlob,
+	compositeDocumentToCanvas,
+	destroyComposite,
+	documentToOpaqueCanvas,
+	encodeDocument,
+	exportPng
+} from '../render/export';
 import {
 	baseName,
 	dirName,
@@ -24,11 +32,12 @@ import { decodeSvgFile, isSvgFile } from './importService';
 import { rendererReady, getEditorRenderer } from '../render/EditorRenderer';
 import type { EditorRenderer } from '../render/EditorRenderer';
 import type { SurfaceId } from '../core/layers/Layer';
-import { openDialog, type CloseConfirmPayload, type ConfirmPayload } from './dialogService';
+import { openDialog, type CloseConfirmPayload, type ConfirmPayload, type JpegSavePayload } from './dialogService';
 import { fitView } from '../render/Viewport';
 import { deviceMaxTextureSize } from './device';
 import { showNotice, showToast } from '../state/ui';
 import { makeThumbnail, rememberRecent } from '../state/recent';
+import { jpegSettings } from '../state/jpeg';
 import { finishFloatingMove } from '../state/moveTransform';
 import { documentToPsdBlob, isPsdFile, psdFileToDocument } from './psdService';
 import { blendModesLostInPdn, documentToPdnBlob, isPdnFile, pdnFileToDocument } from './pdnService';
@@ -363,8 +372,18 @@ export function openSurfaceAsDocument(surfaceId: SurfaceId, width: number, heigh
 /** Formats with their own menu command. PSD and PDN keep the layers. */
 export type ExtraFormat = 'psd' | 'pdn' | 'tiff' | 'tga';
 
-/** The document encoded as `format` (flat formats: as shown). */
-async function encodeAs(renderer: EditorRenderer, doc: ImageDocument, format: SaveFormat): Promise<Blob> {
+/** The document as a JPEG: at once with the quality from the settings, or
+ * after asking for one. Null: the question was cancelled. */
+async function encodeJpeg(renderer: EditorRenderer, doc: ImageDocument): Promise<Blob | null> {
+	const { quality, ask } = get(jpegSettings);
+	const canvas = documentToOpaqueCanvas(renderer, doc);
+	if (!ask) return canvasToJpegBlob(canvas, quality);
+	return new Promise((onChoose) => openDialog('jpegSave', { canvas, quality, onChoose } satisfies JpegSavePayload));
+}
+
+/** The document encoded as `format` (flat formats: as shown). Null: cancelled. */
+async function encodeAs(renderer: EditorRenderer, doc: ImageDocument, format: SaveFormat): Promise<Blob | null> {
+	if (format === 'jpeg') return encodeJpeg(renderer, doc);
 	if (format === 'psd') return documentToPsdBlob(renderer, doc);
 	if (format === 'pdn') {
 		const blob = await documentToPdnBlob(renderer, doc);
@@ -398,12 +417,13 @@ export async function exportActiveDocument(format: 'png' | 'jpg' | ExtraFormat =
 	}
 	const renderer = await rendererReady;
 	try {
-		const saved =
-			format === 'jpg'
-				? await exportJpg(renderer, doc)
-				: format === 'png'
-					? await exportPng(renderer, doc)
-					: await saveToDownloads(await encodeAs(renderer, doc, format), `${doc.name.replace(/\.[^.]+$/, '')}.${format}`);
+		let saved;
+		if (format === 'png') saved = await exportPng(renderer, doc);
+		else {
+			const blob = await encodeAs(renderer, doc, format === 'jpg' ? 'jpeg' : format);
+			if (!blob) return false;
+			saved = await saveToDownloads(blob, `${doc.name.replace(/\.[^.]+$/, '')}.${format}`);
+		}
 		if (saved.path) {
 			showNotice(saved.pathCopied ? m.saved_to_path_copied({ path: saved.path }) : m.saved_to({ path: saved.path }));
 		}
@@ -498,9 +518,10 @@ export async function saveActiveDocumentAsFormat(format: ExtraFormat): Promise<b
 
 async function writeDocument(doc: ImageDocument, path: string, format: SaveFormat): Promise<boolean> {
 	const renderer = await rendererReady;
-	let blob: Blob;
+	let blob: Blob | null;
 	try {
 		blob = await encodeAs(renderer, doc, format);
+		if (!blob) return false;
 		await writePath(path, blob);
 	} catch (err) {
 		console.error(err);

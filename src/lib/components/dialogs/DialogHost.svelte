@@ -28,6 +28,7 @@
 	const PasteDialog = lazy(() => import('./PasteDialog.svelte'));
 	const CloseConfirmDialog = lazy(() => import('./CloseConfirmDialog.svelte'));
 	const SvgSizeDialog = lazy(() => import('./SvgSizeDialog.svelte'));
+	const JpegSaveDialog = lazy(() => import('./JpegSaveDialog.svelte'));
 	const UpdateSelectionDialog = lazy(() => import('./UpdateSelectionDialog.svelte'));
 	const SettingsDialog = lazy(() => import('./SettingsDialog.svelte'));
 	const UpdateDialog = lazy(() => import('./UpdateDialog.svelte'));
@@ -77,6 +78,8 @@
 	{#await CloseConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'svgSize'}
 	{#await SvgSizeDialog() then m}<m.default />{/await}
+{:else if $dialog.kind === 'jpegSave'}
+	{#await JpegSaveDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'confirm'}
 	{#await ConfirmDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'update'}

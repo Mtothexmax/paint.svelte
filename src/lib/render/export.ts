@@ -109,22 +109,8 @@ export async function documentToPngBlob(
 	}
 }
 
-/**
- * Composites the document like `exportPng`, flattens it onto white (JPEG has
- * no alpha channel) and downloads it as `<name>.jpg`.
- */
-export async function exportJpg(
-	renderer: EditorRenderer,
-	doc: ImageDocument,
-	quality = 0.92
-): Promise<SaveResult> {
-	const blob = await documentToJpegBlob(renderer, doc, quality);
-	const baseName = doc.name.replace(/\.[^.]+$/, '');
-	return saveToDownloads(blob, `${baseName}.jpg`);
-}
-
-/** The composited document as a JPEG (transparent areas become white). */
-export async function documentToJpegBlob(renderer: EditorRenderer, doc: ImageDocument, quality = 0.92): Promise<Blob> {
+/** The composited document on white: JPEG has no transparency. */
+export function documentToOpaqueCanvas(renderer: EditorRenderer, doc: ImageDocument): HTMLCanvasElement {
 	const composite = compositeDocumentToCanvas(renderer, doc);
 	try {
 		const flat = document.createElement('canvas');
@@ -135,12 +121,17 @@ export async function documentToJpegBlob(renderer: EditorRenderer, doc: ImageDoc
 		g.fillStyle = '#ffffff';
 		g.fillRect(0, 0, flat.width, flat.height);
 		g.drawImage(composite.canvas, 0, 0);
-		return await new Promise<Blob>((resolve, reject) =>
-			flat.toBlob((b) => (b ? resolve(b) : reject(new Error(m.failed_to_encode_jpeg()))), 'image/jpeg', quality)
-		);
+		return flat;
 	} finally {
 		destroyComposite(composite);
 	}
+}
+
+/** `quality`: 1..100. */
+export function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+	return new Promise((resolve, reject) =>
+		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(m.failed_to_encode_jpeg()))), 'image/jpeg', quality / 100)
+	);
 }
 
 /** The composited document as a WebP (keeps transparency). Rejects where the
@@ -159,8 +150,7 @@ export async function documentToWebpBlob(renderer: EditorRenderer, doc: ImageDoc
 }
 
 /** The composited document encoded as `format`. */
-export function encodeDocument(renderer: EditorRenderer, doc: ImageDocument, format: 'png' | 'jpeg' | 'webp'): Promise<Blob> {
-	if (format === 'jpeg') return documentToJpegBlob(renderer, doc);
+export function encodeDocument(renderer: EditorRenderer, doc: ImageDocument, format: 'png' | 'webp'): Promise<Blob> {
 	if (format === 'webp') return documentToWebpBlob(renderer, doc);
 	return documentToPngBlob(renderer, doc);
 }

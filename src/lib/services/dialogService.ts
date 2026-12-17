@@ -14,6 +14,7 @@ export type DialogKind =
 	| 'paste'
 	| 'closeConfirm'
 	| 'svgSize'
+	| 'jpegSave'
 	| 'updateSelection'
 	| 'settings'
 	| 'confirm'
@@ -98,6 +99,16 @@ export interface SvgSizePayload {
 	canvasHeight?: number;
 	/** Called once: the chosen long side, or null when cancelled. */
 	onChoose: (longSide: number | null) => void;
+}
+
+/** Payload for the 'jpegSave' dialog: quality, preview and file size. */
+export interface JpegSavePayload {
+	/** The picture as it will be saved, without transparency. */
+	canvas: HTMLCanvasElement;
+	/** Starting quality, 1..100. */
+	quality: number;
+	/** Called once: the encoded file, or null when cancelled. */
+	onChoose: (blob: Blob | null) => void;
 }
 
 /** Payload for the 'closeConfirm' dialog: closing an image with unsaved changes. */
