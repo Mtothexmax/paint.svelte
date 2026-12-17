@@ -1,6 +1,6 @@
 // Layer: effects/cpu. Messages between run.ts and segment.worker.ts.
 
-export type CpuAlgorithm = 'felzenszwalb' | 'fuzzyCMeans' | 'docShadow' | 'hhts' | 'edgeMerge' | 'bm3d' | 'contentAwareFill' | 'localThreshold' | 'clahe' | 'structure' | 'floydSteinberg';
+export type CpuAlgorithm = 'felzenszwalb' | 'fuzzyCMeans' | 'docShadow' | 'hhts' | 'edgeMerge' | 'bm3d' | 'contentAwareFill' | 'localThreshold' | 'claheHistograms' | 'floydSteinberg';
 
 export interface WorkerRequest {
 	id: number;
@@ -16,7 +16,7 @@ export interface WorkerRequest {
 
 export interface WorkerResponse {
 	id: number;
-	/** Straight RGBA8 result, transferred. */
+	/** Straight RGBA8 result (claheHistograms: its counts), transferred. */
 	pixels?: ArrayBuffer;
 	error?: string;
 }

@@ -70,18 +70,23 @@ export async function applyCpuResult(
 	}
 }
 
-/** Runs a CPU effect on the active layer and applies the result. */
+/** Runs a CPU effect (or one whose shader needs the pixels first) on the active layer and applies the result. */
 export async function applyCpuEffect(
 	renderer: EditorRenderer,
 	def: ResolvedEffect,
 	settings: EffectSettings
 ): Promise<boolean> {
-	if (!def.compute) return false;
 	const input = readActiveLayerPixels(renderer);
 	if (!input) return false;
 	showNotice(`${def.label}: computing…`);
+	const { signal } = new AbortController();
 	try {
-		const pixels = await def.compute(input, settings, new AbortController().signal);
+		if (def.prepare) {
+			const prepared = await def.prepare(input, settings, signal);
+			return applyFilterSwap(renderer, def.label, () => def.filter(settings, false, prepared));
+		}
+		if (!def.compute) return false;
+		const pixels = await def.compute(input, settings, signal);
 		return await applyCpuResult(renderer, def.label, { pixels, width: input.width, height: input.height });
 	} catch (err) {
 		showNotice(`${def.label} failed: ${err instanceof Error ? err.message : String(err)}`, 'error');

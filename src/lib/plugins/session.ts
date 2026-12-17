@@ -14,7 +14,7 @@ import { documentRegistry } from '../core/document/registry';
 import { renderFilterChain } from '../effects/apply';
 import { pixelsToSurface, readActiveLayerPixels } from '../effects/cpu/layerIo';
 import { effectById, getEffectCatalog } from '../effects/registry';
-import { asFilterChain, runsCompute, type CpuImage, type EffectParam, type EffectSettings, type ResolvedEffect } from '../effects/types';
+import { asFilterChain, needsPixels, runsCompute, type CpuImage, type EffectParam, type EffectSettings, type ResolvedEffect } from '../effects/types';
 import { getEditorRenderer } from '../render/EditorRenderer';
 import { extractStraightBytes } from '../render/readback';
 import { createSurfaceTexture } from '../render/surfaceTexture';
@@ -119,8 +119,9 @@ async function runSteps(steps: Step[], input: CpuImage, signal: AbortSignal): Pr
 			continue;
 		}
 		// Shaders that follow each other run without leaving the graphics card.
-		const filters = [];
-		for (; i < todo.length && !runsCompute(todo[i].effect, todo[i].settings); i++)
+		const prepared = await effect.prepare?.({ ...input, pixels }, settings, signal);
+		const filters = asFilterChain(effect.filter(settings, false, prepared));
+		for (i++; i < todo.length && !needsPixels(todo[i].effect, todo[i].settings); i++)
 			filters.push(...asFilterChain(todo[i].effect.filter(todo[i].settings)));
 		const renderer = getEditorRenderer();
 		const from = await pixelsToSurface(renderer, pixels, width, height);
@@ -149,7 +150,7 @@ function effectOf(base: ResolvedEffect, plugin: PluginDefinition, result: () => 
 		},
 		usesCompute: () => {
 			const r = result();
-			return r.kind === 'pixels' || (r.kind === 'effects' && active(r.steps).some((s) => runsCompute(s.effect, s.settings)));
+			return r.kind === 'pixels' || (r.kind === 'effects' && active(r.steps).some((s) => needsPixels(s.effect, s.settings)));
 		},
 		compute: async (input, _settings, signal) => {
 			const r = result();

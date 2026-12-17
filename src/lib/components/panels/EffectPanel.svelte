@@ -246,10 +246,10 @@
 	// Picking adds a LIVE layer effect (see EffectBrowserMenu; the MenuBar
 	// uses the same browser to run APPLIED effects instead).
 	/** Only effects with a shader can stay live on a layer; the ones computed
-	 * on the CPU would show nothing here. */
+	 * on the CPU, or that need its counts first, would show nothing here. */
 	const liveGroups = $derived(
 		($effectCatalog?.effectMenusWithEntries ?? [])
-			.map((g) => ({ ...g, effects: g.effects.filter((e) => !e.script && (!e.compute || e.usesCompute)) }))
+			.map((g) => ({ ...g, effects: g.effects.filter((e) => !e.script && !e.prepare && (!e.compute || e.usesCompute)) }))
 			.filter((g) => g.effects.length)
 	);
 

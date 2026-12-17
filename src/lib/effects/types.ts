@@ -81,6 +81,15 @@ export function runsCompute(
 	return !!def.compute && (def.usesCompute?.(settings) ?? true);
 }
 
+/** Whether `def` has to be given the layer's pixels: to compute the result, or
+ * to `prepare` its shader. */
+export function needsPixels(
+	def: { compute?: unknown; usesCompute?: (s: EffectSettings) => boolean; prepare?: unknown },
+	settings: EffectSettings
+): boolean {
+	return !!def.prepare || runsCompute(def, settings);
+}
+
 /** Whether `param` is shown for the current settings (see `showWhen`). */
 export function paramVisible(param: EffectParam, settings: EffectSettings): boolean {
 	return !param.showWhen || param.showWhen.values.includes(settings[param.showWhen.key]);
@@ -123,8 +132,16 @@ export interface EffectDefinition {
 	/** Sliders shown in the dialog, in order. */
 	params: EffectParam[];
 	/** Builds a NEW filter (or filter chain) for the current settings. `live`:
-	 * for a live layer effect, which the current selection must not change. */
-	filter: (settings: EffectSettings, live?: boolean) => EffectFilterChain;
+	 * for a live layer effect, which the current selection must not change.
+	 * `prepared`: what `prepare` found, for effects that have it. */
+	filter: (settings: EffectSettings, live?: boolean, prepared?: unknown) => EffectFilterChain;
+	/**
+	 * For a shader that first needs something counted over the whole picture
+	 * (histograms): looks at the layer's pixels, and `filter` gets the result.
+	 * Called again for every change of the settings, so keep what stays valid.
+	 * Such an effect cannot stay live on a layer.
+	 */
+	prepare?: (input: CpuImage, settings: EffectSettings, signal: AbortSignal) => Promise<unknown>;
 	/** True when the settings cause no visible change (disables Apply). */
 	isNoop?: (settings: EffectSettings) => boolean;
 	/**

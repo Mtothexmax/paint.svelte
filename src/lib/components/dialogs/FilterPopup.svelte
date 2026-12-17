@@ -30,6 +30,7 @@
 		ADJUSTMENTS_MENU,
 		SEGMENTATION_MENU,
 		applyEffect,
+		applyFilterSwap,
 		effectById,
 		getEffectCatalog,
 		readActiveLayerPixels,
@@ -130,6 +131,60 @@
 
 	const cpuKey = (s: EffectSettings) => `${revision} ${JSON.stringify(s)}`;
 
+	// --- shaders that need something counted first (prepare) -----------------
+	// One count at a time, then straight on to the newest settings: the count
+	// is mostly kept from before, so there is nothing to wait for or cancel.
+	let preparing = false;
+
+	async function prepared(s: EffectSettings): Promise<unknown> {
+		if (!run?.prepare) return null;
+		cpuCtrl ??= new AbortController();
+		busy = true;
+		try {
+			cpuSource ??= readActiveLayerPixels(getEditorRenderer());
+			return cpuSource && (await run.prepare(cpuSource, s, cpuCtrl.signal));
+		} catch (err) {
+			if (!disposed) showNotice(`${run.label} failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+			return null;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function previewPrepared() {
+		if (preparing) return;
+		preparing = true;
+		const r = getEditorRenderer();
+		for (let shown = ''; ; ) {
+			const s = $state.snapshot(settings) as EffectSettings;
+			const wanted = previewOn && !(run!.isNoop?.(s) ?? false);
+			const key = `${wanted} ${JSON.stringify(s)}`;
+			if (disposed || key === shown) break;
+			shown = key;
+			const data = wanted ? await prepared(s) : null;
+			if (!disposed) r.setActiveLayerFilterPreview(data && previewOn ? run!.filter(s, false, data) : null);
+		}
+		preparing = false;
+	}
+
+	async function applyPrepared() {
+		if (!def) return;
+		const s = $state.snapshot(settings) as EffectSettings;
+		const data = await prepared(s);
+		if (!data || disposed) return;
+		const r = getEditorRenderer();
+		r.setActiveLayerFilterPreview(null);
+		if (applyFilterSwap(r, def.label, () => def.filter(s, false, data))) {
+			rememberLastApplied({
+				menu: 'effects',
+				name: def.label,
+				effectId: def.id,
+				apply: () => applyEffect(getEditorRenderer(), def, s)
+			});
+			closeDialog();
+		}
+	}
+
 	async function computeCpu(s: EffectSettings): Promise<Uint8ClampedArray | null> {
 		if (!run?.compute) return null;
 		const key = cpuKey(s);
@@ -201,6 +256,7 @@
 
 	function preview() {
 		if (!run) return;
+		if (run.prepare) return void previewPrepared();
 		if (isCpu()) return previewCpu();
 		// Switched from a CPU method to a shader one: drop the pending run.
 		if (cpuTimer) clearTimeout(cpuTimer);
@@ -220,6 +276,7 @@
 
 	function apply() {
 		if (!def) return;
+		if (def.prepare) return void applyPrepared();
 		if (isCpu()) return void applyCpu();
 		const r = getEditorRenderer();
 		r.setActiveLayerFilterPreview(null);
