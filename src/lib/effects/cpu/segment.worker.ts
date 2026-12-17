@@ -11,6 +11,7 @@ import { contentAwareFill, type ContentAwareOptions } from './contentAwareFill';
 import { localThreshold, type LocalThresholdOptions } from './localThreshold';
 import { clahe, type ClaheOptions } from './clahe';
 import { structure, type StructureOptions } from './structure';
+import { floydSteinberg, type FloydSteinbergOptions } from './floydSteinberg';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
@@ -39,6 +40,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
 			out = bm3d(src, width, height, settings as unknown as Bm3dOptions);
 		} else if (algorithm === 'structure') {
 			out = structure(src, width, height, settings as unknown as StructureOptions);
+		} else if (algorithm === 'floydSteinberg') {
+			out = floydSteinberg(src, width, height, settings as unknown as FloydSteinbergOptions);
 		} else if (algorithm === 'clahe') {
 			out = clahe(src, width, height, settings as unknown as ClaheOptions);
 		} else if (algorithm === 'localThreshold') {

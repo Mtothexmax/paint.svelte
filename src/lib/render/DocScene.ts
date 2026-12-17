@@ -305,7 +305,7 @@ this.root.addChild(this.checker);
 			if (!def) continue;
 			// An effect may be a single pass or a chain (e.g. the separable
 			// median: one horizontal + one vertical pass).
-			const chain = asFilterChain(def.filter(eff.settings));
+			const chain = asFilterChain(def.filter(eff.settings, true));
 			if (!chain.length) continue;
 			filtersToDestroy.push(...chain);
 			const sprite = new Sprite(src);

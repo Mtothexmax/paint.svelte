@@ -6,7 +6,6 @@
 	// - MenuBar passes an onPick that runs the APPLIED (destructive) command.
 	import { onMount } from 'svelte';
 	import { effectCatalog } from '../../effects';
-	import EffectIcon from './EffectIcon.svelte';
 
 	/** One pickable row. Effects satisfy this, but so does any command
 	 * (Adjustments → Standard / AI use command ids here). */
@@ -23,8 +22,8 @@
 	import PhotoIcon from '@material-symbols/svg-400/rounded/photo_camera.svg';
 	import RenderIcon from '@material-symbols/svg-400/rounded/landscape.svg';
 	import StylizeIcon from '@material-symbols/svg-400/rounded/wand_stars.svg';
-	import StandardIcon from '@material-symbols/svg-400/rounded/tune.svg';
 	import PluginIcon from '@material-symbols/svg-400/rounded/extension.svg';
+	import StandardIcon from '@material-symbols/svg-400/rounded/tune.svg';
 	import AiIcon from '@material-symbols/svg-400/rounded/neurology.svg';
 
 	interface Props {
@@ -371,7 +370,7 @@
 			{@const enabled = isEnabled?.(eff.id) ?? true}
 			{@const shortcut = getShortcut?.(eff.id)}
 			<button class="fx-add-item" disabled={!enabled} onclick={() => onPick(eff.id)}>
-				<span class="fx-add-ic"><EffectIcon icon={eff.icon} /></span>
+				<span class="fx-add-ic">{eff.icon ?? ''}</span>
 				<span class="fx-add-item-label">{label}</span>
 				{#if shortcut}<span class="fx-add-shortcut">{shortcut}</span>{/if}
 			</button>

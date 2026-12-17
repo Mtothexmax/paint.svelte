@@ -1,97 +1,138 @@
 # Plugins
 
-Plugins add effects and adjustments. A plugin is a `.paintjs` file: install it under **File ▸ Settings ▸ Plugins**, or drop it on the app.
+A plugin adds an effect to **Effects ▸ Plugins**. It is **one text file** ending in `.glsl`: a few lines that describe the sliders, then a shader that runs on the graphics card. The app does the rest: the window with the sliders, live preview, undo, selections, and using it as a live layer effect.
 
-The format is the one of [paint.js](https://github.com/LabyStudio/paintdotjs/tree/main/docs/plugin-api) (plugin API version 1), so one file can work in both apps. Paint.svelte adds one thing: a plugin may bring a **GPU shader**.
+**Install:** drop the file on the app, or use **File ▸ Settings ▸ Plugins ▸ Install plugin…**. There you can also switch plugins off and remove them.
 
-| | `renderPixel()` / `render()` | `shader` |
-| --- | --- | --- |
-| Runs on | the processor, in a sandboxed worker | the graphics card, in the app's own Pixi pipeline (WebGL 2) |
-| Language | JavaScript | GLSL ES 3.00 |
-| Works in paint.js | yes | no, it is ignored there |
-| Live layer effect | no | yes |
-| Good for | error diffusion, anything that needs the whole picture | everything that can be worked out per pixel |
+## Your first plugin
 
-An effect may offer both. Paint.svelte then uses the shader, and the JavaScript version where the shader does not compile. [examples/plugins/halftone](examples/plugins/halftone) does that.
+Save this as `warm.glsl` and drop it on the app:
 
-## A plugin
-
-```text
-plugin.json
-plugin.js
-assets/icon.png   (optional)
-```
-
-```json
+```glsl
+/* paint-plugin
 {
-	"id": "example.warm",
+	"id": "my-warm",
 	"name": "Warm",
-	"version": "1.0.0",
-	"apiVersion": 1,
+	"icon": "☀️",
 	"author": "Your Name",
-	"website": "https://example.com/",
 	"description": "Makes a picture warmer.",
-	"category": "Effects",
-	"license": "MIT"
+	"controls": [
+		{ "key": "amount", "label": "Amount", "type": "range", "min": 0, "max": 100, "default": 40 }
+	]
+}
+*/
+
+vec4 effect(vec2 p) {
+	vec4 c = pixel(p);
+	float k = u_amount / 400.0;
+	return vec4(c.r + k, c.g, c.b - k, c.a);
 }
 ```
 
-```js
-const { range } = paintDotJs.controls;
+The function `effect` is called for every pixel. It gets the position `p` and returns the new colour. To try a change, edit the file and drop it again: the same `id` replaces the old version.
 
-paintDotJs.registerPlugin({
-	effects: [
-		{
-			id: 'warm',
-			name: 'Warm',
-			menu: 'Adjustments',
-			controls: [range('amount', 'Amount', 0, 100, 30)],
+The plugins that come with the app are made exactly like this. They are good examples to start from: [src/lib/plugins/builtin](src/lib/plugins/builtin). Give your copy its own `id`.
 
-			// Graphics card (Paint.svelte)
-			shader: `
-				vec4 effect(vec2 p) {
-					vec4 c = pixel(p);
-					float k = u_amount / 255.0;
-					return vec4(c.r + k, c.g, c.b - k, c.a);
-				}`,
+## The header
 
-			// Processor (fallback here, and the version paint.js runs)
-			renderPixel({ r, g, b, a, values }) {
-				return [r + values.amount, g, b - values.amount, a];
-			}
-		}
-	]
-});
+The file starts with `/* paint-plugin`, followed by JSON.
+
+| Key | |
+| --- | --- |
+| `id` | Required. Small letters, digits, `.` and `-`. Must be different from every other plugin. |
+| `name` | Required. The name in the menu. |
+| `icon` | An emoji. |
+| `version`, `author`, `license`, `website`, `description` | Shown in the settings. |
+| `controls` | The sliders and fields, in order (at most 32). |
+
+### Controls
+
+Every control has a `key` (letters and digits), a `label` and a `type`. In the shader its value is called `u_` + key.
+
+| `type` | Settings | In the shader |
+| --- | --- | --- |
+| `range` | `min`, `max`, `step`, `default` | `float` |
+| `angle` | `default` (a dial: 0 is up, 90 is right) | `float` in degrees; `direction(u_key)` gives the arrow |
+| `checkbox` | `default`: `true` or `false` | `float`, `0.0` or `1.0` |
+| `color` | `default`: `"#ff8800"` | `vec3`, red, green, blue from 0 to 1 |
+| `select` | `options`: list of texts, `default`: position, starting at 0 | `float`, the position: `0.0`, `1.0`, … |
+
+A control can be hidden until it is needed. This one shows only while the checkbox `fill` is on:
+
+```json
+{ "key": "second", "label": "Second color", "type": "color", "default": "#ffffff", "showWhen": { "key": "fill", "values": [1] } }
 ```
 
-Pack the files (not the folder around them) into a ZIP and name it `warm.paintjs`.
+## The shader
 
-## Shaders
+The language is GLSL ES 3.00 (WebGL 2). Leave out `#version`, `precision` and `main()`; the app adds them.
 
-Write a function `vec4 effect(vec2 p)`. Provided for you:
+- Positions are in pixels. The centre of the top left pixel is `(0.5, 0.5)`, and y grows **downwards**.
+- Colours are red, green, blue, alpha from 0 to 1, **not** multiplied with alpha.
+- Write numbers with a point: `2.0`, not `2`.
 
-- `p` – position in pixels. The centre of the top left pixel is `(0.5, 0.5)`, y grows downwards.
-- `pixel(p)` – the picture at a position, as red, green, blue, alpha from 0 to 1. Colours are not multiplied with alpha. Outside the picture you get the nearest edge pixel; between pixels it is interpolated.
-- `uSize` – size of the picture in pixels.
-- `u_<key>` – every control: `range` as `float`, `checkbox` as `0.0` or `1.0`, `select` as the position in the list (`0.0`, `1.0`, …), `color` as `vec3` from 0 to 1. Characters other than letters and digits become `_` (`dot-size` → `u_dot_size`). `text` controls are not available in shaders.
+| Provided | |
+| --- | --- |
+| `uSize` | `vec2`, size of the picture |
+| `uSelection` | `vec4`, box around the selection: x, y, width, height. Without a selection, and in live layer effects, it is the whole picture. |
+| `pixel(p)` | The colour at a position. Between pixels it is interpolated, outside you get the nearest edge pixel. |
+| `pixelOrClear(p)` | The same, but transparent outside the picture. |
+| `over(top, bottom)` | Lays one colour over another, with transparency. |
+| `direction(degrees)` | The arrow (`vec2`, length 1) the needle of an `angle` control points along |
+| `luma(rgb)` | Brightness from 0 to 1 |
+| `rgb2hsv(rgb)`, `hsv2rgb(hsv)` | Hue, saturation, value, all from 0 to 1 |
+| `random(p)` | A random number from 0 to 1 that is always the same for the same pixel |
 
-Return the new colour the same way. For several passes, give a list: `shader: [first, second]`; each pass reads the result of the one before (at most 8). The app limits the result to the selection.
+Nothing outside the selection changes; you do not have to take care of that.
 
-If a shader does not compile and there is no JavaScript version, installing shows the compiler's message with the line number.
+### Several passes
 
-## What is available
+Some effects need more than one step, such as a fast blur: first across, then down. Separate the steps with a line `#pass`. Each step reads the result of the one before, and each needs its own `effect` function (at most 8 steps):
 
-- Controls: `range`, `checkbox`, `select`, `color`, `text`
-- Menus: `menu: 'Effects'` or `'Adjustments'`, and `category` for the submenu
-- Helpers: `paintDotJs.pixels` and `paintDotJs.utils`
-- `render()` may also be `async`
-- `document.createElement('canvas')` gives an off-screen canvas
-- `paintDotJs.host` is `'paint.svelte'` here
+```glsl
+vec4 effect(vec2 p) { /* first step */ return pixel(p); }
+#pass
+vec4 effect(vec2 p) { /* second step */ return pixel(p); }
+```
 
-Not available: effects with their own window (`configure`), file formats, and calling other effects. An effect that has both `configure` and `controls` is offered with its controls.
+[channel-blur.glsl](src/lib/plugins/builtin/channel-blur.glsl) works this way.
 
-## Safety
+### When something is wrong
 
-JavaScript from a plugin runs in a worker inside a sandboxed frame with an origin of its own. It receives the pixels of the layer it changes and the current selection. It has no access to the page, to saved images, to files or to the network, and it is stopped when you cancel or when it takes longer than two minutes.
+Installing checks the file. A mistake in the shader is shown with its line number in your file, for example `ERROR: 0:17: 'colour' : undeclared identifier`: look at line 17.
 
-Shaders run in the app's own graphics context. They can only read the picture they are applied to, but a very heavy one can make the whole app stutter, so install shaders only from people you trust.
+## Limits
+
+- A plugin only sees the layer it is used on. It has no access to files, other images or the internet.
+- It works pixel by pixel. Things where each pixel depends on the one before it, or that need a window of their own, are not possible.
+- Loops cost time for every pixel. Keep them below a few hundred rounds, or the app may stutter on weak graphics cards.
+
+## Included plugins
+
+| Plugin | What it does |
+| --- | --- |
+| Black and White Mixer | Eight ways to black and white, with a tint |
+| Borders and Shapes | Frames, ellipses, arcs, pie slices; solid, dashed, dotted |
+| Channel Blur | Blurs red, green, blue or alpha on their own |
+| Color Balance | Shifts shadows, midtones or highlights |
+| Combined Adjustments | The most common adjustments in one window |
+| Dithering (Ordered) | Few colours in a regular pattern |
+| Dithering (Floyd-Steinberg) ¹ | Few colours with error diffusion |
+| Dream | Soft glow |
+| Flip | Mirrors the layer or the selection |
+| Gradient | Linear, radial, square, conical; RGB or colour wheel |
+| Gradient Bars, Gradient Grid | Patterns made of gradients |
+| Gradient Map | Brightness becomes a three-colour gradient |
+| Grid / Checkerboard | Lines or squares over the picture |
+| Halftone Screen | Printed dots |
+| Hue / Saturation (Range) | Changes only some colours |
+| Inner Shadow | Shadow inside an object's edges |
+| Line Art to Transparent | Removes the paper of a drawing |
+| Object Align ¹ | Moves the layer's content to the centre or an edge |
+| Trail | Fading copies behind an object |
+| Transparency | Fades a layer or puts a colour behind it |
+| Vignette | Dark or coloured edges |
+
+¹ These two do not fit into a shader. They run on the processor and are written in TypeScript in [src/lib/effects/plugins](src/lib/effects/plugins). Files there are part of the app; they cannot be installed.
+
+The ideas for many of them come from well-known Paint.NET plugins by BoltBait, pyrochild and 0penMax. The code here was written from scratch.

@@ -1,7 +1,6 @@
 <script lang="ts">
 	// Layer: components. File ▸ Settings ▸ Plugins: install, switch off and
-	// remove effect plugins (.paintjs packages).
-	import EffectIcon from '../common/EffectIcon.svelte';
+	// remove effect plugins (.glsl files; the built-in ones are always there).
 	import { inspectPlugin, installPlugin, plugins, removePlugin, setPluginEnabled } from '../../plugins/pluginService';
 
 	let busy = $state(false);
@@ -25,7 +24,7 @@
 		const input = document.createElement('input');
 		input.type = 'file';
 		// No filter on phones' file pickers: they do not know the extension.
-		if (!matchMedia('(pointer: coarse)').matches) input.accept = '.paintjs';
+		if (!matchMedia('(pointer: coarse)').matches) input.accept = '.glsl';
 		input.multiple = true;
 		input.onchange = () => void attempt(() => install([...(input.files ?? [])]));
 		input.click();
@@ -34,10 +33,9 @@
 	async function install(files: File[]): Promise<void> {
 		for (const file of files) {
 			try {
-				const record = await inspectPlugin(file);
-				await installPlugin(record);
-				const left = record.skipped.length ? ` Not available here: ${record.skipped.join(', ')}.` : '';
-				messages.push({ text: `${record.manifest.name} installed.${left}`, error: false });
+				const plugin = await inspectPlugin(file);
+				await installPlugin(plugin);
+				messages.push({ text: `${plugin.definition.name} installed. You find it under Effects ▸ Plugins.`, error: false });
 			} catch (err) {
 				messages.push({ text: `${file.name}: ${text(err)}`, error: true });
 			}
@@ -47,8 +45,8 @@
 
 <h2>Plugins</h2>
 <p class="pl-intro">
-	Plugins add effects and adjustments. Works with effect plugins made for paint.js (<code>.paintjs</code> files) and with
-	plugins that bring a GPU shader.
+	Plugins add effects to <b>Effects ▸ Plugins</b>. A plugin is one <code>.glsl</code> text file with a shader for the graphics card.
+	<a href="https://github.com/Mtothexmax/paint.svelte/blob/main/PLUGINS.md" target="_blank" rel="noopener noreferrer">How to write one</a>
 </p>
 <button class="btn-primary" disabled={busy} onclick={pick}>{busy ? 'Working…' : 'Install plugin…'}</button>
 <div aria-live="polite">
@@ -58,42 +56,33 @@
 </div>
 
 <ul class="pl-list">
-	{#each $plugins as p (p.manifest.id)}
-		<li class:off={!p.enabled}>
+	{#each $plugins as { definition: p, enabled } (p.id)}
+		<li class:off={!enabled}>
 			<div class="pl-head">
 				<label class="pl-name">
 					<input
 						type="checkbox"
-						checked={p.enabled}
+						checked={enabled}
 						disabled={busy}
-						onchange={(e) => void attempt(() => setPluginEnabled(p.manifest.id, e.currentTarget.checked))}
+						onchange={(e) => void attempt(() => setPluginEnabled(p.id, e.currentTarget.checked))}
 					/>
-					<span class="pl-title">{p.manifest.name}</span>
+					<span class="pl-title">{p.icon} {p.name}</span>
 				</label>
-				<button class="btn-secondary pl-remove" disabled={busy} onclick={() => void attempt(() => removePlugin(p.manifest.id))}>Remove</button>
+				<button class="btn-secondary pl-remove" disabled={busy} onclick={() => void attempt(() => removePlugin(p.id))}>Remove</button>
 			</div>
 			<p class="pl-meta">
-				Version {p.manifest.version} · {p.manifest.author}{#if p.manifest.license}{' · '}{p.manifest.license}{/if}
-				{#if p.manifest.website}· <a href={p.manifest.website} target="_blank" rel="noopener noreferrer">Website</a>{/if}
+				Version {p.version}{#if p.author}{' · '}{p.author}{/if}{#if p.license}{' · '}{p.license}{/if}
+				{#if p.website}· <a href={p.website} target="_blank" rel="noopener noreferrer">Website</a>{/if}
 			</p>
-			{#if p.manifest.description}<p class="pl-desc">{p.manifest.description}</p>{/if}
-			<p class="pl-effects">
-				{#each p.effects as e (e.id)}
-					<span class="pl-effect" title={e.shader.length ? 'Runs on the graphics card' : 'Runs on the processor'}>
-						<EffectIcon icon={e.icon ?? '🧩'} />
-						{e.name}{#if e.shader.length}<b>GPU</b>{/if}
-					</span>
-				{/each}
-			</p>
-			{#if p.skipped.length}<p class="pl-meta">Not available here: {p.skipped.join(', ')}</p>{/if}
+			{#if p.description}<p class="pl-desc">{p.description}</p>{/if}
 		</li>
 	{:else}
-		<li class="pl-empty">No plugins installed.</li>
+		<li class="pl-empty">No plugins of your own installed.</li>
 	{/each}
 </ul>
 <p class="pl-foot">
-	Plugins run isolated: a plugin gets the pixels of the layer it changes, but no internet, no files and none of your other
-	images. Remove one that misbehaves.
+	A plugin can change the picture, but reach neither files nor the internet. A very heavy one can make the app stutter; remove
+	it here.
 </p>
 
 <style>
@@ -139,8 +128,7 @@
 		color: #7d828c;
 	}
 	.off .pl-title,
-	.off .pl-desc,
-	.off .pl-effects {
+	.off .pl-desc {
 		opacity: 0.5;
 	}
 	.pl-head {
@@ -165,8 +153,7 @@
 		flex: 0 0 auto;
 	}
 	.pl-meta,
-	.pl-desc,
-	.pl-effects {
+	.pl-desc {
 		margin: 4px 0 0;
 		overflow-wrap: anywhere;
 	}
@@ -174,22 +161,9 @@
 		font-size: 11px;
 		color: #8d929c;
 	}
+	.pl-intro a,
 	.pl-meta a {
 		color: #6fb6ff;
-	}
-	.pl-effects {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 12px;
-	}
-	.pl-effect b {
-		margin-left: 5px;
-		padding: 0 4px;
-		border-radius: 3px;
-		background: rgba(111, 182, 255, 0.16);
-		color: #8fc4ff;
-		font-size: 9.5px;
-		font-weight: 600;
 	}
 	.pl-foot {
 		margin: 10px 0 0;

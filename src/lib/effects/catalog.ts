@@ -12,6 +12,7 @@
 // `index.ts` re-exports the registry, and pulling it into the glob created an
 // import cycle that left a module namespace `undefined` in production builds.
 
+import { builtInPluginEffects } from '../plugins/builtin';
 import type { EffectDefinition, EffectSettings, ResolvedEffect } from './types';
 
 const modules = import.meta.glob<{ default?: unknown }>(
@@ -22,6 +23,7 @@ const modules = import.meta.glob<{ default?: unknown }>(
 		'./noise/*.ts',
 		'./object/*.ts',
 		'./photo/*.ts',
+		'./plugins/*.ts',
 		'./render/*.ts',
 		'./segmentation/*.ts',
 		'./stylize/*.ts'
@@ -55,9 +57,10 @@ function defaultsOf(def: EffectDefinition): EffectSettings {
 	) as EffectSettings;
 }
 
-/** All effect definitions with id (file name), menu (folder) and defaults. */
+/** All effect definitions with id (file name), menu (folder) and defaults,
+ * plus the plugins that come with the app (src/lib/plugins/builtin). */
 export function resolveEffects(): ResolvedEffect[] {
-	const out: ResolvedEffect[] = [];
+	const out: ResolvedEffect[] = builtInPluginEffects();
 	for (const [path, mod] of Object.entries(modules)) {
 		const entry = mod?.default; // defensive: a namespace can be undefined mid-cycle
 		if (!isEffectDefinition(entry)) continue;

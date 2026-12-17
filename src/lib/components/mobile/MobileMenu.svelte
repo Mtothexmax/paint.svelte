@@ -8,7 +8,6 @@
 	import { commands } from '../../services/commandRegistry';
 	import { commandIcons } from '../../services/commandIcons';
 	import { effectCatalog } from '../../effects';
-	import EffectIcon from '../common/EffectIcon.svelte';
 	import { closeMobileSheet } from '../../state/mobile';
 
 	interface Item {
@@ -147,7 +146,7 @@
 		title={where ? `${it.label} — ${where}` : it.label}
 		onclick={() => pick(it.id)}
 	>
-		<span class="m-tile-ic"><EffectIcon icon={it.icon} /></span>
+		<span class="m-tile-ic">{it.icon}</span>
 		<span class="m-tile-label">{caption(it.label)}</span>
 	</button>
 {/snippet}

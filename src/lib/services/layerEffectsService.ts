@@ -172,7 +172,7 @@ export function bakeLayerEffects(layerId: string): boolean {
 	// One effect can contribute more than one pass (see EffectFilterChain).
 	const filters = effs.flatMap((e) => {
 		const def = effectById(e.id);
-		return def ? asFilterChain(def.filter(e.settings)) : [];
+		return def ? asFilterChain(def.filter(e.settings, true)) : [];
 	});
 
 	if (!filters.length) return false;

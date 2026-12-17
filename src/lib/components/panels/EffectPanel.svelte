@@ -8,7 +8,6 @@
 	import { documentRegistry, RegistryEvents } from '../../core/document/registry';
 	import type { LayerEffect } from '../../core/layers/Layer';
 	import { effectById, effectCatalog } from '../../effects';
-	import EffectIcon from '../common/EffectIcon.svelte';
 	import EffectSelect from '../common/EffectSelect.svelte';
 	import type { EffectSettings } from '../../effects';
 	import { getSettings, saveSettings } from '../../services/settingsService';
@@ -347,7 +346,7 @@
 							toggleEntry(i);
 						}}
 					/>
-					<span class="fx-item-ic"><EffectIcon icon={effectById(eff.id)?.icon} /></span>
+					<span class="fx-item-ic">{effectById(eff.id)?.icon ?? ''}</span>
 					<span class="fx-item-name">{effectById(eff.id)?.label ?? eff.id}</span>
 				</div>
 			{:else}

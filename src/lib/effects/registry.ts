@@ -43,22 +43,16 @@ export interface EffectCatalog {
 	byId: ReadonlyMap<string, ResolvedEffect>;
 }
 
-/** Submenu titles match regardless of case (plugins name their own). */
 const menuKey = (label: string) => label.toLowerCase().replace(/[^a-z]/g, '');
 
 function buildCatalog(resolved: ResolvedEffect[]): EffectCatalog {
 	const effects = [...resolved].sort((a, b) => a.label.localeCompare(b.label));
 	const groups = new Map<string, ResolvedEffect[]>();
-	const titles = new Map(effects.filter((e) => !e.plugin).map((e) => [menuKey(e.menu), e.menu]));
 	for (const e of effects) {
 		if (NOT_EFFECTS.has(e.menu)) continue;
-		// Built-in spelling of the title first, else the first plugin's.
-		const key = menuKey(e.menu) || e.menu;
-		const label = titles.get(key) ?? e.menu;
-		titles.set(key, label);
-		const list = groups.get(label) ?? [];
+		const list = groups.get(e.menu) ?? [];
 		list.push(e);
-		groups.set(label, list);
+		groups.set(e.menu, list);
 	}
 	const rank = (label: string) => {
 		const i = MENU_ORDER.indexOf(menuKey(label));
@@ -114,7 +108,7 @@ function loadPlugins(): Promise<ResolvedEffect[]> {
 	});
 }
 
-/** Swaps the plugin part of the catalog (plugin installed, removed, …). */
+/** Swaps the installed plugins' part of the catalog. */
 export function setPluginEffects(plugins: ResolvedEffect[]): void {
 	if (current) publish(plugins);
 }

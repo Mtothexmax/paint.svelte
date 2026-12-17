@@ -19,7 +19,6 @@
 	import EffectCheckbox from '../common/EffectCheckbox.svelte';
 	import EffectSelect from '../common/EffectSelect.svelte';
 	import EffectTabs from '../common/EffectTabs.svelte';
-	import EffectText from '../common/EffectText.svelte';
 	import { paramVisible, runsCompute } from '../../effects/types';
 	import XYPicker from '../common/XYPicker.svelte';
 	import AnglePicker from '../common/AnglePicker.svelte';
@@ -306,8 +305,6 @@
 					default={param.default}
 					oninput={preview}
 				/>
-			{:else if param.kind === 'text'}
-				<EffectText label={param.label} bind:value={settings[param.key]} oninput={preview} />
 			{:else if param.kind === 'xy'}
 				<XyParam {param} {settings} onChange={preview} />
 			{:else if param.kind === 'angle'}
