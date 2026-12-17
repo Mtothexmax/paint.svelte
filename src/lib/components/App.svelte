@@ -200,6 +200,7 @@
 <div
 	class="relative flex h-screen w-screen flex-col overflow-hidden"
 	class:mobile-shell={mobile}
+	role="presentation"
 	oncontextmenu={(e) => e.preventDefault()}
 >
 	{#if mobile}

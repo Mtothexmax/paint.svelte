@@ -300,6 +300,8 @@
 			viewBox="-0.02 -0.02 1.04 1.04"
 			width="256"
 			height="256"
+			role="group"
+			aria-label={m.curves()}
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
 			onpointerup={onPointerUp}

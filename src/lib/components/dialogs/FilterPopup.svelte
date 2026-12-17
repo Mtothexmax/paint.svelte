@@ -9,7 +9,7 @@
 	// filter, plus ‹ › steppers at the top-right. Generic over any effect
 	// id — used for every applied filter AND every dialog-based adjustment
 	// (see DialogHost). An adjustment window browses adjustments only.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import { isMobile } from '../../state/mobile';
 	import EffectBrowserMenu from '../common/EffectBrowserMenu.svelte';
@@ -55,7 +55,9 @@
 	}
 	let { effectId }: Props = $props();
 
-	const def = effectById(effectId);
+	// One window per effect (DialogHost keys it): the id never changes here.
+	const id = untrack(() => effectId);
+	const def = effectById(id);
 
 	// --- script plugins: their page is part of this window --------------------
 	/** Counts the results the script sent. */
@@ -110,10 +112,10 @@
 		g.effects.map((e) => e.id)
 	);
 	const order = isAdjustment ? adjustmentDialogOrder() : filterOrder;
-	const orderIndex = order.indexOf(effectId);
+	const orderIndex = order.indexOf(id);
 	const prevId =
-		orderIndex >= 0 ? order[(orderIndex - 1 + order.length) % order.length] : effectId;
-	const nextId = orderIndex >= 0 ? order[(orderIndex + 1) % order.length] : effectId;
+		orderIndex >= 0 ? order[(orderIndex - 1 + order.length) % order.length] : id;
+	const nextId = orderIndex >= 0 ? order[(orderIndex + 1) % order.length] : id;
 	const prevDef = effectById(prevId);
 	const nextDef = effectById(nextId);
 

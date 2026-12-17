@@ -11,7 +11,7 @@
 	}
 	let { label, min, max, step = 1, value, oninput }: Props = $props();
 
-	let val = $state(value);
+	let val = $derived(value);
 	function changed() {
 		oninput(val);
 	}

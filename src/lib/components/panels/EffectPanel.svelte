@@ -268,9 +268,10 @@
 	}
 </script>
 
-<div class="fx-panel" style="height:{panelHeight}px" oncontextmenu={(e) => e.preventDefault()}>
+<div class="fx-panel" style="height:{panelHeight}px" role="presentation" oncontextmenu={(e) => e.preventDefault()}>
 	<div
 		class="fx-head"
+		role="presentation"
 		title={m.drag_to_resize_the_panel()}
 		onpointerdown={onGripDown}
 		onpointermove={onGripMove}
@@ -306,7 +307,7 @@
 					<EffectBrowserMenu
 						anchorEl={addBtn}
 						placement="up"
-						ariaLabel="Add layer effect"
+						ariaLabel={m.add_effect()}
 						groups={liveGroups}
 						onPick={addEffect}
 					/>
@@ -323,7 +324,7 @@
 			</button>
 		</div>
 
-		<div class="fx-list" ondragover={onFxListDragOver} ondrop={onFxListDrop}>
+		<div class="fx-list" role="group" aria-label={m.layer_effects_2()} ondragover={onFxListDragOver} ondrop={onFxListDrop}>
 			{#each effects as eff, i (i)}
 				<div
 					class="fx-item"
@@ -332,6 +333,7 @@
 					class:drop-before={dropTarget?.index === i && dropTarget.before}
 					class:drop-after={dropTarget?.index === i && !dropTarget.before}
 					draggable="true"
+					role="presentation"
 					onclick={() => selectEntry(i)}
 					ondragstart={(e) => onFxDragStart(e, i)}
 					ondragover={(e) => onFxDragOver(e, i)}
@@ -348,7 +350,17 @@
 						}}
 					/>
 					<span class="fx-item-ic">{effectById(eff.id)?.icon ?? ''}</span>
-					<span class="fx-item-name">{effectById(eff.id)?.label ?? eff.id}</span>
+					<span
+						class="fx-item-name"
+						role="button"
+						tabindex="0"
+						aria-pressed={selectedIndex === i}
+						onkeydown={(e) => {
+							if (e.key !== 'Enter' && e.key !== ' ') return;
+							e.preventDefault();
+							selectEntry(i);
+						}}>{effectById(eff.id)?.label ?? eff.id}</span
+					>
 				</div>
 			{:else}
 				<p class="fx-empty">{m.no_effects_press_to_add_one()}</p>

@@ -67,6 +67,12 @@
 					e.stopPropagation();
 					closeDocument(doc.id);
 				}}
+				onkeydown={(e) => {
+					if (e.key !== 'Enter' && e.key !== ' ') return;
+					e.preventDefault();
+					e.stopPropagation();
+					closeDocument(doc.id);
+				}}
 			>
 				<!-- drawn, not the × glyph: the font puts that below centre -->
 				<svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true">

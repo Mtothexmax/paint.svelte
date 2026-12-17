@@ -48,8 +48,9 @@
 	type Status = 'idle' | 'working' | 'error';
 
 	let status = $state<Status>('idle');
-	let settings = $state<AiSettings>(getSettings<AiSettings>(SETTINGS_KEY, DEFAULT_SETTINGS));
-	let quality = $state<BackgroundRemovalQuality>(settings.quality);
+	const saved = getSettings<AiSettings>(SETTINGS_KEY, DEFAULT_SETTINGS);
+	let settings = $state<AiSettings>(saved);
+	let quality = $state<BackgroundRemovalQuality>(saved.quality);
 	/** null while the IndexedDB existence check is in flight. */
 	let cached = $state<boolean | null>(null);
 	/** First-run question: model missing AND no stored consent for it. */

@@ -70,7 +70,7 @@
 	</div>
 {/snippet}
 
-<div class="color-mode" oncontextmenu={(e) => e.preventDefault()}>
+<div class="color-mode" role="presentation" oncontextmenu={(e) => e.preventDefault()}>
 	{#if !$isMobile}{@render bar()}{/if}
 
 	{#if $colorPicker}

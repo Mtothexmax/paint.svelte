@@ -141,7 +141,7 @@
 	aria-modal="false"
 	aria-label={title}
 >
-	<div class="m-title" onpointerdown={beginDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
+	<div class="m-title" role="presentation" onpointerdown={beginDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
 		{#if titleLeft}<span class="m-title-left">{@render titleLeft()}</span>{/if}
 		<span class="m-title-text">{title}</span>
 		{#if titleRight}<span class="m-title-right">{@render titleRight()}</span>{/if}

@@ -7,7 +7,7 @@
 	import { contextMenu, closeMenu, type ContextItem } from '../../state/contextMenu';
 	import ContextSlider from './ContextSlider.svelte';
 
-	let root: HTMLDivElement;
+	let root: HTMLDivElement | undefined = $state();
 
 	function reposition() {
 		const m = $contextMenu;
@@ -54,6 +54,7 @@
 	<div
 		bind:this={root}
 		class="ctx-menu"
+		role="presentation"
 		style="left:{m.x}px; top:{m.y}px;"
 		oncontextmenu={(e) => e.preventDefault()}
 	>

@@ -119,6 +119,7 @@ const ty = $derived(
 	<div class="xyp-body">
 		<div
 			class="xyp-pad"
+			role="presentation"
 			bind:this={padEl}
 			onpointerdown={onPadDown}
 			onpointermove={onPadMove}

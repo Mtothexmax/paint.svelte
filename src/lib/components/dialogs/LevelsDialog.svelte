@@ -464,6 +464,7 @@
 				</div>
 				<div
 					class="lv-track"
+					role="presentation"
 					bind:this={inTrack}
 					onpointerdown={(e) => beginBar(e, 'in', inTrack)}
 					onpointermove={(e) => moveBar(e, inTrack)}
@@ -478,6 +479,7 @@
 			<div class="lv-bargroup">
 				<div
 					class="lv-track"
+					role="presentation"
 					bind:this={outTrack}
 					onpointerdown={(e) => beginBar(e, 'out', outTrack)}
 					onpointermove={(e) => moveBar(e, outTrack)}

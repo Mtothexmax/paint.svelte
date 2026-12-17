@@ -23,7 +23,7 @@ interface Option {
 	}
 	let { options, value = $bindable(), title = '', titleInButton = false }: Props = $props();
 
-	let btn: HTMLButtonElement;
+	let btn: HTMLDivElement;
 	let menuEl = $state<HTMLDivElement>();
 	let open = $state(false);
 	let menuPos = $state({ x: 0, y: 0 });
@@ -98,18 +98,15 @@ interface Option {
 	<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">{@html inside}</svg>
 {/snippet}
 
-<button
-	bind:this={btn}
-	class="isp"
-	class:open={open}
-	title={title || (current?.label ?? '')}
->
-	<span class="isp-main" onclick={cycle}>
+<div bind:this={btn} class="isp" class:open title={title || (current?.label ?? '')}>
+	<button type="button" class="isp-main" aria-label={current?.label} onclick={cycle}>
 		<span class="isp-icon">{@render svg(current?.icon ?? '')}</span>
 		{#if titleInButton}<span class="isp-label-inline">{current?.label ?? ''}</span>{/if}
-	</span>
-	<span class="isp-arrow" onclick={toggleMenu}>{@render svg('<path fill="currentColor" stroke="none" d="M5 9h14l-7 8z"/>')}</span>
-</button>
+	</button>
+	<button type="button" class="isp-arrow" aria-label={title || current?.label} aria-expanded={open} onclick={toggleMenu}
+		>{@render svg('<path fill="currentColor" stroke="none" d="M5 9h14l-7 8z"/>')}</button
+	>
+</div>
 
 {#if open}
 	<div class="isp-menu" use:portal bind:this={menuEl} style="left:{menuPos.x}px; top:{menuPos.y}px; visibility:{placed ? 'visible' : 'hidden'};">

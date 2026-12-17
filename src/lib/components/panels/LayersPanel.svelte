@@ -102,7 +102,7 @@
 	 *  - Shift+click: select the range from the anchor row to this one
 	 *  - Ctrl+Shift+click: add that range to the current selection
 	 */
-	function onRowClick(row: LayerRow, e: MouseEvent): void {
+	function onRowClick(row: LayerRow, e: MouseEvent | KeyboardEvent): void {
 		const ctrl = e.ctrlKey || e.metaKey;
 		const shift = e.shiftKey;
 		if (shift && anchorId) {
@@ -234,7 +234,15 @@
 	/** Click on the layer name — selects the row and opens the editor.
 	 * Text layers still get selected, they just refuse to be renamed (their
 	 * name is derived from the text content by the text service). */
-	function startRename(row: LayerRow, e: MouseEvent): void {
+	/** Enter on a layer's name: selects the layer; on the active one, renames. */
+	function onNameKey(row: LayerRow, e: KeyboardEvent): void {
+		if (e.key !== 'Enter') return;
+		e.preventDefault();
+		if (row.active) startRename(row, e);
+		else onRowClick(row, e);
+	}
+
+	function startRename(row: LayerRow, e: MouseEvent | KeyboardEvent): void {
 		e.stopPropagation();
 		if (suppressClick) return;
 		// With Ctrl/Shift the name click is a selection click, not a rename.
@@ -585,6 +593,7 @@
 					class:drop-before={dropTarget?.id === row.id && dropTarget.before}
 					class:drop-after={dropTarget?.id === row.id && !dropTarget.before}
 					data-layer-id={row.id}
+					role="presentation"
 					onclick={(e) => {
 						if (!suppressClick) onRowClick(row, e);
 					}}
@@ -632,7 +641,11 @@
 									class="layer-name"
 									class:renameable={!row.isText}
 									title={row.isText ? msg.text_layers_cannot_be_renamed() : msg.click_to_rename()}
+									role="button"
+									tabindex="0"
+									aria-pressed={row.active}
 									onclick={(e) => startRename(row, e)}
+									onkeydown={(e) => onNameKey(row, e)}
 								>{#if row.isText}<span class="layer-text-ic" aria-label={msg.text_layer_2()}>{@html TextLayerIcon}</span>{row.name.replace(/^Text Layer:\s*/, '')}{:else}{row.name}{/if}</span>
 							{/if}
 						</div>

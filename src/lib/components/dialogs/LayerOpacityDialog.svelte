@@ -30,7 +30,7 @@
 
 	let value = $state(startOpacity);
 	let blendMode = $state<LayerBlendMode>(startBlend);
-	let dragging = false;
+	let dragging = $state(false);
 	let dragValue = startOpacity;
 	let pendingOriginal: number | null = null;
 	let track: HTMLDivElement | undefined = $state();
@@ -212,12 +212,14 @@
 	bind:this={panel}
 	class="lo-panel"
 	role="dialog"
+	tabindex="-1"
 	aria-label={msg.layer_opacity()}
 	style="left: {pos.x}px; top: {pos.y}px;"
 	oncontextmenu={(e) => e.preventDefault()}
 >
 	<div
 		class="lo-titlebar"
+		role="presentation"
 		onpointerdown={beginTitleDrag}
 		onpointermove={moveTitleDrag}
 		onpointerup={endTitleDrag}

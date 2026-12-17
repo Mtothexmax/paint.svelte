@@ -105,6 +105,7 @@
 	<div class="ang-body">
 		<svg
 			class="ang-svg"
+			role="presentation"
 			viewBox="0 0 100 100"
 			bind:this={svgEl}
 			onpointerdown={onDown}

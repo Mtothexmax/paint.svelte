@@ -63,6 +63,7 @@
 		class="text-nub absolute z-40"
 		style="left:{at.x - 5}px; top:{at.y - 5}px;"
 		title={m.drag_to_move_the_text()}
+		role="presentation"
 		onpointerdown={(e) => text.dragHandle(e)}
 	></div>
 	<textarea

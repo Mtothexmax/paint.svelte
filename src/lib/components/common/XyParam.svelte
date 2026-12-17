@@ -3,8 +3,7 @@
 	import type { EffectParam } from '../../effects/types';
 
 	// Layer: components. Bridges an `xy` effect param (two numeric settings keys
-	// `${key}X` / `${key}Y`) to the reusable XYPicker. Owns the per-instance
-	// `{x, y}` state so the dialogs themselves stay stateless.
+	// `${key}X` / `${key}Y`) to the reusable XYPicker.
 	interface Props {
 		param: EffectParam;
 		settings: Record<string, number>;
@@ -12,9 +11,10 @@
 	}
 	let { param, settings, onChange }: Props = $props();
 
-	const kx = `${param.key}X`;
-	const ky = `${param.key}Y`;
-	let xy = $state({
+	const kx = $derived(`${param.key}X`);
+	const ky = $derived(`${param.key}Y`);
+	// Follows the settings (reset, another effect); the picker overwrites it.
+	let xy = $derived({
 		x: settings[kx] ?? param.default,
 		y: settings[ky] ?? (param.defaultY ?? param.default)
 	});

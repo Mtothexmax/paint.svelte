@@ -212,13 +212,27 @@
 		else alpha = Math.round((1 - y) * 255);
 		push(false);
 	}
+	/** Arrow keys move the handle their way, with Shift ten steps at once. */
+	function arrows(what: 'sv' | 'hue' | 'alpha', e: KeyboardEvent) {
+		const n = e.shiftKey ? 10 : 1;
+		const x = e.key === 'ArrowRight' ? n : e.key === 'ArrowLeft' ? -n : 0;
+		const up = e.key === 'ArrowUp' ? n : e.key === 'ArrowDown' ? -n : 0;
+		if (!x && !up) return;
+		e.preventDefault();
+		if (what === 'sv') {
+			sat = clampRatio(sat + x / 100);
+			val = clampRatio(val + up / 100);
+		} else if (what === 'hue') hue = Math.max(0, Math.min(360, hue + x - up));
+		else alpha = Math.max(0, Math.min(255, alpha + x + up));
+		push(true);
+	}
 	/** Drag end → discrete commit for persistence. */
 	function dragEnd() {
 		onCommit?.(withAlpha ? { ...rgba } : { r: rgba.r, g: rgba.g, b: rgba.b, a: 255 });
 	}
 </script>
 
-<div class="cp-body" class:compact={layout === 'compact'} oncontextmenu={(e) => e.preventDefault()}>
+<div class="cp-body" class:compact={layout === 'compact'} role="presentation" oncontextmenu={(e) => e.preventDefault()}>
 	<div class="cp-stage">
 		<!-- SV surface -->
 		<div
@@ -227,6 +241,9 @@
 			role="slider"
 			tabindex="0"
 			aria-label={m.saturation_and_brightness()}
+			aria-valuenow={Math.round(sat * 100)}
+			aria-valuetext="{Math.round(sat * 100)}%, {Math.round(val * 100)}%"
+			onkeydown={(e) => arrows('sv', e)}
 			onpointerdown={svPointer}
 			onpointermove={svMove}
 			onpointerup={dragEnd}
@@ -245,6 +262,11 @@
 				role="slider"
 				tabindex="0"
 				aria-label={m.hue()}
+				aria-orientation="vertical"
+				aria-valuemin={0}
+				aria-valuemax={360}
+				aria-valuenow={Math.round(hue)}
+				onkeydown={(e) => arrows('hue', e)}
 				onpointerdown={(e) => stripPointer('hue', e)}
 				onpointermove={(e) => stripMove('hue', e)}
 				onpointerup={dragEnd}
@@ -259,6 +281,11 @@
 					role="slider"
 					tabindex="0"
 					aria-label={m.alpha()}
+					aria-orientation="vertical"
+					aria-valuemin={0}
+					aria-valuemax={255}
+					aria-valuenow={alpha}
+					onkeydown={(e) => arrows('alpha', e)}
 					onpointerdown={(e) => stripPointer('alpha', e)}
 					onpointermove={(e) => stripMove('alpha', e)}
 					onpointerup={dragEnd}

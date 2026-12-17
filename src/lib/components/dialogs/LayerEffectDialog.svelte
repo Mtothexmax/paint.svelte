@@ -4,7 +4,7 @@
 	// swapping the surface, and restores the original settings on Cancel.
 	import { m } from '../../i18n';
 	import DialogViewToggles from '../common/DialogViewToggles.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import MovableDialog from '../common/MovableDialog.svelte';
 	import FilterSlider from '../common/FilterSlider.svelte';
 	import EffectColorRow from '../common/EffectColorRow.svelte';
@@ -28,7 +28,9 @@
 	interface Props {
 		payload: LayerEffectDialogPayload;
 	}
-	let { payload }: Props = $props();
+	const props: Props = $props();
+	// Belongs to one effect of one layer as long as it is open.
+	const payload = untrack(() => props.payload);
 
 	const def = effectById(payload.effectId);
 	const layer = documentRegistry.active?.layers.find((l) => l.id === payload.layerId);
