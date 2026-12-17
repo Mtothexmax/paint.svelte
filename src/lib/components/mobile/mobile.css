@@ -453,6 +453,43 @@
 .m-sheet.headless .m-panel-host {
 	min-height: 260px;
 }
+/* Title left, close button right, the panel's own buttons spread out between
+   them. The row stays in place while a long list scrolls. */
+.m-sheet.headless .panel-head {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+	height: 46px;
+	padding-right: 42px;
+	background: var(--chrome-hi);
+}
+.m-sheet.headless .panel-head > :last-child {
+	flex: 1;
+	max-width: 420px;
+	margin: 0 auto;
+	gap: 0;
+	justify-content: space-evenly;
+}
+.m-sheet.headless .panel-head .mini-btn {
+	flex: 0 1 60px;
+	height: 42px;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.m-sheet.headless .panel-head .mini-btn svg {
+	width: 22px;
+	height: 22px;
+	margin: 0;
+}
+.m-sheet-x {
+	position: absolute;
+	/* the middle of the 46px row under the 23px handle */
+	top: 29px;
+	right: calc(12px + env(safe-area-inset-right));
+	z-index: 6;
+}
 /* No hover on touch: the fx button is always reachable on phones. */
 .mobile-shell .layer-fx {
 	opacity: 1;

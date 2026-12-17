@@ -15,8 +15,8 @@
 		children: Snippet;
 		/** Taller sheet for content that needs room (layer effects). */
 		tall?: boolean;
-		/** No title row / close button: the content brings its own header
-		 * (desktop panels). Closing still works by swipe or canvas tap. */
+		/** No title row: the content brings its own header (desktop panels);
+		 * the close button sits at the right end of that. */
 		headless?: boolean;
 	}
 	let { open, title, onClose, actions, head, children, tall = false, headless = false }: Props = $props();
@@ -136,7 +136,9 @@
 		{#if head}<div class="m-sheet-headslot">{@render head()}</div>{:else}<h3>{title}</h3>{/if}
 		{#if actions}<div class="m-sheet-actions">{@render actions()}</div>{/if}
 		<button class="m-small-btn" aria-label="Close" onclick={onClose}>✕</button>
-	</div>{/if}
+	</div>{:else}
+		<button class="m-small-btn m-sheet-x" aria-label="Close" onclick={onClose}>✕</button>
+	{/if}
 	<div class="m-sheet-body" bind:this={bodyEl}>
 		{#if open}{@render children()}{/if}
 	</div>
