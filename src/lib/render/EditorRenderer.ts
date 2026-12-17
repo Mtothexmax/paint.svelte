@@ -9,6 +9,7 @@ import type { Point } from '../core/geometry';
 import type { SurfaceId, Layer } from '../core/layers/Layer';
 import { DocScene } from './DocScene';
 import { installPixiBlendFix } from './pixiBlendFix';
+import { installPixiExactInput } from './pixiExactInput';
 import { SurfaceStore } from './SurfaceStore';
 import { affinePoint } from './affine';
 import { selectionOutlinePoints, traceSelectionOutline } from './selection';
@@ -56,6 +57,7 @@ export class EditorRenderer {
 	async init(canvas: HTMLCanvasElement): Promise<void> {
 		// Must run before any BlendModeFilter exists (see pixiBlendFix.ts).
 		installPixiBlendFix();
+		installPixiExactInput();
 		const app = new Application();
 		await app.init({
 			canvas,

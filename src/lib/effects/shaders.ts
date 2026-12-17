@@ -4,6 +4,7 @@
 
 import { Filter, GlProgram, UniformGroup, defaultFilterVert, type TextureSource } from 'pixi.js';
 import { documentRegistry } from '../core/document/registry';
+import { wantsExactInput } from '../render/pixiExactInput';
 
 export type GlUniform =
 	| { value: number; type: 'f32' }
@@ -86,7 +87,8 @@ export function documentAspect(): number {
  * Builds a Filter from a fragment shader source. The default Pixi vertex
  * provides `vTextureCoord` plus the `uInputSize` / `uOutputFrame` /
  * `uOutputTexture` transform uniforms (uInputSize.zw = texel size), and the
- * input texture is bound to `uTexture`. Your fragment must declare the
+ * input texture is bound to `uTexture`. With no padding the picture fills it
+ * exactly: 0..1 runs from edge to edge. Your fragment must declare the
  * built-ins it uses, e.g.:
  *
  *   in vec2 vTextureCoord;
@@ -107,5 +109,5 @@ export function makeGlFilter(
 		fragment,
 		name: 'custom-effect'
 	});
-	return new Filter({ glProgram, resources: { filterUniforms, ...textures }, padding });
+	return wantsExactInput(new Filter({ glProgram, resources: { filterUniforms, ...textures }, padding }));
 }
