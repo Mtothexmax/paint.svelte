@@ -1,6 +1,4 @@
-// Layer: components -> keyboard handling for the canvas. Pure functions over a
-// caller-supplied API object (the component provides closures over its reactive
-// state). Only keys with a fixed job on the canvas; every other key runs the
+// Layer: components -> keyboard handling for the canvas. Only keys with a fixed job on the canvas; every other key runs the
 // command it belongs to (services/shortcutService.ts).
 import { get } from 'svelte/store';
 import { documentRegistry } from '../../core/document/registry';
@@ -13,36 +11,8 @@ import {
 	systemClipboardHasImage
 } from '../../services/clipboardService';
 import { focusPasteCatcher, isPasteCatcher } from './pasteCatcher';
+import type { CanvasTools } from './canvasTools.svelte';
 import { deselect } from '../../services/selectionService';
-
-/** State + action surface the key handlers run against (the component supplies
- * closures over its reactive state). */
-export interface KeyApi {
-	// gesture flags
-	gradientDraft(): boolean;
-	gradientDrawing(): boolean;
-	lineDraft(): boolean;
-	lineDrawing(): boolean;
-	shapeDraft(): boolean;
-	polyBuilding(): boolean;
-	selecting(): boolean;
-	moveFloating(): boolean;
-	moveSelDragging(): boolean;
-	spaceHeld(): boolean;
-	setSpaceHeld(v: boolean): void;
-	// actions
-	cancelGradientDraft(): void;
-	cancelLineDraft(): void;
-	cancelShapeDraft(): void;
-	cancelPolygon(): void;
-	cancelSelectDrag(): void;
-	dropMove(): void;
-	cancelMoveSelection(): void;
-	finishPolygon(): void;
-	finishLineDraft(): void;
-	finishGradientDraft(): void;
-	nudgeSelection(dx: number, dy: number): void;
-}
 
 export function isTextTarget(target: EventTarget | null): boolean {
 	// The hidden paste catcher is a textarea purely so the browser will emit
@@ -73,31 +43,31 @@ function isArrowControl(target: EventTarget | null): boolean {
 /** Escape cancels an in-progress selection drag AND clears an active selection
  * (Paint.NET behaviour). Order matters: gradient -> line -> shape -> polygon ->
  * selection drag, then the floating-selection move, then the drop. */
-function escapeKey(a: KeyApi): void {
-	if (a.gradientDraft()) {
-		a.cancelGradientDraft();
+function escapeKey(tools: CanvasTools): void {
+	if (tools.gradient.draft) {
+		tools.gradient.cancel();
 		return;
 	}
-	if (a.lineDraft()) {
-		a.cancelLineDraft();
+	if (tools.line.draft) {
+		tools.line.cancel();
 		return;
 	}
-	if (a.shapeDraft()) {
-		a.cancelShapeDraft();
+	if (tools.shape.draft) {
+		tools.shape.cancel();
 		return;
 	}
-	if (a.polyBuilding()) {
-		a.cancelPolygon();
+	if (tools.polygon.building) {
+		tools.polygon.cancel();
 		return;
 	}
-	if (a.selecting()) a.cancelSelectDrag();
+	if (tools.selection.active) tools.selection.cancel();
 	// Escape always ends with NO selection. A floating move is committed
 	// first, exactly like Deselect (Paint.NET "Finish") — to throw it away,
 	// use Undo.
-	if (a.moveFloating()) a.dropMove();
+	if (tools.move.floating) tools.move.drop();
 	// A move-selection drag is also interrupted: the selection reverts to its
 	// original position before the selection itself is dropped.
-	if (a.moveSelDragging()) a.cancelMoveSelection();
+	if (tools.move.selectionEngine?.dragging) tools.move.cancelSelectionMove();
 	if (documentRegistry.active?.selection.active) deselect();
 }
 
@@ -142,7 +112,7 @@ function pasteKey(e: KeyboardEvent): boolean {
 	return true;
 }
 
-export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
+export function handleKeyDown(e: KeyboardEvent, tools: CanvasTools): void {
 	const typing = isTextTarget(e.target);
 	const modal = !!get(dialog).kind;
 	if (!typing && !modal && pasteKey(e)) return;
@@ -150,7 +120,7 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 	// selection (Paint.NET behaviour). Guarded against typing inputs and open
 	// modal dialogs so it never steals Escape from them.
 	if (e.key === 'Escape' && !typing && !modal) {
-		escapeKey(a);
+		escapeKey(tools);
 		return;
 	}
 	// Arrow keys nudge the selection (Move Selected Pixels / Move Selection
@@ -164,46 +134,46 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 		ArrowDown: [0, 1]
 	};
 	const arrow = ARROW_STEP[e.key];
-	if (arrow && !typing && !modal && !isArrowControl(e.target) && !a.selecting() && documentRegistry.active) {
+	if (arrow && !typing && !modal && !isArrowControl(e.target) && !tools.selection.active && documentRegistry.active) {
 		e.preventDefault();
 		e.stopPropagation();
 		const step = e.ctrlKey || e.metaKey ? 10 : 1;
-		a.nudgeSelection(arrow[0] * step, arrow[1] * step);
+		tools.move.nudge(arrow[0] * step, arrow[1] * step);
 		return;
 	}
 	// Enter places floating pixels. All other keys run commands (shortcut
 	// service), which place or step back the float themselves as needed.
-	if (a.moveFloating()) {
+	if (tools.move.floating) {
 		if (e.key === 'Enter' && !typing && !modal) {
 			e.preventDefault();
-			a.dropMove();
+			tools.move.drop();
 		}
 		return;
 	}
 	// Enter finishes an in-progress polygon-lasso selection.
-	if (a.polyBuilding() && e.key === 'Enter' && !typing && !modal) {
+	if (tools.polygon.building && e.key === 'Enter' && !typing && !modal) {
 		e.preventDefault();
-		a.finishPolygon();
+		tools.polygon.finish();
 		return;
 	}
 	// Enter commits an editable line draft (not while still drawing it).
-	if (a.lineDraft() && !a.lineDrawing() && e.key === 'Enter' && !typing && !modal) {
+	if (tools.line.draft && !tools.line.draft.drawing && e.key === 'Enter' && !typing && !modal) {
 		e.preventDefault();
-		a.finishLineDraft();
+		tools.line.finish();
 		return;
 	}
 	// Enter commits a finished gradient line (not while still drawing it).
-	if (a.gradientDraft() && !a.gradientDrawing() && e.key === 'Enter' && !typing && !modal) {
+	if (tools.gradient.draft && !tools.gradient.draft.drawing && e.key === 'Enter' && !typing && !modal) {
 		e.preventDefault();
-		a.finishGradientDraft();
+		tools.gradient.finish();
 		return;
 	}
 	if (e.code === 'Space' && !typing) {
-		a.setSpaceHeld(true);
+		tools.spaceHeld = true;
 		e.preventDefault();
 	}
 }
 
-export function handleKeyUp(e: KeyboardEvent, a: KeyApi): void {
-	if (e.code === 'Space') a.setSpaceHeld(false);
+export function handleKeyUp(e: KeyboardEvent, tools: CanvasTools): void {
+	if (e.code === 'Space') tools.spaceHeld = false;
 }

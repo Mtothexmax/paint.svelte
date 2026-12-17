@@ -1,23 +1,17 @@
 // Layer: components -> pointer-down routing. The canvas routes a pointer-down
-// to exactly one tool/gesture (pan, zoom, selection, move, paint, ...). Pure
-// over a caller-supplied API object; the armed-state checks are computed here
-// from the active tool + open document instead of mirroring component flags.
+// to exactly one tool/gesture (pan, zoom, selection, move, paint, ...). What
+// a tool then does is its own business (canvasTools.svelte.ts).
 import { m } from '../../i18n';
 import { get } from 'svelte/store';
 import type { Point } from '../../core/geometry';
 import { rgbaToHex, rgbaToHexA, type RGBA } from '../../core/color';
 import { documentRegistry } from '../../core/document/registry';
-import type { ImageDocument } from '../../core/document/ImageDocument';
 import { getEditorRenderer } from '../../render/EditorRenderer';
 import { zoomBy } from '../../render/Viewport';
 import { logTransformDebug } from '../../render/transformDebug';
 import { sampleCompositeColorAt, sampleLayerColorAt } from '../../render/eyedropper';
-import type { MoveEngine, TransformHandle } from '../../render/MoveEngine';
-import type { MoveSelectionEngine } from '../../render/MoveSelectionEngine';
 import type { BrushEngine } from '../../render/BrushEngine';
 import type { ToneWarpEngine } from '../../render/ToneWarpEngine';
-import type { CloneEngine } from '../../render/CloneEngine';
-import type { RecolorEngine } from '../../render/RecolorEngine';
 import { finishFloatingMove } from '../../state/moveTransform';
 import {
 	activeToolId,
@@ -28,8 +22,6 @@ import {
 	brushSize,
 	brushSpacing,
 	foregroundColor,
-	moveToolMode,
-	selectionMode,
 	showNotice,
 	showToast,
 	brushMode,
@@ -52,123 +44,38 @@ import { convertTextToRaster } from '../../services/textService';
 import { openDialog } from '../../services/dialogService';
 import { pluginHandles } from '../../state/pluginHandles';
 import { isTextTarget } from './keyboard';
-import { selectionToolKind, type PointerApi } from './pointerRelease';
+import type { CanvasTools } from './canvasTools.svelte';
+import { selectionModeFor, selectionToolKind } from './selectionDrag';
 import { EYEDROPPER, KIND, PAINT_TOOLS, SELECT_TOOLS } from './tools';
 
-export interface ShapeDraftState {
-	startX: number;
-	startY: number;
-	curX: number;
-	curY: number;
-	swap: boolean;
-}
-export interface LineDraftState {
-	p0: Point;
-	p1: Point;
-	p2: Point;
-	p3: Point;
-	swap: boolean;
-	drawing: boolean;
-}
-export interface GradientDraftState {
-	x0: number;
-	y0: number;
-	x1: number;
-	y1: number;
-	swap: boolean;
-	drawing: boolean;
-}
-
-export interface PointerDownApi extends PointerApi {
-	// engine accessors widened to the full engine surface this router drives
-	// (PointerApi narrows them to just what the release handlers need).
-	cloneEngine(): CloneEngine | null;
-	recolorEngine(): RecolorEngine | null;
-	brushEngine(): BrushEngine | null;
-	moveEngine(): MoveEngine | null;
-	moveSelEngine(): MoveSelectionEngine | null;
-	// reads
-	spaceHeld(): boolean;
-	textDraft(): boolean;
-	getLastTransformClick(): { handle: TransformHandle | null; time: number };
-	// writes
-	setPanStart(v: Point): void;
-	setPanStartView(v: { panX: number; panY: number }): void;
-	setSelDownClient(v: Point): void;
-	setDragMode(v: 'replace' | 'add' | 'subtract'): void;
-	setTransformHandle(v: TransformHandle | null): void;
-	setLastTransformClick(v: { handle: TransformHandle | null; time: number }): void;
-	setShapeDraft(v: ShapeDraftState | null): void;
-	setShapePointerId(v: number): void;
-	setLineDraft(v: LineDraftState | null): void;
-	setLinePointerId(v: number): void;
-	setGradientDraft(v: GradientDraftState | null): void;
-	setGradientPointerId(v: number): void;
-	setCloneEngine(v: CloneEngine | null): void;
-	setRecolorEngine(v: RecolorEngine | null): void;
-	setBrushEngine(v: BrushEngine | null): void;
-	setMoveEngine(v: MoveEngine | null): void;
-	setMoveSelEngine(v: MoveSelectionEngine | null): void;
-	// conversions / capture
-	toScreen(e: { clientX: number; clientY: number }): Point;
-	capture(e: PointerEvent): void;
-	// actions delegated to the host
-	movePointer(sp: Point): void;
-	updateStatus(doc?: ImageDocument, cursor?: Point): void;
-	refreshRing(): void;
-	commitTextDraft(): void;
-	openTextDraft(e: PointerEvent): void;
-	polyClick(e: PointerEvent): void;
-	transformHandleAt(img: Point): TransformHandle | null;
-	beginTransformDrag(e: PointerEvent, img: Point, handle: TransformHandle): void;
-	resetPivotToCenter(): void;
-	startMoveDrag(e: PointerEvent, img: Point): void;
-	lineNubPoint(i: number): Point;
-	gradientEndPoint(i: number): Point;
-	finishLineDraft(): void;
-	finishGradientDraft(): void;
-}
-
-export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
-	if (!a.ready()) return;
+export function handlePointerDown(e: PointerEvent, tools: CanvasTools): void {
+	const { view, move } = tools;
+	if (!view.ready) return;
 	// Clicks inside the text-draft editor belong to the textarea.
 	if (isTextTarget(e.target)) return;
 	// A plugin's points are dragged by their own element.
-	if (e.button === 0 && !a.spaceHeld() && e.target instanceof Element && e.target.closest('.plugin-handle')) return;
-	a.movePointer(a.toScreen(e));
+	if (e.button === 0 && !tools.spaceHeld && e.target instanceof Element && e.target.closest('.plugin-handle')) return;
+	tools.movePointer(view.screenPoint(e));
 	const tool = get(activeToolId);
 	const hasDoc = !!documentRegistry.active;
-	const wantsPan = e.button === 1 || (e.button === 0 && (a.spaceHeld() || (tool === 'pan' && hasDoc)));
+	const wantsPan = e.button === 1 || (e.button === 0 && (tools.spaceHeld || (tool === 'pan' && hasDoc)));
 	if (wantsPan) {
 		// Panning would orphan the text-draft overlay — commit it first.
-		if (a.textDraft()) void a.commitTextDraft();
-		if (a.shapeDraft()) a.cancelShapeDraft();
-		if (a.lineDraft()) a.cancelLineDraft();
-		if (a.gradientDraft()) a.cancelGradientDraft();
+		if (tools.text.draft) void tools.text.commit();
+		if (tools.shape.draft) tools.shape.cancel();
+		if (tools.line.draft) tools.line.cancel();
+		if (tools.gradient.draft) tools.gradient.cancel();
 		e.preventDefault();
-		const doc = documentRegistry.active;
-		if (!doc) return;
-		a.setPanning(true);
-		a.setPanPointerId(e.pointerId);
-		a.setPanStart({ x: e.clientX, y: e.clientY });
-		a.setPanStartView({ panX: doc.view.panX, panY: doc.view.panY });
-		a.capture(e);
+		tools.startPan(e);
 		return;
 	}
 	// Zoom tool: left click zooms in (×1.5), right click zooms out (÷1.5),
 	// anchored at the pointer so the image pixel under the cursor stays put.
 	if (tool === 'zoom' && hasDoc && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		if (e.button === 2) a.setZoomRightHeld(true);
+		if (e.button === 2) tools.zoomRightHeld = true;
 		const doc = documentRegistry.active;
-		if (!doc || !a.ready()) return;
-		const anchor = a.toScreen(e);
-		const factor = e.button === 0 ? 1.5 : 1 / 1.5;
-		doc.view = zoomBy(doc.view, anchor, factor);
-		getEditorRenderer().refreshActiveView();
-		a.syncTransformUi();
-		a.updateStatus(doc);
-		a.refreshRing();
+		if (doc) tools.setView(zoomBy(doc.view, view.screenPoint(e), e.button === 0 ? 1.5 : 1 / 1.5));
 		return;
 	}
 	// While a plugin shows points, a click next to one must not draw.
@@ -179,7 +86,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	if (tool === 'text' && (e.button === 0 || e.button === 2)) {
 		if (e.target instanceof HTMLElement && e.target.closest('.text-nub')) return;
 		e.preventDefault();
-		a.openTextDraft(e);
+		tools.text.open(e);
 		return;
 	}
 	// Polygon lasso: clicks place vertices (left = chosen mode with
@@ -187,7 +94,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// a double-click finishes the polygon.
 	if ((e.button === 0 || e.button === 2) && SELECT_TOOLS.has(tool) && hasDoc && tool === 'select-poly') {
 		e.preventDefault();
-		a.polyClick(e);
+		tools.polygon.click(e);
 		return;
 	}
 	// Selection tools: a LEFT drag selects with the chosen mode (Ctrl or
@@ -198,18 +105,8 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		// A new marquee replaces the selection — a floating transform cannot
 		// survive that (reset rule: only Apply keeps it).
 		finishFloatingMove();
-		a.setDragMode(e.button === 2 || e.altKey ? 'subtract' : e.ctrlKey || e.shiftKey ? 'add' : get(selectionMode));
-		console.log('[editor] pointerdown: selection tool', tool, 'kind', selectionToolKind(), 'mode', get(selectionMode));
 		e.preventDefault();
-		a.setSelecting(true);
-		a.setSelectPointerId(e.pointerId);
-		a.setSelDownClient({ x: e.clientX, y: e.clientY });
-		a.setSelStart(clampImage(a.toImage(e)));
-		// The lasso keeps its real start point (off-canvas too); the selection
-		// service cuts the finished shape at the canvas edge.
-		a.setLassoPts([a.toImage(e)]);
-		a.capture(e);
-		getEditorRenderer().previewSelectionOutline(null, false);
+		tools.selection.start(e);
 		return;
 	}
 	// Move tool, Paint.NET style: the first press lifts the selection content
@@ -219,42 +116,27 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// the next drag then cut a hole where it had been stamped).
 	if (e.button === 0 && tool === 'move-pixels' && hasDoc) {
 		e.preventDefault();
-		const img = a.toImage(e);
-		let moveEngine = a.moveEngine();
-		if (!moveEngine) {
-			const code = toolCodeOrLoad();
-			if (!code) return;
-			moveEngine = new code.MoveEngine(getEditorRenderer());
-			moveEngine.setMode(get(moveToolMode));
-			a.setMoveEngine(moveEngine);
-		}
+		const img = view.pointerToImage(e);
+		const engine = move.ensureEngine();
+		if (!engine) return;
 		// Refresh the handle geometry before hit-testing. The engine is
 		// authoritative while a floating selection is being transformed.
-		a.syncTransformUi();
-		const handle = a.transformHandleAt(img);
+		move.sync();
+		const handle = move.handleAt(img);
 		logTransformDebug('canvas.pointerdown', {
 			pointer: img,
 			handle,
-			floating: moveEngine.floating,
-			transform: moveEngine.transformState
+			floating: engine.floating,
+			transform: engine.transformState
 		});
-		const now = performance.now();
-		if (handle === 'pivot' && a.getLastTransformClick().handle === 'pivot' && now - a.getLastTransformClick().time < 400) {
-			a.resetPivotToCenter();
-			a.setLastTransformClick({ handle: null, time: 0 });
+		if (move.doubleClickedPivot(handle)) return;
+		if (engine.floating) {
+			move.startDrag(e, img, handle);
 			return;
 		}
-		a.setLastTransformClick({ handle, time: now });
-		if (moveEngine.floating) {
-			if (handle) a.beginTransformDrag(e, img, handle);
-			else a.startMoveDrag(e, img);
-			return;
-		}
-		const mdoc = documentRegistry.active;
-		if (!mdoc) return;
 		// Nothing selected: move the whole layer (Paint.NET) — select all, lift.
-		if (!mdoc.selection.active && !selectAll()) return;
-		if (moveEngine.begin() === 'ok') a.beginTransformDrag(e, img, handle ?? 'move');
+		if (!documentRegistry.active?.selection.active && !selectAll()) return;
+		if (engine.begin() === 'ok') move.startDrag(e, img, handle ?? 'move');
 		return;
 	}
 	// Move-Selection tool: drags the SELECTION (mask + outline), NOT the
@@ -268,28 +150,16 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			showNotice(m.draw_a_selection_first());
 			return;
 		}
-		if (!a.moveSelEngine()) {
-			const code = toolCodeOrLoad();
-			if (!code) return;
-			a.setMoveSelEngine(new code.MoveSelectionEngine(getEditorRenderer()));
-		}
-		const moveSelEngine = a.moveSelEngine()!;
-		const img = a.toImage(e);
+		const engine = move.ensureSelectionEngine();
+		if (!engine) return;
+		const img = view.pointerToImage(e);
 		// A pixels float cannot survive a selection drag — reset it first.
 		finishFloatingMove();
-		if (moveSelEngine.begin(img)) {
-			a.syncTransformUi();
-			const handle = a.transformHandleAt(img);
-			logTransformDebug('canvas.selectionPointerdown', {
-				pointer: img,
-				handle,
-				transform: moveSelEngine.transformState
-			});
-			a.setTransformHandle(handle);
-			if (handle) moveSelEngine.beginTransform(handle, img);
-			a.setMovingSelection(true);
-			a.setMoveSelPointerId(e.pointerId);
-			a.capture(e);
+		if (engine.begin(img)) {
+			move.sync();
+			const handle = move.handleAt(img);
+			logTransformDebug('canvas.selectionPointerdown', { pointer: img, handle, transform: engine.transformState });
+			move.startSelectionDrag(e, img, handle);
 		} else {
 			// No usable selection (e.g. mask surface is missing): drop it.
 			deselect();
@@ -298,7 +168,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	}
 	// Any other tool/action first drops a floating selection (Paint.NET
 	// behaviour): the content is stamped at its current position.
-	if (a.moveEngine()?.floating) a.moveEngine()!.drop();
+	if (move.floating) move.engine!.drop();
 	// Paint with the LEFT button in the foreground colour and with the RIGHT
 	// button in the background colour (Paint.NET behaviour). Right-button
 	// painting also suppresses the context menu (preventDefault + the
@@ -308,7 +178,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		// into the foreground slot, right click into the background slot.
 		if (e.button !== 0 && e.button !== 2) return;
 		e.preventDefault();
-		const img = a.toImage(e);
+		const img = view.pointerToImage(e);
 		const doc = documentRegistry.active;
 		if (!doc || img.x < 0 || img.y < 0 || img.x >= doc.width || img.y >= doc.height) {
 			showNotice(m.outside_canvas());
@@ -350,7 +220,7 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		e.preventDefault();
 		const code = toolCodeOrLoad();
 		if (!code) return;
-		const img = a.toImage(e);
+		const img = view.pointerToImage(e);
 		const result = code.applyFill(img.x, img.y, e.button === 2 ? get(backgroundColor) : get(foregroundColor));
 		if (result === 'out-of-bounds') showNotice(m.outside_canvas());
 		else if (result === 'outside-selection') showNotice(m.outside_the_selection(), 'error');
@@ -364,8 +234,8 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// button always subtracts).
 	if (tool === 'wand' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		const img = a.toImage(e);
-		const selMode = e.button === 2 || e.altKey ? 'subtract' : e.ctrlKey || e.shiftKey ? 'add' : get(selectionMode);
+		const img = view.pointerToImage(e);
+		const selMode = selectionModeFor(e);
 		const code = toolCodeOrLoad();
 		if (!code) return;
 		const result = code.applyWandSelection(img.x, img.y, selMode);
@@ -379,60 +249,29 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 	// rasterises. Right-button drag swaps outline/fill colours.
 	if (tool === 'shape' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		const img = a.toImage(e);
-		a.setShapeDraft({ startX: img.x, startY: img.y, curX: img.x, curY: img.y, swap: e.button === 2 });
-		a.setShapePointerId(e.pointerId);
-		a.capture(e);
+		const img = view.pointerToImage(e);
+		tools.shape.start(e, img);
+		view.capturePointer(e);
 		return;
 	}
 	// Line tool: a drag draws straight (controls follow); release keeps 4
 	// editable nubs. A click elsewhere commits the open line first.
 	if (tool === 'line' && (e.button === 0 || e.button === 2)) {
-		if (e.target instanceof HTMLElement && e.target.closest('.line-nub')) return;
 		e.preventDefault();
-		const doc = documentRegistry.active;
-		if (!doc) return;
-		const sp = a.toScreen(e);
-		// Forgiving grab: landing near a nub drags it instead of committing +
-		// restarting (easy to miss the 1xpx nub).
-		if (a.lineDraft() && !a.lineDrawing()) {
-			const pts = [0, 1, 2, 3].map((i) => a.lineNubPoint(i));
-			let best = -1;
-			let bestDist = 14;
-			for (let idx = 0; idx < pts.length; idx++) {
-				const d = Math.hypot(sp.x - pts[idx].x, sp.y - pts[idx].y);
-				if (d <= bestDist) {
-					bestDist = d;
-					best = idx;
-				}
-			}
-			if (best >= 0) {
-				a.setLineNubDrag(best as 0 | 1 | 2 | 3);
-				a.setLinePointerId(e.pointerId);
-				a.capture(e);
-				console.info('[line]', `grab nub ${best} near canvas`);
-				return;
-			}
-		}
-		if (a.lineDraft()) a.finishLineDraft();
-		const img = a.toImage(e);
-		const pt = { x: img.x, y: img.y };
-		a.setLineDraft({ p0: pt, p1: { ...pt }, p2: { ...pt }, p3: { ...pt }, swap: e.button === 2, drawing: true });
-		a.setLinePointerId(e.pointerId);
-		a.capture(e);
+		if (!documentRegistry.active) return;
+		if (tools.line.grabNear(e)) return;
+		if (tools.line.draft) tools.line.finish();
+		tools.line.start(e, view.pointerToImage(e));
 		return;
 	}
 	// Clone stamp: Alt+click sets the source anchor, otherwise a stroke stamps
 	// the source with an aligned offset.
 	if (tool === 'clone-stamp' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		if (!a.cloneEngine()) {
-			const code = toolCodeOrLoad();
-			if (!code) return;
-			a.setCloneEngine(new code.CloneEngine(getEditorRenderer()));
-		}
-		const cloneEngine = a.cloneEngine()!;
-		const img = a.toImage(e);
+		const code = toolCodeOrLoad();
+		if (!code) return;
+		const cloneEngine = (tools.clone.engine ??= new code.CloneEngine(getEditorRenderer()));
+		const img = view.pointerToImage(e);
 		const mode = get(cloneMode);
 		const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
 		const setSourceAt = (p: Point) => {
@@ -485,32 +324,25 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 		if (touch && mode !== 'spot') {
 			// Holding still on a touch screen re-sets the source instead of
 			// painting (the dab already placed is discarded).
-			const pointerId = e.pointerId;
 			armLongPress(e, () => {
-				cloneEngine.cancel();
+				tools.clone.cancel();
 				cloneStrokeOffset.set(null);
-				a.setCloning(false);
-				a.setClonePointerId(-1);
-				a.release(pointerId);
+				view.releasePointer(e);
 				setSourceAt(img);
 			});
 		}
-		a.setCloning(true);
-		a.setClonePointerId(e.pointerId);
-		a.capture(e);
+		tools.clone.start(e);
+		view.capturePointer(e);
 		return;
 	}
 	// Recolor brush (Paint.NET): left button turns the background colour into
 	// the foreground colour, right button the other way round; alpha kept.
 	if (tool === 'recolor' && (e.button === 0 || e.button === 2)) {
 		e.preventDefault();
-		if (!a.recolorEngine()) {
-			const code = toolCodeOrLoad();
-			if (!code) return;
-			a.setRecolorEngine(new code.RecolorEngine(getEditorRenderer()));
-		}
-		const recolorEngine = a.recolorEngine()!;
-		const img = a.toImage(e);
+		const code = toolCodeOrLoad();
+		if (!code) return;
+		const recolorEngine = (tools.recolor.engine ??= new code.RecolorEngine(getEditorRenderer()));
+		const img = view.pointerToImage(e);
 		const started = recolorEngine.begin(
 			{
 				size: get(recolorSize),
@@ -524,40 +356,19 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			img
 		);
 		if (!started) return;
-		a.setRecoloring(true);
-		a.setRecolorPointerId(e.pointerId);
-		a.capture(e);
+		tools.recolor.start(e);
+		view.capturePointer(e);
 		return;
 	}
 	// Gradient tool: a drag draws the gradient line; release keeps 2 draggable
 	// end nubs (the line itself is not drawn). A click elsewhere commits the
 	// open gradient first.
 	if (tool === 'gradient' && (e.button === 0 || e.button === 2)) {
-		if (e.target instanceof HTMLElement && e.target.closest('.gradient-nub')) return;
 		e.preventDefault();
-		const doc = documentRegistry.active;
-		if (!doc) return;
-		const sp = a.toScreen(e);
-		// Forgiving grab: landing near an end drags it instead of committing +
-		// restarting (easy to miss the 1xpx nub).
-		if (a.gradientDraft() && !a.gradientDrawing()) {
-			const p0 = a.gradientEndPoint(0);
-			const p1 = a.gradientEndPoint(1);
-			const d0 = Math.hypot(sp.x - p0.x, sp.y - p0.y);
-			const d1 = Math.hypot(sp.x - p1.x, sp.y - p1.y);
-			if (Math.min(d0, d1) <= 14) {
-				a.setGradientNubDrag(d0 <= d1 ? 0 : 1);
-				a.setGradientPointerId(e.pointerId);
-				a.capture(e);
-				console.info('[gradient]', `grab end ${d0 <= d1 ? 0 : 1} near canvas`);
-				return;
-			}
-		}
-		if (a.gradientDraft()) a.finishGradientDraft();
-		const img = a.toImage(e);
-		a.setGradientDraft({ x0: img.x, y0: img.y, x1: img.x, y1: img.y, swap: e.button === 2, drawing: true });
-		a.setGradientPointerId(e.pointerId);
-		a.capture(e);
+		if (!documentRegistry.active) return;
+		if (tools.gradient.grabNear(e)) return;
+		if (tools.gradient.draft) tools.gradient.finish();
+		tools.gradient.start(e, view.pointerToImage(e));
 		return;
 	}
 	if ((e.button === 0 || e.button === 2) && PAINT_TOOLS.has(tool) && hasDoc) {
@@ -570,12 +381,12 @@ export function handlePointerDown(e: PointerEvent, a: PointerDownApi): void {
 			openDialog('rasterizeConfirm', {
 				onConfirm: () => {
 					convertTextToRaster(activeLayer.id);
-					startPaintStroke(a, e, tool);
+					startPaintStroke(tools, e, tool);
 				}
 			});
 			return;
 		}
-		startPaintStroke(a, e, tool);
+		startPaintStroke(tools, e, tool);
 	}
 }
 
@@ -586,7 +397,8 @@ let paintEngine: BrushEngine | null = null;
 let toneWarpEngine: ToneWarpEngine | null = null;
 let smartEraserEngine: SmartEraserEngine | null = null;
 
-function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): void {
+function startPaintStroke(tools: CanvasTools, e: PointerEvent, tool: string): void {
+	const { view, brush } = tools;
 	const code = toolCodeOrLoad();
 	if (!code) return;
 	// Smart eraser (background eraser with a Random Walker at the edges): a
@@ -602,22 +414,20 @@ function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): voi
 				spacingRatio: get(brushSpacing) / 100,
 				tolerance: get(eraserTolerance)
 			},
-			a.toImage(e)
+			view.pointerToImage(e)
 		);
 		if (!started) return;
-		a.setBrushEngine(smartEraserEngine as unknown as BrushEngine);
-		a.setPainting(true);
-		a.setPaintPointerId(e.pointerId);
-		a.capture(e);
+		brush.engine = smartEraserEngine;
+		brush.start(e);
+		view.capturePointer(e);
 		return;
 	}
 	const mode = tool === 'brush' ? get(brushMode) : 'paint';
 	if (mode !== 'paint') {
 		toneWarpEngine ??= new code.ToneWarpEngine(getEditorRenderer());
-		a.setBrushEngine(toneWarpEngine as unknown as BrushEngine);
-		a.setPainting(true);
-		a.setPaintPointerId(e.pointerId);
-		a.capture(e);
+		brush.engine = toneWarpEngine;
+		brush.start(e);
+		view.capturePointer(e);
 		const exposure = get(brushExposure);
 		toneWarpEngine.begin(
 			{
@@ -634,23 +444,19 @@ function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): voi
 				blend: get(brushExposureBlend),
 				warpMode: get(brushWarpMode)
 			},
-			a.toImage(e)
+			view.pointerToImage(e)
 		);
 		return;
 	}
-	if (!a.brushEngine() || a.brushEngine() !== paintEngine) {
-		paintEngine ??= new code.BrushEngine(getEditorRenderer());
-		a.setBrushEngine(paintEngine);
-	}
-	a.setPainting(true);
-	a.setPaintPointerId(e.pointerId);
-	a.capture(e);
-	const engine = a.brushEngine()!;
-	const img = a.toImage(e);
+	paintEngine ??= new code.BrushEngine(getEditorRenderer());
+	brush.engine = paintEngine;
+	brush.start(e);
+	view.capturePointer(e);
+	const img = view.pointerToImage(e);
 	const isPencilStroke = tool === 'pencil';
 	const kind = KIND[tool] ?? 'brush';
 	const color = e.button === 2 ? get(backgroundColor) : get(foregroundColor);
-	engine.begin(
+	paintEngine.begin(
 		isPencilStroke
 			? {
 					kind: 'pencil',
@@ -674,14 +480,6 @@ function startPaintStroke(a: PointerDownApi, e: PointerEvent, tool: string): voi
 	);
 }
 
-function clampImage(p: Point): Point {
-	const doc = documentRegistry.active;
-	if (!doc) return p;
-	return {
-		x: Math.max(0, Math.min(doc.width, p.x)),
-		y: Math.max(0, Math.min(doc.height, p.y))
-	};
-}
 /** Long press (touch): `onHold` after 500 ms without moving more than a
  * few px; `onShort` (optional) when the finger lifts before that. */
 function armLongPress(e: PointerEvent, onHold: () => void, onShort?: () => void): void {

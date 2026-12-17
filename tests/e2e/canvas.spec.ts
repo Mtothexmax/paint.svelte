@@ -400,7 +400,7 @@ test('fingers: one paints, two zoom without painting', async ({ app }) => {
 	expect((await note('finger stroke after the pinch')).print).not.toBe(painted.print);
 	// While an effect's window shows its preview, one finger moves the view.
 	await app.evaluate(async () => (await window.kit.lib('services/commandRegistry.ts')).commands.run('effects.gaussianBlur'));
-	await app.waitForTimeout(300);
+	await expect.poll(() => app.evaluate(() => (window as any).renderer.hasActiveLayerFilterPreview())).toBe(true);
 	await touch('touchStart', [20, 20]);
 	await touch('touchMove', [50, 40]);
 	await touch('touchEnd');
