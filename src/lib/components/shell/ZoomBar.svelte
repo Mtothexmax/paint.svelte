@@ -7,6 +7,7 @@
 	import { zoomTo, fitView } from '../../render/Viewport';
 	import { documentRegistry } from '../../core/document/registry';
 	import { statusBar } from '../../state/ui';
+	import { keymapVersion, withKeys } from '../../services/keymap';
 	import { documents } from '../../state/documents';
 	import { ZOOM_MIN, ZOOM_MAX } from '../../core/limits';
 
@@ -94,8 +95,8 @@
 </script>
 
 <div class="zoombar" aria-label="Zoom">
-	<button type="button" class="zb-btn" title="Fit to Window (Ctrl+0)" disabled={!hasDoc} onclick={fitWindow}>⛶</button>
-	<button type="button" class="zb-btn" title="Zoom Out (Ctrl+-)" disabled={!hasDoc} onclick={() => applyZoom(zoomPct / 1.2)}>−</button>
+	<button type="button" class="zb-btn" title={withKeys('Fit to Window', 'view.fitWindow', $keymapVersion)} disabled={!hasDoc} onclick={fitWindow}>⛶</button>
+	<button type="button" class="zb-btn" title={withKeys('Zoom Out', 'view.zoomOut', $keymapVersion)} disabled={!hasDoc} onclick={() => applyZoom(zoomPct / 1.2)}>−</button>
 	<input
 		type="range"
 		class="zb-slider"
@@ -112,7 +113,7 @@
 		ondblclick={onClick}
 		onkeydown={onSliderKey}
 	/>
-	<button type="button" class="zb-btn" title="Zoom In (Ctrl+=)" disabled={!hasDoc} onclick={() => applyZoom(zoomPct * 1.2)}>+</button>
+	<button type="button" class="zb-btn" title={withKeys('Zoom In', 'view.zoomIn', $keymapVersion)} disabled={!hasDoc} onclick={() => applyZoom(zoomPct * 1.2)}>+</button>
 	<button
 		type="button"
 		class="zb-btn zb-pct"

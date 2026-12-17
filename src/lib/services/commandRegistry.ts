@@ -4,7 +4,7 @@
 export interface CommandDef {
 	id: string;
 	label: string;
-	/** Human display shortcut, e.g. "Ctrl+S". */
+	/** Default keys, e.g. "Ctrl+S" (changeable, see keymap.ts). */
 	shortcut?: string;
 	/** Further key combos that run the command (not shown in menus). */
 	altShortcuts?: string[];
@@ -56,8 +56,12 @@ class CommandRegistry {
 		return this.map.get(id)?.label ?? id;
 	}
 
+	/** Set by the keymap: the keys now in force (the user can change them). */
+	shortcutSource: (def: CommandDef) => string | undefined = (def) => def.shortcut;
+
 	shortcut(id: string): string | undefined {
-		return this.map.get(id)?.shortcut;
+		const def = this.map.get(id);
+		return def && this.shortcutSource(def);
 	}
 
 	/** Runs a command; returns false when it is disabled/unknown. */

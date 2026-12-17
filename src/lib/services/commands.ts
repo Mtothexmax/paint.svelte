@@ -1,7 +1,9 @@
 // Layer: services. Registers the built-in Slice 1 commands (File/View).
 
 import { documentRegistry } from '../core/document/registry';
-import { statusBar, showNotice } from '../state/ui';
+import { cycleBrushSize, foregroundColor, showNotice, statusBar } from '../state/ui';
+import { pickTool, TOOLS } from '../state/tools';
+import './keymap';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { fitView, zoomTo } from '../render/Viewport';
 import { commands } from './commandRegistry';
@@ -25,7 +27,7 @@ import { addLayer, deleteLayer, duplicateLayer, flattenImage, flipLayer, mergeDo
 import { importLayersFromPicker } from './importService';
 import { isDesktopApp } from '../platform/desktopFiles';
 import { layoutMode, setLayoutMode } from '../state/mobile';
-import { deleteSelection, deselect, invertSelection, selectAll } from './selectionService';
+import { deleteSelection, deselect, fillSelection, invertSelection, selectAll } from './selectionService';
 import { discardFloatingMove, finishFloatingMove, isFloatStep, moveTransformFloating } from '../state/moveTransform';
 import { copySelection, cutSelection, copyImage, pasteFromClipboard } from './clipboardService';
 import { invertColorsScoped, autoLevelScoped, blackAndWhiteScoped, sepiaScoped, invertAlphaScoped } from '../render/effects';
@@ -176,6 +178,8 @@ export function registerBuiltinCommands(): void {
 			id: 'view.zoomIn',
 			label: 'Zoom In',
 			shortcut: 'Ctrl+=',
+			// Where "=" needs Shift (German keyboards), and the number pad.
+			altShortcuts: ['Ctrl++'],
 			run: () =>
 				applyViewCommand((v, vw, vh) => zoomTo(v, { x: vw / 2, y: vh / 2 }, v.zoom * 1.2)),
 			isEnabled: hasDoc
@@ -256,7 +260,7 @@ export function registerBuiltinCommands(): void {
 		{
 			id: 'edit.undo',
 			label: 'Undo',
-			// Ctrl+Z is handled directly in EditorCanvas (layout-robust).
+			shortcut: 'Ctrl+Z',
 			run: () => {
 				const doc = documentRegistry.active;
 				if (!doc) return;
@@ -274,7 +278,8 @@ export function registerBuiltinCommands(): void {
 		{
 			id: 'edit.redo',
 			label: 'Redo',
-			// Ctrl+Y / Ctrl+Shift+Z handled directly in EditorCanvas.
+			shortcut: 'Ctrl+Y',
+			altShortcuts: ['Ctrl+Shift+Z'],
 			run: () => {
 				const doc = documentRegistry.active;
 				if (!doc) return;
@@ -292,8 +297,6 @@ export function registerBuiltinCommands(): void {
 			id: 'edit.selectAll',
 			label: 'Select All',
 			shortcut: 'Ctrl+A',
-			// Ctrl+A is handled directly in EditorCanvas (capture phase +
-			// stopPropagation, so the shortcut service never double-fires).
 			run: () => {
 				selectAll();
 			},
@@ -323,6 +326,15 @@ export function registerBuiltinCommands(): void {
 				deleteSelection();
 			},
 			isEnabled: () => !!documentRegistry.active?.selection.active
+		},
+		{
+			id: 'edit.fillForeground',
+			label: 'Fill with Primary Color',
+			shortcut: 'Backspace',
+			run: () => {
+				fillSelection(get(foregroundColor));
+			},
+			isEnabled: hasDoc
 		},
 		{
 			id: 'edit.updateSelection',
@@ -400,9 +412,6 @@ export function registerBuiltinCommands(): void {
 			id: 'edit.copy',
 			label: 'Copy',
 			shortcut: 'Ctrl+C',
-			// Ctrl+C/X/V are handled directly in EditorCanvas (capture phase +
-			// stopPropagation, like Ctrl+Z/A/D), so the shortcut service never
-			// double-fires.
 			run: () => {
 				copySelection();
 			},
@@ -420,6 +429,7 @@ export function registerBuiltinCommands(): void {
 		{
 			id: 'edit.paste',
 			label: 'Paste',
+			// Ctrl+V itself is left to the browser (components/canvas/keyboard.ts).
 			shortcut: 'Ctrl+V',
 			run: () => void pasteFromClipboard('layer'),
 			isEnabled: hasDoc
@@ -437,6 +447,17 @@ export function registerBuiltinCommands(): void {
 			shortcut: 'Ctrl+Alt+V',
 			run: () => void pasteIntoNewImage()
 		}
+	]);
+
+	commands.registerMany([
+		...TOOLS.map((tool) => ({
+			id: `tools.${tool.id}`,
+			label: tool.label,
+			shortcut: tool.id === 'brush' ? 'B' : undefined,
+			run: () => pickTool(tool.id)
+		})),
+		{ id: 'tools.brushSmaller', label: 'Smaller Brush', shortcut: '[', run: () => cycleBrushSize(-1) },
+		{ id: 'tools.brushLarger', label: 'Larger Brush', shortcut: ']', run: () => cycleBrushSize(1) }
 	]);
 
 	const turns: [string, string, ImageTurn][] = [

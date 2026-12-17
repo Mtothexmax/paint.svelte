@@ -1,9 +1,10 @@
 <script lang="ts">
 	// Layer: components. File ▸ Settings: tabs down the left side —
-	// General (layout, checkerboard), Plugins, Privacy (the privacy policy) and
+	// General (layout, checkerboard), Shortcuts, Plugins, Privacy (the privacy policy) and
 	// About (version, links, licence).
 	import { base } from '$app/paths';
 	import MovableDialog from '../common/MovableDialog.svelte';
+	import ShortcutSettings from './ShortcutSettings.svelte';
 	import PluginSettings from './PluginSettings.svelte';
 	import SegButton from '../common/SegButton.svelte';
 	import { closeDialog } from '../../services/dialogService';
@@ -14,9 +15,10 @@
 	import { isDesktopApp } from '../../platform/desktopFiles';
 	import favicon from '$lib/assets/favicon.svg';
 
-	type Tab = 'general' | 'plugins' | 'privacy' | 'about';
+	type Tab = 'general' | 'shortcuts' | 'plugins' | 'privacy' | 'about';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'general', label: 'General' },
+		{ id: 'shortcuts', label: 'Shortcuts' },
 		{ id: 'plugins', label: 'Plugins' },
 		{ id: 'privacy', label: 'Privacy' },
 		{ id: 'about', label: 'About' }
@@ -65,6 +67,8 @@
 					<SegButton on={$checkerTheme === 'dark'} onclick={() => setChecker('dark')} label="Dark" />
 					<SegButton on={$checkerTheme === 'bright'} onclick={() => setChecker('bright')} label="Bright" />
 				</div>
+			{:else if tab === 'shortcuts'}
+				<ShortcutSettings />
 			{:else if tab === 'plugins'}
 				<PluginSettings />
 			{:else if tab === 'privacy'}

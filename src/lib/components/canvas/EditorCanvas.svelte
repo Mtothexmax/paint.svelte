@@ -99,6 +99,7 @@
 	import PixelGrid from './PixelGrid.svelte';
 	import { pixelGrid } from '../../state/view';
 	import { pluginHandles } from '../../state/pluginHandles';
+	import { commandForEvent } from '../../services/keymap';
 	import { handleKeyDown, handleKeyUp, isTextTarget, type KeyApi } from './keyboard';
 	import {
 		handleEndPointer,
@@ -1478,7 +1479,6 @@ let zoomRightHeld = $state(false);
 		finishLineDraft,
 		finishGradientDraft,
 		dropMove: dropMoveTransform,
-		cancelMove: cancelMoveTransform,
 		cancelMoveSelection: () => {
 			moveSelEngine?.cancel();
 			movingSelection = false;
@@ -2288,7 +2288,7 @@ function onPointerDown(e: PointerEvent) {
 	function watchNativePaste(e: KeyboardEvent): void {
 		if (!isDesktopApp() || e.defaultPrevented) return;
 		const isPaste =
-			((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v') ||
+			((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'v' && commandForEvent(e)?.id === 'edit.paste') ||
 			(e.shiftKey && e.key === 'Insert');
 		if (!isPaste || isTextTarget(e.target) || get(dialog).kind) return;
 		// The keyboard handler pasted the internal clipboard itself.

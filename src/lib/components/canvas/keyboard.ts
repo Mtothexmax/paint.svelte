@@ -1,28 +1,19 @@
 // Layer: components -> keyboard handling for the canvas. Pure functions over a
 // caller-supplied API object (the component provides closures over its reactive
-// state). The shortcuts are a data-driven table; guards encode priority.
-import { isFloatStep } from '../../state/moveTransform';
+// state). Only keys with a fixed job on the canvas; every other key runs the
+// command it belongs to (services/shortcutService.ts).
 import { get } from 'svelte/store';
 import { documentRegistry } from '../../core/document/registry';
-import { commands } from '../../services/commandRegistry';
+import { commandForEvent } from '../../services/keymap';
 import { dialog } from '../../services/dialogService';
-import { activeToolId, foregroundColor } from '../../state/ui';
 import {
-	copySelection,
-	cutSelection,
 	hasClipboardImage,
 	pasteAsNewLayer,
 	setNextPasteTarget,
 	systemClipboardHasImage
 } from '../../services/clipboardService';
 import { focusPasteCatcher, isPasteCatcher } from './pasteCatcher';
-import {
-	deleteSelection,
-	deselect,
-	fillSelection,
-	invertSelection,
-	selectAll
-} from '../../services/selectionService';
+import { deselect } from '../../services/selectionService';
 
 /** State + action surface the key handlers run against (the component supplies
  * closures over its reactive state). */
@@ -46,12 +37,10 @@ export interface KeyApi {
 	cancelPolygon(): void;
 	cancelSelectDrag(): void;
 	dropMove(): void;
-	cancelMove(): void;
 	cancelMoveSelection(): void;
 	finishPolygon(): void;
 	finishLineDraft(): void;
 	finishGradientDraft(): void;
-	syncTransformUi(): void;
 	nudgeSelection(dx: number, dy: number): void;
 }
 
@@ -112,66 +101,51 @@ function escapeKey(a: KeyApi): void {
 	if (documentRegistry.active?.selection.active) deselect();
 }
 
-const CTRL_SHORTCUTS: Record<string, (e: KeyboardEvent, a: KeyApi) => boolean> = {
-	z: (e) => {
-		const doc = documentRegistry.active!;
-		if (e.shiftKey) doc.history.redo();
-		else doc.history.undo();
-		documentRegistry.notifyChange(doc);
+/**
+ * Paste. The OS clipboard always wins, so Ctrl+V is normally left alone and
+ * the browser's own 'paste' event does the work (that is the only way to get
+ * an image out of Paint.NET / a screenshot). The internal copy is only used
+ * when it could NOT be mirrored to the system clipboard — otherwise a stale
+ * in-app copy would shadow the real thing.
+ *
+ * The browser does that for its own keys only; on any other keys Paste runs
+ * as a normal command. Returns whether the event is dealt with.
+ */
+function pasteKey(e: KeyboardEvent): boolean {
+	const key = e.key.toLowerCase();
+	const native = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === 'v';
+	const insert = e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Insert';
+	const command = commandForEvent(e)?.id;
+	if (!insert && !(native && command === 'edit.paste')) {
+		// Ctrl+V has another job now, or none: no paste event either.
+		if (native && !command) e.preventDefault();
+		return false;
+	}
+	// One key press, one paste: the shortcut service must not paste again.
+	e.stopPropagation();
+	// Holding the keys down must paste ONCE, not on every key repeat
+	// (cancelling the keydown also cancels the browser's paste).
+	if (e.repeat) {
+		e.preventDefault();
 		return true;
-	},
-	y: () => {
-		const doc = documentRegistry.active!;
-		doc.history.redo();
-		documentRegistry.notifyChange(doc);
-		return true;
-	},
-	a: (_e, a) => {
-		selectAll();
-		a.syncTransformUi();
-		return true;
-	},
-	d: () => {
-		deselect();
-		return true;
-	},
-	i: (e) => {
-		if (e.shiftKey) commands.run('adjustments.invertColors');
-		else invertSelection();
-		return true;
-	},
-	c: (e) => (e.shiftKey ? false : (copySelection(), true)),
-	x: (e) => (e.shiftKey ? false : (cutSelection(), true)),
-	// Paste: the OS clipboard always wins, so Ctrl+V is normally left alone and
-	// the browser's own 'paste' event does the work (that is the only way to
-	// get an image out of Paint.NET / a screenshot). The internal clipboard is
-	// only used when our last copy could NOT be mirrored to the system
-	// clipboard — otherwise a stale in-app copy would shadow the real thing.
-	v: () => (systemClipboardHasImage() || !hasClipboardImage() ? false : (pasteAsNewLayer(), true))
-};
+	}
+	setNextPasteTarget('layer');
+	// Ctrl/⌘+V must land on an EDITABLE node or Chrome will not emit a 'paste'
+	// event for image content at all. Hand focus to the hidden catcher first —
+	// synchronously, so it is in place by the time the browser runs the paste
+	// command as the default action of this event.
+	focusPasteCatcher();
+	if (documentRegistry.active && !systemClipboardHasImage() && hasClipboardImage()) {
+		e.preventDefault();
+		pasteAsNewLayer();
+	}
+	return true;
+}
 
 export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 	const typing = isTextTarget(e.target);
 	const modal = !!get(dialog).kind;
-	// Ctrl/⌘+V (or Shift+Insert) must land on an EDITABLE node or Chrome will
-	// not emit a 'paste' event for image content at all. Hand focus to the
-	// hidden catcher first — synchronously, so it is in place by the time the
-	// browser runs the paste command as the default action of this event.
-	if (!typing && !modal && (e.ctrlKey || e.metaKey) && !e.altKey) {
-		const isV = e.key.toLowerCase() === 'v';
-		if (isV || (e.shiftKey && e.key === 'Insert')) {
-			// Holding the keys down must paste ONCE, not on every key repeat
-			// (cancelling the keydown also cancels the browser's paste).
-			if (e.repeat) {
-				e.preventDefault();
-				e.stopPropagation();
-				return;
-			}
-			// Ctrl+V floats into the active layer, Ctrl+Shift+V adds a layer.
-			setNextPasteTarget(isV && e.shiftKey ? 'newLayer' : 'layer');
-			focusPasteCatcher();
-		}
-	}
+	if (!typing && !modal && pasteKey(e)) return;
 	// Escape cancels an in-progress selection drag AND clears an active
 	// selection (Paint.NET behaviour). Guarded against typing inputs and open
 	// modal dialogs so it never steals Escape from them.
@@ -197,37 +171,12 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 		a.nudgeSelection(arrow[0] * step, arrow[1] * step);
 		return;
 	}
-	// Ctrl+C / X / A / D / I while pixels float: place them first (Pinta),
-	// then run the command on the result — so a copy after moving a pasted
-	// image copies it where it is NOW and remembers that spot for the next
-	// paste (instead of being swallowed by the guard below).
-	if (a.moveFloating() && !typing && !modal && (e.ctrlKey || e.metaKey) && !e.altKey) {
-		const key = e.key.toLowerCase();
-		if (key !== 'z' && key !== 'y' && key !== 'v' && CTRL_SHORTCUTS[key]) a.dropMove();
-	}
-	// While a floating selection exists the document is in a transient state —
-	// no other keyboard action may interleave. Escape and Enter drop it;
-	// everything else waits until the selection is dropped.
+	// Enter places floating pixels. All other keys run commands (shortcut
+	// service), which place or step back the float themselves as needed.
 	if (a.moveFloating()) {
 		if (e.key === 'Enter' && !typing && !modal) {
 			e.preventDefault();
 			a.dropMove();
-		}
-		// Undo / redo step through the transform's own history steps; undo
-		// past the first one puts the pixels back where they were.
-		const key = e.key.toLowerCase();
-		if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y') && !typing && !modal) {
-			e.preventDefault();
-			const doc = documentRegistry.active;
-			if (!doc) return;
-			if (key === 'y' || e.shiftKey) {
-				if (isFloatStep(doc.history.peekRedo())) doc.history.redo();
-			} else if (isFloatStep(doc.history.peekUndo())) {
-				doc.history.undo();
-			} else {
-				a.cancelMove();
-			}
-			documentRegistry.notifyChange(doc);
 		}
 		return;
 	}
@@ -249,57 +198,11 @@ export function handleKeyDown(e: KeyboardEvent, a: KeyApi): void {
 		a.finishGradientDraft();
 		return;
 	}
-	// Undo / Redo and the selection commands — handled here directly
-	// (layout-robust on every keyboard) so a brush stroke can always be
-	// reverted with Ctrl+Z / Ctrl+Y and selections via Ctrl+A/D/I. The
-	// stopPropagation below is required: the commands also carry shortcut
-	// strings for the menu, and without it the global shortcut service would
-	// run them a second time.
-	if (!typing && (e.ctrlKey || e.metaKey) && !e.altKey && !modal && documentRegistry.active) {
-		const handled = CTRL_SHORTCUTS[e.key.toLowerCase()]?.(e, a);
-		if (handled) {
-			e.preventDefault();
-			e.stopPropagation();
-			return;
-		}
-	}
-	// Delete erases the selection content on the active layer (no modifiers;
-	// guarded against typing in inputs and open dialogs).
-	if (!typing && !modal && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Delete') {
-		if (documentRegistry.active?.selection.active) {
-			e.preventDefault();
-			e.stopPropagation();
-			deleteSelection();
-			return;
-		}
-	}
-	// Backspace fills the active layer (or the current selection, when one
-	// exists) with the foreground colour.
-	if (!typing && !modal && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Backspace') {
-		e.preventDefault();
-		e.stopPropagation();
-		fillSelection(get(foregroundColor));
-		return;
-	}
-	// Single-key tool shortcuts (Paint.NET style): B = brush.
-	if (!typing && !modal && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
-		const tool = TOOL_KEYS[e.key.toLowerCase()];
-		if (tool) {
-			e.preventDefault();
-			activeToolId.set(tool);
-			return;
-		}
-	}
 	if (e.code === 'Space' && !typing) {
 		a.setSpaceHeld(true);
 		e.preventDefault();
 	}
 }
-
-/** Letter → tool id for the single-key tool shortcuts. */
-const TOOL_KEYS: Record<string, string> = {
-	b: 'brush'
-};
 
 export function handleKeyUp(e: KeyboardEvent, a: KeyApi): void {
 	if (e.code === 'Space') a.setSpaceHeld(false);
