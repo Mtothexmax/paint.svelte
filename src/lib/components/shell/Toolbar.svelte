@@ -5,34 +5,38 @@
 	// tools. Missing Paint.NET tools (Zoom, Pan, Clone Stamp, Recolor, Line/Curve)
 	// are present as placeholders so the visual layout stays in sync; they switch
 	// the active tool but no behaviour is wired up yet.
-	import paintbrushSvg from '@fluentui-emoji/svg/icons/flat/paintbrush.svg';
-	import bucketSvg from '@fluentui-emoji/svg/icons/flat/bucket.svg';
-	import wandSvg from '@fluentui-emoji/svg/icons/flat/magic-wand.svg';
-	import ShapesIcon from '../../assets/Shapes.svg';
-	import moveSvg from '../../assets/MoveSelectedPixels.svg';
-	import moveSelectionIcon from '../../assets/MoveSelection.svg';
-	import lassoIcon from '../../assets/lasso.svg';
-	import CloneBrushIcon from '../../assets/CloneBrush.svg';
-	import RecolorIcon from '../../assets/ColorTransfer.svg';
-	import ColorPickerIcon from '../../assets/ColorPicker.svg';
-	import GradientFillIcon from '../../assets/GradientFill.svg';
-	import EraserIcon from '../../assets/Eraser.svg';
-	import TextIcon from '../../assets/Text.svg';
-	import zoomSvg from '@fluentui-emoji/svg/icons/flat/magnifying-glass-tilted-left.svg';
-	import pencilSvg from '@fluentui-emoji/svg/icons/flat/pencil.svg';
-	import panSvg from '@fluentui-emoji/svg/icons/flat/hand-with-fingers-splayed-default.svg';
-	import curlySvg from '../../assets/Line.svg';
+	// Redrawn after the paint.js icon pack (see assets/tools/LICENSE.txt).
+	import selectRectIcon from '../../assets/tools/select-rect.svg';
+	import movePixelsIcon from '../../assets/tools/move-pixels.svg';
+	import lassoIcon from '../../assets/tools/lasso.svg';
+	import moveSelectionIcon from '../../assets/tools/move-selection.svg';
+	import selectEllipseIcon from '../../assets/tools/select-ellipse.svg';
+	import zoomIcon from '../../assets/tools/zoom.svg';
+	import wandIcon from '../../assets/tools/wand.svg';
+	import panIcon from '../../assets/tools/pan.svg';
+	import bucketIcon from '../../assets/tools/bucket.svg';
+	import gradientIcon from '../../assets/tools/gradient.svg';
+	import brushIcon from '../../assets/tools/brush.svg';
+	import eraserIcon from '../../assets/tools/eraser.svg';
+	import pencilIcon from '../../assets/tools/pencil.svg';
+	import eyedropperIcon from '../../assets/tools/eyedropper.svg';
+	import cloneStampIcon from '../../assets/tools/clone-stamp.svg';
+	import recolorIcon from '../../assets/tools/recolor.svg';
+	import textIcon from '../../assets/tools/text.svg';
+	import lineIcon from '../../assets/tools/line.svg';
+	import shapeIcon from '../../assets/tools/shape.svg';
+	import shapeSquareIcon from '../../assets/tools/shape-square.svg';
 
 	import { get } from 'svelte/store';
 	import { activeToolId, lassoVariant, showNotice } from '../../state/ui';
 	import ToolbarColorPicker from './ToolbarColorPicker.svelte';
-	import SelectRectIcon from '../../assets/SelectRect.svg';
-	import SelectEllipseIcon from '../../assets/SelectEllipse.svg';
 
 	interface ToolConfig {
 		id: string;
 		label: string;
 		src?: string;
+		/** Icon for the phone layout, where the wide button is one narrow column. */
+		rowSrc?: string;
 		glyph?: string;
 		/** When true the tool is not implemented yet — clicking it just shows a notice. */
 		placeholder?: boolean;
@@ -44,34 +48,34 @@
 	// The 2-column CSS grid fills in this order so the layout falls out automatically.
 	const tools: ToolConfig[] = [
 		// Row 1
-		{ id: 'select-rect', label: 'Rectangle Select', src: SelectRectIcon },
-		{ id: 'move-pixels', label: 'Move Selected Pixels', src: moveSvg },
+		{ id: 'select-rect', label: 'Rectangle Select', src: selectRectIcon },
+		{ id: 'move-pixels', label: 'Move Selected Pixels', src: movePixelsIcon },
 		// Row 2
 		{ id: 'lasso', label: 'Lasso Select', src: lassoIcon },
 		{ id: 'move-selection', label: 'Move Selection', src: moveSelectionIcon },
 		// Row 3
-		{ id: 'select-ellipse', label: 'Ellipse Select', src: SelectEllipseIcon },
-		{ id: 'zoom', label: 'Zoom', src: zoomSvg },
+		{ id: 'select-ellipse', label: 'Ellipse Select', src: selectEllipseIcon },
+		{ id: 'zoom', label: 'Zoom', src: zoomIcon },
 		// Row 4
-		{ id: 'wand', label: 'Magic Wand', src: wandSvg },
-		{ id: 'pan', label: 'Pan', src: panSvg },
+		{ id: 'wand', label: 'Magic Wand', src: wandIcon },
+		{ id: 'pan', label: 'Pan', src: panIcon },
 		// Row 5
-		{ id: 'bucket', label: 'Paint Bucket', src: bucketSvg },
-		{ id: 'gradient', label: 'Gradient', src: GradientFillIcon },
+		{ id: 'bucket', label: 'Paint Bucket', src: bucketIcon },
+		{ id: 'gradient', label: 'Gradient', src: gradientIcon },
 		// Row 6
-		{ id: 'brush', label: 'Paintbrush', src: paintbrushSvg },
-		{ id: 'eraser', label: 'Eraser', src: EraserIcon },
+		{ id: 'brush', label: 'Paintbrush', src: brushIcon },
+		{ id: 'eraser', label: 'Eraser', src: eraserIcon },
 		// Row 7
-		{ id: 'pencil', label: 'Pencil', src: pencilSvg },
-		{ id: 'eyedropper', label: 'Color Picker', src: ColorPickerIcon },
+		{ id: 'pencil', label: 'Pencil', src: pencilIcon },
+		{ id: 'eyedropper', label: 'Color Picker', src: eyedropperIcon },
 		// Row 8
-		{ id: 'clone-stamp', label: 'Clone Stamp', src: CloneBrushIcon },
-		{ id: 'recolor', label: 'Recolor', src: RecolorIcon },
+		{ id: 'clone-stamp', label: 'Clone Stamp', src: cloneStampIcon },
+		{ id: 'recolor', label: 'Recolor', src: recolorIcon },
 		// Row 9
-		{ id: 'text', label: 'Text', src: TextIcon },
-		{ id: 'line', label: 'Line / Curve', src: curlySvg, placeholder: true },
+		{ id: 'text', label: 'Text', src: textIcon },
+		{ id: 'line', label: 'Line / Curve', src: lineIcon, placeholder: true },
 		// Row 10 (Shapes spans both columns, like Paint.NET).
-		{ id: 'shape', label: 'Shapes', src: ShapesIcon, wide: true }
+		{ id: 'shape', label: 'Shapes', src: shapeIcon, rowSrc: shapeSquareIcon, wide: true }
 	];
 
 	interface Props {
@@ -113,7 +117,7 @@
 				}}
 			>
 				{#if tool.src}
-					<img src={tool.src} alt={tool.label} class={tool.wide ? 'h-6 w-12' : 'h-6 w-6'} draggable="false" />
+					<img src={row && tool.rowSrc ? tool.rowSrc : tool.src} alt={tool.label} class={tool.wide ? 'h-6 w-12' : 'h-6 w-6'} draggable="false" />
 				{:else}
 					<span class="tool-glyph">{tool.glyph}</span>
 				{/if}

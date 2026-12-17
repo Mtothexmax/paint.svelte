@@ -84,6 +84,7 @@
 					<li><a href="https://github.com/Mtothexmax/paint.svelte/issues" target="_blank" rel="noopener">Report a problem</a></li>
 				</ul>
 				<p class="st-hint">Licensed under the MIT License.</p>
+				<p class="st-hint">Tool icons redrawn after paint.js, © LabyStudio, MIT License.</p>
 			{/if}
 		</section>
 	</div>

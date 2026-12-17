@@ -75,3 +75,5 @@ Built with [Svelte](https://svelte.dev) 5 / SvelteKit, [PixiJS](https://pixijs.c
 ## License
 
 [MIT](LICENSE)
+
+The tool icons are redrawn after the icon pack of [paint.js](https://github.com/LabyStudio/paintdotjs) (© LabyStudio, [MIT](src/lib/assets/tools/LICENSE.txt)).
