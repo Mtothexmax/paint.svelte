@@ -2,7 +2,7 @@
 	// Layer: components. Full color-picker mode — the shared ColorPicker
 	// wired to the foreground/background slot stores, plus the mode chrome
 	// (fg/bg segment, copy, Done, Esc).
-	import { get } from 'svelte/store';
+	import { untrack } from 'svelte';
 	import { rgbaToHex, type RGBA } from '../../core/color';
 	import ColorPicker from '../common/ColorPicker.svelte';
 	import ColorSwatchPair from '../common/ColorSwatchPair.svelte';
@@ -12,9 +12,11 @@
 		backgroundColor,
 		openColorPicker,
 		closeColorPicker,
+		swapColors,
 		type ColorTarget
 	} from '../../state/ui';
 	import { showNotice } from '../../state/ui';
+	import { isMobile } from '../../state/mobile';
 
 	const slotOf = (s: ColorTarget) => (s === 'fg' ? foregroundColor : backgroundColor);
 	const labelOf = (s: ColorTarget) => (s === 'fg' ? 'Foreground' : 'Background');
@@ -26,9 +28,10 @@
 	$effect(() => {
 		const target = $colorPicker?.target;
 		if (!target) return;
-		const c = get(slotOf(target));
-		if (c.r !== color.r || c.g !== color.g || c.b !== color.b || c.a !== color.a)
-			color = { ...c };
+		const c = target === 'fg' ? $foregroundColor : $backgroundColor; // also after a swap
+		untrack(() => {
+			if (c.r !== color.r || c.g !== color.g || c.b !== color.b || c.a !== color.a) color = { ...c };
+		});
 	});
 
 	function pushToSlot(c: RGBA) {
@@ -55,16 +58,24 @@
 	});
 </script>
 
-<div class="color-mode" oncontextmenu={(e) => e.preventDefault()}>
-	<div class="color-mode-head">
+{#snippet bar()}
+	<div class="color-mode-head" class:bottom={$isMobile}>
 		<!-- The same fg/bg pair as the tool bar: tap a square to edit it. -->
 		<ColorSwatchPair size={40} active={$colorPicker?.target ?? null} onpick={openColorPicker} />
+		<button class="mini-btn color-mode-swap" title="Swap colours (X)" aria-label="Swap colours" onclick={swapColors}>⇄</button>
 		<span class="color-mode-title">{labelOf($colorPicker?.target ?? 'fg')}</span>
 		<button class="mini-btn" title="Copy colour" onclick={copyCurrent}>⧉ Copy</button>
 		<button class="btn-primary color-mode-done" onclick={() => closeColorPicker()}>Done</button>
 	</div>
+{/snippet}
+
+<div class="color-mode" oncontextmenu={(e) => e.preventDefault()}>
+	{#if !$isMobile}{@render bar()}{/if}
 
 	{#if $colorPicker}
 		<ColorPicker bind:value={color} oninput={pushToSlot} />
 	{/if}
+
+	<!-- On a phone within reach of the thumb. -->
+	{#if $isMobile}{@render bar()}{/if}
 </div>

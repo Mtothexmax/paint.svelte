@@ -1093,6 +1093,10 @@ background-size: 6px 6px;
 	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.075) inset;
 	flex: 0 0 auto;
 }
+.color-mode-head.bottom {
+	border-bottom: 0;
+	border-top: 1px solid rgba(0, 0, 0, 0.55);
+}
 @container colormode (max-width: 640px) {
 	.color-mode-head {
 		gap: 10px;
@@ -1102,6 +1106,15 @@ background-size: 6px 6px;
 	.color-mode-done {
 		min-height: 40px;
 	}
+	.color-mode-head .color-mode-swap {
+		min-width: 40px;
+	}
+}
+.color-mode-head .color-mode-swap {
+	flex: none;
+	padding: 5px 9px;
+	font-size: 16px;
+	line-height: 1;
 }
 .color-mode-title {
 	/* Matches the dialog-title metric (12.5px/600 + tracking) so the two
@@ -1111,12 +1124,18 @@ background-size: 6px 6px;
 	letter-spacing: 0.02em;
 	color: var(--text);
 	margin-right: auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 /* Secondary action in the bar — a raised plate, like `.m-footer .btn-secondary`
    and `.fsl-step`. Deliberately scoped: the bare transparent `.mini-btn` look
    is right where it is an icon-only affordance (panel headers), but as a
    *labelled* action in a chrome bar it read as an unstyled text link. */
 .color-mode-head .mini-btn {
+	flex: none;
+	white-space: nowrap;
 	padding: 5px 12px;
 	font-size: 12.5px;
 	font-weight: 500;
