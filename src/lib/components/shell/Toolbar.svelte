@@ -75,7 +75,7 @@
 	];
 
 	interface Props {
-		/** Phone layout: one horizontally scrollable row, no colour picker. */
+		/** Phone layout: two rows (mobile.css), no colour picker. */
 		row?: boolean;
 	}
 	let { row = false }: Props = $props();

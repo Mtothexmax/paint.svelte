@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Layer: components/mobile. Bottom bar on phones: foreground/background
 	// swatches (tap a square = colour picker for that slot, which takes over
-	// the screen like on the desktop) and every tool in one thumb-reachable,
-	// scrollable row.
+	// the screen like on the desktop) and every tool, in two thumb-reachable
+	// rows.
 	import Toolbar from '../shell/Toolbar.svelte';
 	import { toggleColorPicker } from '../../state/ui';
 	import { closeMobileSheet } from '../../state/mobile';
