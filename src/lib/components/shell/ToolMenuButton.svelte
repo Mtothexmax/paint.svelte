@@ -113,7 +113,7 @@
 		display: inline-block;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
-		color: #9fd4ff;
+		color: var(--accent-text);
 	}
 	.tmb-panel {
 		position: fixed;

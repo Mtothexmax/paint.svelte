@@ -83,7 +83,7 @@
 	border-color: var(--accent-ring);
 	box-shadow:
 		0 1px 2px rgba(0, 0, 0, 0.5) inset,
-		0 0 0 1px rgba(60, 130, 255, 0.35);
+		0 0 0 1px rgb(var(--accent-glow-rgb) / 0.35);
 }
 .fx-add-empty {
 	column-span: all;
@@ -104,7 +104,7 @@
 	color: var(--text-dim);
 	background: rgba(255, 255, 255, 0.04);
 	border: none;
-	border-left: 2px solid rgba(60, 130, 255, 0.55);
+	border-left: 2px solid rgb(var(--accent-glow-rgb) / 0.55);
 	border-radius: 4px;
 	text-align: left;
 	user-select: none;
@@ -159,7 +159,7 @@
 /* Same hover as the plain menus' rows, so both menu types feel like one
    control surface. */
 .fx-add-item:not(:disabled):hover {
-	background: rgba(60, 130, 255, 0.25);
+	background: rgb(var(--accent-glow-rgb) / 0.25);
 	color: #fff;
 }
 .fx-add-item:disabled {

@@ -558,15 +558,15 @@
 			0 3px 7px rgba(0, 0, 0, 0.85) inset,
 			0 -1px 0 rgba(255, 255, 255, 0.075),
 			0 0 0 1px rgba(0, 0, 0, 0.85),
-			0 0 0 2px #6fd4ff;
+			0 0 0 2px var(--accent-ring);
 	}
 	.lo-fill {
 		position: absolute;
 		left: 0;
 		top: 0;
 		bottom: 0;
-		background: #2c6fe0;
-		box-shadow: 0 0 12px rgba(60, 130, 255, 0.35);
+		background: var(--accent);
+		box-shadow: 0 0 12px rgb(var(--accent-glow-rgb) / 0.35);
 		pointer-events: none;
 	}
 	.lo-fill::after {
@@ -626,7 +626,7 @@
 		box-shadow:
 			0 0 0 1px rgba(0, 0, 0, 0.85),
 			0 3px 9px rgba(0, 0, 0, 0.7),
-			0 0 12px rgba(60, 130, 255, 0.35),
+			0 0 12px rgb(var(--accent-glow-rgb) / 0.35),
 			0 1px 0 rgba(255, 255, 255, 0.9) inset;
 	}
 
@@ -664,7 +664,7 @@
 		border-color: rgba(255, 255, 255, 0.2);
 	}
 	.lo-valuebox:focus-within {
-		border-color: #6fd4ff;
+		border-color: var(--accent-ring);
 		background: rgba(0, 0, 0, 0.7);
 	}
 	.lo-valuebox input {
@@ -682,7 +682,7 @@
 		cursor: text;
 	}
 	.lo-valuebox input:focus {
-		color: #6fd4ff;
+		color: var(--accent-ring);
 	}
 	.lo-pct {
 		font-size: 10.5px;

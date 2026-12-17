@@ -709,11 +709,11 @@ this.root.addChild(this.checker);
 		d.pts.forEach((p, i) => {
 			if (i === 0 && d.markFirst) {
 				// close target: a larger accent ring with a white core
-				g.circle(p.x, p.y, r * 1.6).fill({ color: 0x2c6fe0, alpha: 0.35 }).stroke({ color: 0x2c6fe0, width: 2 / z });
+				g.circle(p.x, p.y, r * 1.6).fill({ color: 0x3878ae, alpha: 0.35 }).stroke({ color: 0x3878ae, width: 2 / z });
 				g.circle(p.x, p.y, r * 0.7).fill(0xffffff);
 				return;
 			}
-			g.circle(p.x, p.y, r).fill(0xffffff).stroke({ color: 0x2c6fe0, width: line });
+			g.circle(p.x, p.y, r).fill(0xffffff).stroke({ color: 0x3878ae, width: line });
 		});
 	}
 
@@ -797,7 +797,7 @@ this.root.addChild(this.checker);
 		addClosedLoop(this.textBox, loop);
 		this.textBox.stroke({ width: ANT_HALO_SCREEN / z, color: 0xffffff, alpha: 0.9, join: 'miter' });
 		addDashedLoop(this.textBox, loop, ANT_DASH_ON_SCREEN / z, ANT_DASH_OFF_SCREEN / z);
-		this.textBox.stroke({ width: ANT_CORE_SCREEN / z, color: 0x3b82f6, alpha: 1, cap: 'butt', join: 'miter' });
+		this.textBox.stroke({ width: ANT_CORE_SCREEN / z, color: 0x3878ae, alpha: 1, cap: 'butt', join: 'miter' });
 	}
 
 	showTransformHandles(bounds:{ x: number; y: number; width: number; height: number } | null): void {
@@ -817,11 +817,11 @@ this.root.addChild(this.checker);
 			[bounds.x, bounds.y + bounds.height / 2]
 		];
 		for (const [x, y] of points) {
-			this.transformHandles.rect(x - half, y - half, size, size).fill(0x3b82f6).stroke({ color: 0xffffff, width: 1 / this.zoom });
+			this.transformHandles.rect(x - half, y - half, size, size).fill(0x3878ae).stroke({ color: 0xffffff, width: 1 / this.zoom });
 		}
 		this.transformHandles
 			.circle(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, size * 0.7)
-			.fill(0x3b82f6)
+			.fill(0x3878ae)
 			.stroke({ color: 0xffffff, width: 1 / this.zoom });
 	}
 

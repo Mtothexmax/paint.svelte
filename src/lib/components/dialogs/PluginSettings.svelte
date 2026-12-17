@@ -163,7 +163,7 @@
 	}
 	.pl-intro a,
 	.pl-meta a {
-		color: #6fb6ff;
+		color: var(--accent-text);
 	}
 	.pl-foot {
 		margin: 10px 0 0;

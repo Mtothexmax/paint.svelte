@@ -297,7 +297,7 @@ img.layer-thumb {
 	color: #ef5350;
 }
 .panel-head .mini-btn.lp-blue {
-	color: #4f9cf0;
+	color: var(--accent-glow);
 }
 .panel-head .mini-btn.lp-merge {
 	color: #b37ff0;

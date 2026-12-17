@@ -134,7 +134,7 @@
 		min-width: 5ch;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
-		color: #9fd4ff;
+		color: var(--accent-text);
 	}
 	.exp-panel {
 		position: fixed;

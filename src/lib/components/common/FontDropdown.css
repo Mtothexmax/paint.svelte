@@ -99,7 +99,7 @@
 	background: rgba(255, 255, 255, 0.08);
 }
 .fontdrop-row.on {
-	background: rgba(59, 130, 246, 0.25);
+	background: rgb(var(--accent-glow-rgb) / 0.25);
 }
 .fontdrop-name {
 	flex: 0 0 auto;

@@ -30,7 +30,7 @@ p {
 	color: #9da2ac;
 }
 a {
-	color: #6fb6ff;
+	color: #8fc4e8;
 }
 button,
 select,
@@ -58,22 +58,22 @@ button:disabled {
 	cursor: default;
 }
 button.primary {
-	background: #2c6fe0;
+	background: #3878ae;
 }
 :is(button, select, input, textarea):focus-visible {
-	outline: 2px solid #6fd4ff;
+	outline: 2px solid #8fc4e8;
 	outline-offset: 1px;
 }
 input[type='range'] {
 	flex: 1 1 60px;
 	min-width: 0;
-	accent-color: #2c6fe0;
+	accent-color: #3878ae;
 }
 input[type='checkbox'] {
 	width: 16px;
 	height: 16px;
 	margin: 0;
-	accent-color: #2c6fe0;
+	accent-color: #3878ae;
 }
 input[type='color'] {
 	width: 48px;

@@ -63,8 +63,8 @@
 	top: 0;
 	bottom: 0;
 	width: 0;
-	background: linear-gradient(to bottom, var(--accent), #1e54b6);
-	box-shadow: 0 0 12px rgba(60, 130, 255, 0.35);
+	background: linear-gradient(to bottom, var(--accent), var(--accent-lo));
+	box-shadow: 0 0 12px rgb(var(--accent-glow-rgb) / 0.35);
 }
 .ai-progress-fill::after {
 	content: '';
@@ -158,8 +158,8 @@
    point of the dialog, not as an error. */
 .ai-consent {
 	color: #eef1f6;
-	background: rgba(60, 130, 255, 0.1);
-	border: 1px solid rgba(111, 212, 255, 0.4);
+	background: rgb(var(--accent-glow-rgb) / 0.1);
+	border: 1px solid rgb(var(--accent-ring-rgb) / 0.4);
 	border-radius: 6px;
 	padding: 6px 8px;
 	line-height: 1.45;

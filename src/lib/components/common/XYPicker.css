@@ -34,7 +34,7 @@
 	width: 12px;
 	height: 12px;
 	border-radius: 50%;
-	background: var(--accent, #2c6fe0);
+	background: var(--accent);
 	border: 2px solid #fff;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 	transform: translate(-50%, -50%);
@@ -66,7 +66,7 @@
 	padding: 2px 4px;
 }
 .xyp-num:focus {
-	outline: 1px solid var(--accent, #4f8cff);
+	outline: 1px solid var(--accent);
 }
 .xyp-reset {
 	flex: 0 0 auto;

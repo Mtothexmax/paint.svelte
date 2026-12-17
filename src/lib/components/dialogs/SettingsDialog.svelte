@@ -195,7 +195,7 @@
 		padding-left: 18px;
 	}
 	.st-links a {
-		color: #6fb6ff;
+		color: var(--accent-text);
 	}
 	/* Phones: sections above the page instead of beside it. */
 	@media (max-width: 560px) {

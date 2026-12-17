@@ -24,7 +24,7 @@
 		padding: 9px 16px;
 		border-radius: 8px;
 		background: rgba(24, 26, 30, 0.94);
-		border: 1px solid rgba(111, 212, 255, 0.45);
+		border: 1px solid rgb(var(--accent-ring-rgb) / 0.45);
 		box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 		color: #eef1f6;
 		font-size: 13px;

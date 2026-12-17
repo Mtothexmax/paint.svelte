@@ -377,12 +377,12 @@
 	}
 	/* Active = the shared accent pill (.seg-btn.on / .menubar-btn.open). */
 	.tab.active {
-		background: linear-gradient(180deg, #3f82f2, #2c6fe0 55%, #2158b8);
+		background: linear-gradient(180deg, var(--accent-hi), var(--accent) 55%, var(--accent-lo));
 		color: #fff;
 		box-shadow:
 			0 1px 0 rgba(255, 255, 255, 0.28) inset,
 			0 1px 3px rgba(0, 0, 0, 0.5),
-			0 0 10px rgba(60, 130, 255, 0.28);
+			0 0 10px rgb(var(--accent-glow-rgb) / 0.28);
 	}
 	.dot {
 		width: 8px;

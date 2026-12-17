@@ -28,12 +28,12 @@
 	stroke-width: 2;
 }
 .ang-line {
-	stroke: var(--accent, #2c6fe0);
+	stroke: var(--accent);
 	stroke-width: 3;
 	stroke-linecap: round;
 }
 .ang-handle {
-	fill: var(--accent, #2c6fe0);
+	fill: var(--accent);
 	stroke: #fff;
 	stroke-width: 2;
 }
@@ -52,7 +52,7 @@
 	padding: 2px 4px;
 }
 .ang-num:focus {
-	outline: 1px solid var(--accent, #2c6fe0);
+	outline: 1px solid var(--accent);
 }
 .ang-reset {
 	flex: 0 0 auto;

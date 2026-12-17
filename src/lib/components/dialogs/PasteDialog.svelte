@@ -181,7 +181,7 @@
 		border-color: var(--accent);
 	}
 	.pd-choice.primary:hover {
-		background: rgba(59, 130, 246, 0.26);
+		background: rgb(var(--accent-glow-rgb) / 0.26);
 	}
 	/* Cancel: a faint red wash so the red cross reads as "don't". */
 	.pd-choice.danger {
