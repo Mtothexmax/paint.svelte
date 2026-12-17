@@ -2,7 +2,7 @@
 # secrets on GitHub (see .github/workflows/release.yml). Android only
 # installs an update that has the same key as the installed app.
 #
-#   .\scripts\make-android-key.ps1
+#   .\scripts\make-android-key.ps1 -Backup E:\paint-android-key
 #
 # The key and its password stay in a folder outside the project. KEEP A COPY:
 # without them no update for installed apps can be made any more. Run again, it
@@ -13,6 +13,8 @@
 param(
 	[string]$Folder = (Join-Path $env:USERPROFILE 'paint-android-key'),
 	[string]$Repository = 'Mtothexmax/paint.svelte',
+	# Folder for a copy of the key and its password, on another disk.
+	[string]$Backup,
 	# Only make the key, do not store it on GitHub.
 	[switch]$KeyOnly
 )
@@ -53,6 +55,17 @@ if (Test-Path $key) {
 	[IO.File]::WriteAllText($passwordFile, $password)
 	Write-Host "Key made in $Folder - keep a copy of this folder in a safe place."
 }
+if ($Backup) {
+	New-Item -ItemType Directory -Force $Backup | Out-Null
+	foreach ($file in $key, $passwordFile) {
+		$copy = Join-Path $Backup (Split-Path $file -Leaf)
+		$same = { (Get-FileHash $file).Hash -eq (Get-FileHash $copy).Hash }
+		if (-not (Test-Path $copy)) { Copy-Item $file $copy }
+		elseif (-not (& $same)) { throw "$copy belongs to another key. It was not overwritten." }
+		if (-not (& $same)) { throw "The copy $copy is damaged." }
+	}
+	Write-Host "Copy checked in $Backup"
+}
 if ($KeyOnly) { return }
 
 function Find-Gh {
@@ -91,4 +104,4 @@ foreach ($name in $secrets.Keys) {
 }
 Write-Host ''
 Write-Host 'Done. The next release build signs the Android app with this key.'
-Write-Host "Now copy the folder $Folder to a safe place (USB stick, password manager)."
+if (-not $Backup) { Write-Host "Now copy the folder $Folder to a safe place (USB stick, password manager)." }
