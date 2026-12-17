@@ -2424,6 +2424,8 @@ function onPointerDown(e: PointerEvent) {
 			const idle = () =>
 				setTimeout(() => {
 					if (pointerInDialog && document.querySelector('.m-dialog')) return;
+					// Phone font sheet: focusing the draft would open the keyboard over it.
+					if (document.querySelector('.fontdrop-sheet .m-sheet.on')) return;
 					// With a text draft open, typing belongs to the draft: after
 					// clicking e.g. Bold/Italic in the toolbar, focus goes back to
 					// it. Real inputs (font size, font search) keep their focus.

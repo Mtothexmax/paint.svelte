@@ -5,6 +5,8 @@
 	// a pangram rendered in that family. Web/system fonts resolve
 	// asynchronously via document.fonts.load — rows render immediately with
 	// the fallback and upgrade once their family is ready.
+	// Desktop: a popover under the button. Phone: a bottom sheet (the swipeable
+	// options strip would clip a popover).
 	import { TEXT_FONTS } from '../../state/text';
 	import {
 		querySystemFontFamilies,
@@ -12,6 +14,8 @@
 		findRenderableSample,
 		isInstalledFamily
 	} from '../../services/fonts';
+	import { isMobile, closeMobileSheet } from '../../state/mobile';
+	import MobileSheet from '../mobile/MobileSheet.svelte';
 
 	interface Props {
 		value: string;
@@ -116,7 +120,7 @@
 					}
 				}
 			},
-			{ root: listEl ?? undefined }
+			{ root: ($isMobile ? null : listEl) ?? null }
 		);
 		io.observe(node);
 		return {
@@ -164,16 +168,31 @@
 		if (open) {
 			filter = '';
 			scrolledCount = -1;
+			if ($isMobile) {
+				closeMobileSheet();
+				// An open text draft keeps the keyboard up, over the sheet.
+				(document.activeElement as HTMLElement | null)?.blur();
+			}
 		}
 	}
 
-	// Focus the filter and bring the selected row (e.g. Webdings) into view
+	/** Phone: the sheet sits at the end of <body>, outside the options strip. */
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
+
+	// Focus the filter (not on phones: no keyboard unasked) and bring the selected row (e.g. Webdings) into view
 	// whenever the menu opens or new families arrive (system fonts load
 	// async). Retriggering on families.length never fights manual scrolling —
 	// only the list itself resets the one-shot.
 	$effect(() => {
 		const count = families.length;
-		if (open) searchEl?.focus();
+		if (open && !$isMobile) searchEl?.focus();
 		if (open && listEl && scrolledCount !== count) {
 			scrolledCount = count;
 			requestAnimationFrame(() => {
@@ -195,81 +214,101 @@
 	}
 </script>
 
+{#snippet search()}
+	<input
+		bind:this={searchEl}
+		bind:value={filter}
+		class={$isMobile ? 'm-search m-search-head' : 'fontdrop-search'}
+		type="text"
+		placeholder="Filter fonts…"
+		autocomplete="off"
+		spellcheck={false}
+		aria-label="Filter fonts"
+		oninput={() => {
+			if (listEl) listEl.scrollTop = 0;
+		}}
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				open = false;
+			}
+		}}
+	/>
+{/snippet}
+
+{#snippet rows()}
+	{#each visible as family (family)}
+		<button
+			type="button"
+			role="option"
+			aria-selected={family === value}
+			class="fontdrop-row"
+			class:on={family === value}
+			use:lazyConfirm={family}
+			onclick={() => pick(family)}
+		>
+			<span class="fontdrop-name">{family}</span>
+			{#if ready[family]}
+				<span class="fontdrop-tab"></span>
+				<span class="fontdrop-pangram" style="font-family:{cssOf(family)};">{previewText[family] ?? PANGRAM}</span>
+			{/if}
+		</button>
+	{/each}
+	{#if !visible.length}
+		<div class="fontdrop-foot">No fonts match “{filter.trim()}”.</div>
+	{:else if filter.trim()}
+		<div class="fontdrop-foot">{visible.length} of {families.length}</div>
+	{:else if systemCount > 0}
+		<div class="fontdrop-foot">{systemCount} system fonts</div>
+	{/if}
+{/snippet}
+
+{#snippet systemFonts()}
+	{#if !filter.trim()}
+		<button
+			type="button"
+			class="fontdrop-sys"
+			disabled={systemFontsRequested && (!systemFontsError && (systemCount > 0 || systemFontsLoading))}
+			onclick={loadSystemFonts}
+		>
+			{#if systemFontsLoading}
+				Loading…
+			{:else if systemCount > 0}
+				Loaded {systemCount} system font{systemCount === 1 ? '' : 's'}
+			{:else if systemFontsRequested && !systemFontsError}
+				No system fonts available
+			{:else if systemFontsRequested && systemFontsError}
+				Could not load system fonts
+			{:else}
+				Load system fonts…
+			{/if}
+		</button>
+	{/if}
+{/snippet}
+
 <div class="fontdrop">
 	<button type="button" class="fsl-select fontdrop-btn" title="Font family" onclick={toggle} onkeydown={onKey}>
 		<span class="fontdrop-current">{value}</span>
 		<span class="fontdrop-arrow">▾</span>
 	</button>
-	{#if open}
+	{#if $isMobile}
+		<div class="fontdrop-sheet" use:portal>
+			{#if open}<div class="fontdrop-backdrop" onclick={() => (open = false)} role="presentation"></div>{/if}
+			<MobileSheet {open} title="Font" onClose={() => (open = false)} head={search}>
+				<div class="fontdrop-list" bind:this={listEl} role="listbox" aria-label="Font family">
+					{@render rows()}
+				</div>
+				{@render systemFonts()}
+			</MobileSheet>
+		</div>
+	{:else if open}
 		<div class="fontdrop-backdrop" onmousedown={() => (open = false)} onkeydown={onKey} role="presentation"></div>
 		<div class="fontdrop-pop" bind:this={popEl} role="listbox" aria-label="Font family">
-			<div class="fontdrop-search-row">
-				<input
-					bind:this={searchEl}
-					bind:value={filter}
-					class="fontdrop-search"
-					type="text"
-					placeholder="Filter fonts…"
-					autocomplete="off"
-					spellcheck={false}
-					aria-label="Filter fonts"
-					oninput={() => {
-						if (listEl) listEl.scrollTop = 0;
-					}}
-					onkeydown={(e) => {
-						if (e.key === 'Escape') {
-							e.stopPropagation();
-							open = false;
-						}
-					}}
-				/>
-			</div>
+			<div class="fontdrop-search-row">{@render search()}</div>
 			<div class="fontdrop-list" bind:this={listEl}>
-				{#each visible as family (family)}
-					<button
-						type="button"
-						role="option"
-						aria-selected={family === value}
-						class="fontdrop-row"
-						class:on={family === value}
-						use:lazyConfirm={family}
-						onclick={() => pick(family)}
-					>
-						<span class="fontdrop-name">{family}</span>
-						{#if ready[family]}
-							<span class="fontdrop-tab"></span>
-							<span class="fontdrop-pangram" style="font-family:{cssOf(family)};">{previewText[family] ?? PANGRAM}</span>
-						{/if}
-					</button>
-				{/each}
-				{#if !visible.length}
-					<div class="fontdrop-foot">No fonts match “{filter.trim()}”.</div>
-				{:else if filter.trim()}
-					<div class="fontdrop-foot">{visible.length} of {families.length}</div>
-				{:else if systemCount > 0}
-					<div class="fontdrop-foot">{systemCount} system fonts</div>
-				{/if}
+				{@render rows()}
 			</div>
-			{#if !filter.trim()}
-				<button
-					type="button"
-					class="fontdrop-sys"
-					disabled={systemFontsRequested && (!systemFontsError && (systemCount > 0 || systemFontsLoading))}
-					onclick={loadSystemFonts}
-				>
-					{#if systemFontsLoading}
-						Loading…
-					{:else if systemCount > 0}
-						Loaded {systemCount} system font{systemCount === 1 ? '' : 's'}
-					{:else if systemFontsRequested && !systemFontsError}
-						No system fonts available
-					{:else if systemFontsRequested && systemFontsError}
-						Could not load system fonts
-					{:else}
-						Load system fonts…
-					{/if}
-				</button>
-			{/if}
+			{@render systemFonts()}
 		</div>
 	{/if}
 </div>
