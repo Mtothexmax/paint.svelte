@@ -1,6 +1,7 @@
 The tool icons in this folder are redrawn as SVG after the default icon pack of
 paint.js (https://github.com/LabyStudio/paintdotjs, assets/icons), which is
-published under the MIT License:
+published under the MIT License (move-pixels.svg and move-selection.svg are our
+own drawings and only share the colours):
 
 Copyright (C) 2024-present LabyStudio
 
