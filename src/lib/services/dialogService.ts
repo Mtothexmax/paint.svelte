@@ -17,6 +17,7 @@ export type DialogKind =
 	| 'updateSelection'
 	| 'settings'
 	| 'confirm'
+	| 'update'
 	| 'layerOpacity'
 	| 'aiBackgroundRemoval'
 	| 'aiDocShadow'

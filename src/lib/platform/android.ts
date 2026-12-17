@@ -7,6 +7,8 @@
 interface PaintAndroidBridge {
 	saveFile(base64: string, name: string, mime: string): string;
 	takeOpenFiles(): string;
+	/** Missing in apps built before it was added. */
+	openLink?(url: string): void;
 }
 
 function bridge(): PaintAndroidBridge | null {
@@ -17,6 +19,14 @@ function bridge(): PaintAndroidBridge | null {
 /** True in the Android app (the bridge is there). */
 export function isAndroidApp(): boolean {
 	return bridge() !== null;
+}
+
+/** Opens a web page in the user's browser; false outside the Android app. */
+export function openAndroidLink(url: string): boolean {
+	const b = bridge();
+	if (!b?.openLink) return false;
+	b.openLink(url);
+	return true;
 }
 
 function toBase64(bytes: Uint8Array): string {

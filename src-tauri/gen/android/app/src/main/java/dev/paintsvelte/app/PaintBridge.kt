@@ -3,6 +3,7 @@ package dev.paintsvelte.app
 import android.Manifest
 import android.app.Activity
 import android.content.ContentValues
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -29,6 +30,17 @@ class PaintBridge(private val activity: Activity) {
 
   fun enqueue(uris: List<Uri>) {
     synchronized(pending) { pending.addAll(uris) }
+  }
+
+  /** Opens a web page in the user's browser. */
+  @JavascriptInterface
+  fun openLink(url: String) {
+    if (!url.startsWith("https://")) return
+    try {
+      activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+      toast("Could not open $url")
+    }
   }
 
   /** JSON array of `{name, mime, data}` (data = base64) for the queued images; empties the queue. */

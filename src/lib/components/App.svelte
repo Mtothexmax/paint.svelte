@@ -19,6 +19,8 @@
 	import { listenForOpenRequests } from '../platform/desktopFiles';
 	import { listenForAndroidShares } from '../platform/android';
 	import { openFiles, openPaths } from '../services/fileService';
+	import { routeExternalLinks } from '../platform/updates';
+	import { checkAtStart } from '../services/updateService';
 	import { registerOfflineCache } from '../platform/offline';
 
 	import MenuBar from './shell/MenuBar.svelte';
@@ -126,6 +128,7 @@
 			showNotice('Effects could not be loaded — please reload the page.', 'error');
 		});
 		const stopShortcuts = startShortcutService();
+		const stopLinks = routeExternalLinks();
 		const stopThumbs = startThumbnails();
 		const stopLayerThumbs = startLayerThumbnails();
 		// Desktop app: images the OS asks us to open ("Open with", double
@@ -137,6 +140,7 @@
 		stopOpenWatch = sessionRestore.subscribe((s) => {
 			if (s.phase !== 'done' || listening) return;
 			listening = true;
+			void checkAtStart();
 			queueMicrotask(() => stopOpenWatch());
 			const stopDesktop = listenForOpenRequests((paths) => void openPaths(paths));
 			// Android app: images shared with it ("Send to", "Open with").
@@ -177,6 +181,7 @@
 			stopOpenRequests();
 			stopSplashWatch();
 			stopShortcuts();
+			stopLinks();
 			stopThumbs();
 			stopLayerThumbs();
 		};

@@ -30,6 +30,7 @@
 	const SvgSizeDialog = lazy(() => import('./SvgSizeDialog.svelte'));
 	const UpdateSelectionDialog = lazy(() => import('./UpdateSelectionDialog.svelte'));
 	const SettingsDialog = lazy(() => import('./SettingsDialog.svelte'));
+	const UpdateDialog = lazy(() => import('./UpdateDialog.svelte'));
 	const ConfirmDialog = lazy(() => import('./ConfirmDialog.svelte'));
 	const CurvesDialog = lazy(() => import('./CurvesDialog.svelte'));
 	const LevelsDialog = lazy(() => import('./LevelsDialog.svelte'));
@@ -78,6 +79,8 @@
 	{#await SvgSizeDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'confirm'}
 	{#await ConfirmDialog() then m}<m.default />{/await}
+{:else if $dialog.kind === 'update'}
+	{#await UpdateDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'settings'}
 	{#await SettingsDialog() then m}<m.default />{/await}
 {:else if $dialog.kind === 'updateSelection'}

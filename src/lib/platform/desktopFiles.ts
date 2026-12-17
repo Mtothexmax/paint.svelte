@@ -19,6 +19,9 @@ function mustTauri(): TauriInternals {
 	return t;
 }
 
+/** Calls a command of the desktop app (src-tauri/src). */
+export const invokeDesktop = (cmd: string, args?: unknown) => mustTauri().invoke(cmd, args);
+
 /** True in the Windows / macOS / Linux app (not the browser, not Android). */
 export function isDesktopApp(): boolean {
 	if (!tauri()) return false;

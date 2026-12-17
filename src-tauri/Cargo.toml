@@ -33,3 +33,5 @@ rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 # Desktop: a second launch ("Open with" on another image) hands its files to
 # the running window instead of opening a new one.
 tauri-plugin-single-instance = "2"
+# Desktop: checksum of a downloaded update (src/updates.rs).
+sha2 = "0.11"

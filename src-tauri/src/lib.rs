@@ -1,3 +1,6 @@
+#[cfg(desktop)]
+mod updates;
+
 /// Desktop only: saving into the Downloads folder (see src/lib/platform/saveFile.ts).
 #[cfg(desktop)]
 mod downloads {
@@ -277,7 +280,10 @@ pub fn run() {
       files::write_file,
       files::pick_open_files,
       files::pick_save_file,
-      files::read_clipboard_image
+      files::read_clipboard_image,
+      updates::install_kind,
+      updates::install_update,
+      updates::open_link
     ]);
   let app = builder
     .setup(|app| {

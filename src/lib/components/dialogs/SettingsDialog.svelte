@@ -12,6 +12,8 @@
 	import { layoutMode, setLayoutMode } from '../../state/mobile';
 	import { checkerTheme } from '../../state/view';
 	import { showRecentImages } from '../../state/recent';
+	import { autoUpdateCheck, checkNow, setAutoUpdateCheck } from '../../services/updateService';
+	import { updateWay } from '../../platform/updates';
 	import { isDesktopApp } from '../../platform/desktopFiles';
 	import favicon from '$lib/assets/favicon.svg';
 
@@ -28,6 +30,19 @@
 	const version = __APP_VERSION__;
 	const inApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 	const platform = inApp ? 'Desktop / Android app' : 'Web app';
+
+	/** Web app and store installs: nothing to look for here. */
+	let updatable = $state(false);
+	void updateWay().then((way) => (updatable = way !== 'none'), () => {});
+	let updateNote = $state('');
+	async function lookForUpdate(): Promise<void> {
+		updateNote = 'Looking…';
+		try {
+			if (!(await checkNow())) updateNote = 'You have the latest version.';
+		} catch {
+			updateNote = 'Could not reach GitHub.';
+		}
+	}
 
 	function setChecker(theme: 'dark' | 'bright'): void {
 		if ($checkerTheme !== theme) commands.run(theme === 'dark' ? 'view.checkerDark' : 'view.checkerBright');
@@ -67,6 +82,18 @@
 					<SegButton on={$checkerTheme === 'dark'} onclick={() => setChecker('dark')} label="Dark" />
 					<SegButton on={$checkerTheme === 'bright'} onclick={() => setChecker('bright')} label="Bright" />
 				</div>
+
+				{#if updatable}
+					<h2>Updates</h2>
+					<label class="st-check">
+						<input type="checkbox" checked={$autoUpdateCheck} onchange={(e) => setAutoUpdateCheck(e.currentTarget.checked)} />
+						Look for a new version when the app starts
+					</label>
+					<p class="st-update">
+						<button type="button" class="mini-btn" onclick={lookForUpdate}>Check now</button>
+						<span aria-live="polite">{updateNote}</span>
+					</p>
+				{/if}
 			{:else if tab === 'shortcuts'}
 				<ShortcutSettings />
 			{:else if tab === 'plugins'}
@@ -165,6 +192,12 @@
 		align-items: center;
 		gap: 8px;
 		cursor: pointer;
+	}
+	.st-update {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 8px 0 0;
 	}
 	.st-privacy {
 		width: 100%;
