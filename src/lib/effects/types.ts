@@ -127,6 +127,9 @@ export interface EffectDefinition {
 	label: string;
 	/** Overrides the default menu derived from the file's folder name. */
 	menu?: string;
+	/** Has its own place in the app instead of the effect menus (Edit ▸ Paste
+	 * Alpha), and script plugins may not run it. */
+	unlisted?: boolean;
 	/** Emoji shown next to the effect in the menu. */
 	icon?: string;
 	/** Sliders shown in the dialog, in order. */

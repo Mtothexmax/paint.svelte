@@ -49,7 +49,7 @@ function buildCatalog(resolved: ResolvedEffect[]): EffectCatalog {
 	const effects = [...resolved].sort((a, b) => a.label.localeCompare(b.label));
 	const groups = new Map<string, ResolvedEffect[]>();
 	for (const e of effects) {
-		if (NOT_EFFECTS.has(e.menu)) continue;
+		if (e.unlisted || NOT_EFFECTS.has(e.menu)) continue;
 		const list = groups.get(e.menu) ?? [];
 		list.push(e);
 		groups.set(e.menu, list);

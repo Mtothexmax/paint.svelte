@@ -8,6 +8,7 @@ import type { Rect } from '../core/geometry';
 import { getEditorRenderer, hasEditorRenderer } from '../render/EditorRenderer';
 import { blitMaskedInto } from '../render/selection';
 import { surfaceToPngThumbnailUrl, writeSurfaceToSystemClipboard, documentToPngBlob } from '../render/export';
+import { extractStraightCanvas } from '../render/readback';
 import { resizeCanvas } from '../render/resize';
 import { openDialog, type PasteDialogPayload, type PasteOversizeChoice } from './dialogService';
 import { deleteSelection, setRectSelectionUnrecorded } from './selectionService';
@@ -593,6 +594,20 @@ export async function readSystemClipboardImage(): Promise<ImageBitmap | null> {
 		bitmap = null; // no permission / no image: use the internal copy
 	}
 	return bitmap;
+}
+
+/** The image a paste would use now, as a bitmap (the caller's), and where it
+ * was copied from in this app, if it was. */
+export async function clipboardImage(): Promise<{ bitmap: ImageBitmap; origin: { x: number; y: number } | null } | null> {
+	let bitmap = await readSystemClipboardImage();
+	if (!bitmap && content && hasEditorRenderer()) {
+		const renderer = getEditorRenderer();
+		if (renderer.surfaces.has(content.surfaceId))
+			bitmap = await createImageBitmap(extractStraightCanvas(renderer, renderer.surfaces.getTexture(content.surfaceId)));
+	}
+	if (!bitmap) return null;
+	const own = lastCopy && lastCopy.width === bitmap.width && lastCopy.height === bitmap.height;
+	return { bitmap, origin: own ? { x: lastCopy!.x, y: lastCopy!.y } : null };
 }
 
 /**

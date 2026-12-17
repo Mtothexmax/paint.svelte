@@ -167,13 +167,14 @@ function editMenu(c: EffectCatalog | null): MenuDef {
 			{ type: 'command', commandId: 'edit.paste' },
 			{ type: 'command', commandId: 'edit.pasteNewLayer' },
 			{ type: 'command', commandId: 'edit.pasteNewImage' },
+			// an effect command: only exists once the catalog has loaded
+			...(c?.byId.has('pasteAlpha') ? [{ type: 'command' as const, commandId: 'effects.pasteAlpha' }] : []),
 			{ type: 'separator' },
 			{ type: 'command', commandId: 'edit.selectAll' },
 			{ type: 'command', commandId: 'edit.deselect' },
 			{ type: 'command', commandId: 'edit.invertSelection' },
 			{ type: 'command', commandId: 'edit.updateSelection' },
 			{ type: 'command', commandId: 'edit.delete' },
-			// an effect command: only exists once the catalog has loaded
 			...(c?.byId.has('contentAwareFill') ? [{ type: 'command' as const, commandId: 'effects.contentAwareFill' }] : [])
 		]
 	};

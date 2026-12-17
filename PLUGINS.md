@@ -218,6 +218,7 @@ It runs shut off from the app: no files, no other pictures, no stored data of th
 | Borders and Shapes | Frames, ellipses, arcs, pie slices; solid, dashed, dotted |
 | Channel Blur | Blurs red, green, blue or alpha on their own |
 | Color Balance | Shifts shadows, midtones or highlights |
+| Color to Alpha | Makes one colour transparent, with clean soft edges |
 | Combined Adjustments | The most common adjustments in one window |
 | Dithering (Ordered) | Few colours in a regular pattern |
 | Dithering (Floyd-Steinberg) ¹ | Few colours with error diffusion |

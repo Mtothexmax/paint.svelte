@@ -96,8 +96,8 @@ function describe(param: EffectParam): Json {
 	};
 }
 
-/** Effects a script may run: all but those with a window of their own. */
-const usable = (e: ResolvedEffect | undefined): e is ResolvedEffect => !!e && !e.dialog && !e.apply && !e.script;
+/** Effects a script may run: all but those with a window or a place of their own. */
+const usable = (e: ResolvedEffect | undefined): e is ResolvedEffect => !!e && !e.dialog && !e.apply && !e.script && !e.unlisted;
 
 const valuesOf = (params: EffectParam[], settings: EffectSettings): Json =>
 	Object.fromEntries(params.map((p) => [p.key, toValue(p, settings[p.key] ?? p.default)]));
