@@ -15,6 +15,7 @@
 	// Same props as FilterSlider, so ToolOptions can swap it in 1:1.
 	import { onDestroy } from 'svelte';
 	import FilterSlider from './FilterSlider.svelte';
+	import { portal } from './portal';
 	import { isMobile } from '../../state/mobile';
 
 	interface Props {
@@ -98,7 +99,8 @@
 		<span class="ts-label">{rest.label}</span>
 	</button>
 	{#if open}
-		<div class="ts-pop" bind:this={popEl} style={popPos} role="dialog" aria-label={rest.label}>
+		<!-- Portal: inside the strip it would lie below the round canvas buttons. -->
+		<div class="ts-pop" use:portal bind:this={popEl} style={popPos} role="dialog" aria-label={rest.label}>
 			<div class="ts-pop-slider">
 				<FilterSlider {...rest} grow bind:value />
 			</div>

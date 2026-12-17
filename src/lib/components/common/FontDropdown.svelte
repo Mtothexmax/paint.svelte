@@ -16,6 +16,7 @@
 	} from '../../services/fonts';
 	import { isMobile, closeMobileSheet } from '../../state/mobile';
 	import MobileSheet from '../mobile/MobileSheet.svelte';
+	import { portal } from './portal';
 
 	interface Props {
 		value: string;
@@ -174,16 +175,6 @@
 				(document.activeElement as HTMLElement | null)?.blur();
 			}
 		}
-	}
-
-	/** Phone: the sheet sits at the end of <body>, outside the options strip. */
-	function portal(node: HTMLElement) {
-		document.body.appendChild(node);
-		return {
-			destroy() {
-				node.remove();
-			}
-		};
 	}
 
 	// Focus the filter (not on phones: no keyboard unasked) and bring the selected row (e.g. Webdings) into view

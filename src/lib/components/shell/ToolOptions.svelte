@@ -64,6 +64,7 @@
 	import IconSplitButton from '../common/IconSplitButton.svelte';
 	import { OPTION_ICONS } from '../common/optionIcons';
 	import FontDropdown from '../common/FontDropdown.svelte';
+	import { portal } from '../common/portal';
 	import AlignLeftIcon from '../../assets/FormatAlignLeft.svg';
 	import AlignCenterIcon from '../../assets/FormatAlignCenter.svg';
 	import AlignRightIcon from '../../assets/FormatAlignRight.svg';
@@ -489,6 +490,7 @@
 {#snippet dabPreview()}
 	{#if showBrushPreview}
 		<span
+			use:portal
 			class="brush-preview-pop"
 			class:on-dark={previewOnDark}
 			role="presentation"
@@ -841,6 +843,7 @@
 		</span>
 		{#if showBrushPreview}
 			<span
+				use:portal
 				class="brush-preview-pop"
 				role="presentation"
 				title="Text size preview"
