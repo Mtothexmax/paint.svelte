@@ -257,6 +257,14 @@
 .m-fab.on {
 	background: var(--accent);
 }
+.m-fab-fx {
+	background: var(--accent);
+}
+.m-fab-fx img {
+	width: 24px;
+	height: 24px;
+	filter: invert(1);
+}
 .m-fab-n {
 	position: absolute;
 	right: -5px;
@@ -548,13 +556,10 @@
 }
 .m-chips {
 	display: flex;
+	/* all categories in view: no sideways scrolling to reach one */
+	flex-wrap: wrap;
 	gap: 6px;
-	overflow-x: auto;
-	scrollbar-width: none;
 	margin-bottom: 4px;
-}
-.m-chips::-webkit-scrollbar {
-	display: none;
 }
 .m-chip {
 	flex: none;
@@ -656,7 +661,7 @@
 	width: calc(min(280px, 78vw) + env(safe-area-inset-left));
 	max-width: none;
 	padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
-	background: rgba(14, 16, 20, 0.45);
+	background: rgba(14, 16, 20, 0.25);
 	border-width: 0 1px 0 0;
 	border-color: rgba(255, 255, 255, 0.14);
 	border-radius: 0;
@@ -714,13 +719,78 @@
 	font-size: 14px;
 	cursor: default;
 }
-/* Cancel closes; the menu on the left changes the effect. */
-.m-dialog.docked .m-title :is(.m-title-right, .m-close) {
+/* Cancel closes. Changing the effect sits top right: previous, next, list. */
+.m-dialog.docked .m-title .m-close {
 	display: none;
 }
-.m-dialog.docked .m-title-left .m-menu-btn {
-	width: 36px;
-	height: 36px;
+.m-dialog.docked .m-title {
+	gap: 4px;
+	padding-inline: 8px;
+}
+.m-dialog.docked .m-title-text {
+	flex: 0 1 auto;
+	min-width: 0;
+	margin-right: auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.m-dialog.docked .m-title-right {
+	order: 1;
+	gap: 4px;
+}
+.m-dialog.docked .m-title-left {
+	order: 2;
+}
+.m-dialog.docked .m-title .m-menu-btn {
+	width: 34px;
+	height: 34px;
+}
+.m-dialog.docked .m-title .m-btn-ic {
+	width: 18px;
+	height: 18px;
+}
+/* The list opens across the panel, not from its button. */
+.m-dialog.docked .filter-switcher {
+	position: static;
+}
+.m-dialog.docked .fx-add-menu {
+	left: 8px;
+	/* one column that scrolls down, not several that scroll sideways */
+	columns: auto !important;
+	overflow-x: hidden;
+	overscroll-behavior: contain;
+}
+/* Blurred picture only right behind text and buttons; the rest stays sharp.
+   Never on the title, body or footer themselves: that would trap the pop-ups
+   inside them. */
+.m-dialog.docked
+	:is(
+		.m-title-text,
+		.m-title .m-menu-btn,
+		.fcol-label,
+		.fsel-label,
+		.ang-label,
+		.lv-ch,
+		.radio,
+		.fsl-reset,
+		.fsel-reset,
+		.ang-reset,
+		.script-frame
+	) {
+	background-color: rgba(14, 16, 20, 0.45);
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	border-radius: 7px;
+}
+.m-dialog.docked :is(.m-title-text, .fcol-label, .fsel-label, .ang-label, .lv-ch, .radio) {
+	padding: 3px 8px;
+	width: fit-content;
+}
+.m-dialog.docked > .m-fold,
+.m-dialog.docked .fsl-track:not(.has-grad) .fsl-well {
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
 }
 .m-dialog.docked .m-body {
 	flex: 1 1 auto;

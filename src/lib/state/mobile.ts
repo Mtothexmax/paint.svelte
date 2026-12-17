@@ -42,7 +42,7 @@ export const isMobile = derived(layoutMode, (mode) =>
 );
 
 /** Bottom sheets of the phone layout (one at a time). */
-export type MobileSheet = 'menu' | 'layers' | 'history' | 'docs' | 'save';
+export type MobileSheet = 'menu' | 'effects' | 'layers' | 'history' | 'docs' | 'save';
 
 export const mobileSheet = writable<MobileSheet | null>(null);
 

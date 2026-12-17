@@ -47,6 +47,7 @@
 	}
 	/** Menu search text — the field sits in the sheet head, the results in the menu body. */
 	let menuQuery = $state('');
+	let effectQuery = $state('');
 </script>
 
 <MobileSheet open={$mobileSheet === 'menu'} title="Menu" onClose={closeMobileSheet}>
@@ -62,6 +63,21 @@
 		/>
 	{/snippet}
 	<MobileMenu bind:query={menuQuery} />
+</MobileSheet>
+
+<MobileSheet open={$mobileSheet === 'effects'} title="Effects" onClose={closeMobileSheet}>
+	{#snippet head()}
+		<input
+			class="m-search m-search-head"
+			type="search"
+			placeholder="Search effects …"
+			aria-label="Search effects"
+			autocomplete="off"
+			spellcheck={false}
+			bind:value={effectQuery}
+		/>
+	{/snippet}
+	<MobileMenu bind:query={effectQuery} effectsOnly />
 </MobileSheet>
 
 <MobileSheet open={$mobileSheet === 'layers'} title="Layers" onClose={closeMobileSheet} headless>

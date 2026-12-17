@@ -48,7 +48,7 @@
 
 	/** Rebuilt when the (lazy) effect catalog arrives; labels come from the
 	 * command registry. */
-	const sections: Section[] = $derived($menus.map((m) => {
+	const allSections: Section[] = $derived($menus.map((m) => {
 		if (m.label === 'Adjustments') {
 			return {
 				label: m.label,
@@ -70,7 +70,25 @@
 		return { label: m.label, groups: entriesToGroups(m.entries) };
 	}));
 
-	let { query = $bindable('') }: { query?: string } = $props();
+	interface Props {
+		query?: string;
+		/** Only effects and adjustments, with the effect groups (Blurs, Distort, …)
+		 * as the categories. */
+		effectsOnly?: boolean;
+	}
+	let { query = $bindable(''), effectsOnly = false }: Props = $props();
+
+	const byLabel = (label: string) => allSections.filter((s) => s.label === label);
+	const sections: Section[] = $derived(
+		effectsOnly
+			? [
+					...byLabel('Effects').flatMap((s) =>
+						s.groups.map((g) => ({ label: g.label ?? s.label, groups: [{ ...g, label: null }] }))
+					),
+					...byLabel('Adjustments')
+				]
+			: allSections
+	);
 	let section = $state<string>('All');
 	/** Effect sub-groups start expanded; each can be folded away by tapping its heading. */
 	let collapsed = $state<Record<string, boolean>>({});
@@ -96,7 +114,13 @@
 	// Horizontal swipe on the menu content: left → next category, right →
 	// previous (All, File, View, …). Vertical scrolling is untouched; the chip
 	// row keeps its own horizontal scroll.
-	const order = $derived(['All', ...sections.map((x) => x.label)]);
+	const order = $derived.by(() => {
+		const labels = sections.map((x) => x.label);
+		if (effectsOnly) return ['All', ...labels];
+		// What a phone is used for most comes first.
+		const first = ['Effects', 'Adjustments'].filter((l) => labels.includes(l));
+		return ['All', ...first, ...labels.filter((l) => !first.includes(l))];
+	});
 	let slideDir = $state<0 | 1 | -1>(0);
 	let chipsEl: HTMLDivElement | undefined = $state();
 	let swipeStart: { x: number; y: number } | null = null;

@@ -1,8 +1,9 @@
 <script lang="ts">
 	// Layer: components/mobile. Floating controls over the canvas on phones:
-	// zoom readout (tap = fit to screen), Layers and History buttons, and a
+	// zoom readout (tap = fit to screen), Layers, History and Effects buttons, and a
 	// short gesture hint that fades out after the first few seconds.
 	import { onMount } from 'svelte';
+	import EffectsIcon from '@material-symbols/svg-400/rounded/wand_stars.svg';
 	import { statusBar } from '../../state/ui';
 	import { commands } from '../../services/commandRegistry';
 	import { documentRegistry } from '../../core/document/registry';
@@ -41,6 +42,14 @@
 		aria-label="History"
 		title="History"
 		onclick={() => toggleMobileSheet('history')}>🕘</button
+	>
+	<!-- Lowest = closest to the thumb: effects are what a phone is used for most. -->
+	<button
+		class="m-fab m-fab-fx"
+		class:on={$mobileSheet === 'effects'}
+		aria-label="Effects"
+		title="Effects"
+		onclick={() => toggleMobileSheet('effects')}><img src={EffectsIcon} alt="" draggable="false" /></button
 	>
 </div>
 
