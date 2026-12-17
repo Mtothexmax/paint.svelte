@@ -389,12 +389,12 @@
 
 		{#snippet footerLeft()}
 			<DialogViewToggles bind:previewOn onPreviewChange={togglePreview} onReset={resetAll} resetDisabled={atDefaults} />
-			{#if busy}<span class="filter-busy" aria-live="polite">Computing…</span>{/if}
+			{#if busy}<span class="filter-busy" role="progressbar" aria-label="Computing"></span>{/if}
 		{/snippet}
 
 		{#snippet actions()}
 			<button class="btn-secondary" onclick={cancel}>Cancel</button>
-			<button class="btn-primary" disabled={noop} onclick={apply}>{busy ? 'Apply…' : 'Apply'}</button>
+			<button class="btn-primary" disabled={noop} onclick={apply}>Apply</button>
 		{/snippet}
 	</MovableDialog>
 {/if}
