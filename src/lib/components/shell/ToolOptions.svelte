@@ -64,7 +64,7 @@
 	import IconSplitButton from '../common/IconSplitButton.svelte';
 	import { OPTION_ICONS } from '../common/optionIcons';
 	import { BRUSH_TIPS, type BrushTip } from '../../core/brushTip';
-	import { tipPreview } from '../../render/brushTips';
+	import { modePreview, tipPreview } from '../../render/brushTips';
 	import { isMobile } from '../../state/mobile';
 	import PressureIcon from '@material-symbols/svg-400/rounded/stylus.svg';
 	import FontDropdown from '../common/FontDropdown.svelte';
@@ -322,8 +322,8 @@
 	};
 	const BRUSH_OPTIONS = [
 		...BRUSH_TIPS.map((id) => ({ id, icon: TIP_OPTIONS[id][0], label: TIP_OPTIONS[id][1], description: TIP_OPTIONS[id][2], preview: () => tipPreview(id) })),
-		{ id: 'exposure', icon: OPTION_ICONS.brushExposure, label: msg.exposure_brush_2(), description: msg.exposure_brightens_positive_or_darkens() },
-		{ id: 'warp', icon: OPTION_ICONS.brushWarp, label: msg.warp_brush_2(), description: msg.warp_pushes_the_pixels_along_the_stroke() }
+		{ id: 'exposure', icon: OPTION_ICONS.brushExposure, label: msg.exposure_brush_2(), description: msg.exposure_brightens_positive_or_darkens(), preview: () => modePreview('exposure') },
+		{ id: 'warp', icon: OPTION_ICONS.brushWarp, label: msg.warp_brush_2(), description: msg.warp_pushes_the_pixels_along_the_stroke(), preview: () => modePreview('warp') }
 	];
 
 	let brushKind = $state<string>('round');

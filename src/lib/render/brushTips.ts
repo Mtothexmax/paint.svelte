@@ -412,3 +412,55 @@ function drawPreview(tip: BrushTip, width: number, height: number, size: number)
 	ctx.putImageData(img, 0, 0);
 	return c.toDataURL();
 }
+
+/** Sample strokes for the exposure and warp brushes in the brush dropdown,
+ * white on transparent like the tip previews (the menu tints them).
+ * Exposure: a dim band, brightened where the S-curve passed. Warp: straight
+ * lines, dragged along by the S-curve. */
+export function modePreview(kind: 'exposure' | 'warp', width = 132, height = 30): string {
+	const key = `mode_${kind}_${width}_${height}`;
+	let url = previews.get(key);
+	if (url) return url;
+	const c = document.createElement('canvas');
+	c.width = width;
+	c.height = height;
+	const g = c.getContext('2d')!;
+	const curve = (x: number) => height / 2 + Math.sin(((x - 8) / (width - 16)) * Math.PI * 2) * (height / 2 - 6) * 0.8;
+	if (kind === 'exposure') {
+		// The picture underneath: a dim band with stripes.
+		for (let x = 0; x < width; x += 6) {
+			g.fillStyle = `rgba(255,255,255,${0.18 + 0.1 * ((x / 6) % 2)})`;
+			g.fillRect(x, 3, 6, height - 6);
+		}
+		// Brightened along the stroke, soft at its edges.
+		g.save();
+		g.beginPath();
+		g.rect(0, 3, width, height - 6);
+		g.clip();
+		g.lineCap = 'round';
+		for (const [w, a] of [[16, 0.25], [12, 0.35], [8, 0.6]] as const) {
+			g.strokeStyle = `rgba(255,255,255,${a})`;
+			g.lineWidth = w;
+			g.beginPath();
+			for (let x = 8; x <= width - 8; x++) (x === 8 ? g.moveTo : g.lineTo).call(g, x, curve(x));
+			g.stroke();
+		}
+		g.restore();
+	} else {
+		g.strokeStyle = '#fff';
+		g.lineWidth = 1.4;
+		for (let y0 = 3; y0 < height; y0 += 4.8) {
+			g.beginPath();
+			for (let x = 0; x <= width; x++) {
+				const d = curve(x) - y0;
+				const pull = 0.65 * Math.exp(-(d * d) / 60);
+				const y = y0 + d * pull;
+				(x === 0 ? g.moveTo : g.lineTo).call(g, x, y);
+			}
+			g.stroke();
+		}
+	}
+	url = c.toDataURL();
+	previews.set(key, url);
+	return url;
+}
