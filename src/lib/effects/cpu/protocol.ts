@@ -2,7 +2,7 @@
 
 import type { Locale } from '../../i18n';
 
-export type CpuAlgorithm = 'felzenszwalb' | 'fuzzyCMeans' | 'docShadow' | 'hhts' | 'edgeMerge' | 'bm3d' | 'contentAwareFill' | 'localThreshold' | 'claheHistograms' | 'floydSteinberg' | 'median';
+export type CpuAlgorithm = 'felzenszwalb' | 'fuzzyCMeans' | 'docShadow' | 'hhts' | 'edgeMerge' | 'bm3d' | 'contentAwareFill' | 'localThreshold' | 'claheHistograms' | 'floydSteinberg' | 'median' | 'reduceNoise';
 
 export interface WorkerRequest {
 	id: number;

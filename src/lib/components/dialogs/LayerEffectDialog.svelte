@@ -18,6 +18,7 @@
 	import type { EffectSettings } from '../../effects';
 	import { closeDialog } from '../../services/dialogService';
 	import { getSettings } from '../../services/settingsService';
+	import { withPaletteColors } from '../../effects/paletteColors';
 	import {
 		addLayerEffect,
 		updateLayerEffectSettings
@@ -44,7 +45,7 @@
 		existing
 			? { ...existing.settings }
 			: def
-				? getSettings<EffectSettings>(`effects.${def.id}`, def.defaults)
+				? withPaletteColors(def, getSettings<EffectSettings>(`effects.${def.id}`, def.defaults))
 				: {}
 	);
 	let previewOn = $state(true);

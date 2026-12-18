@@ -1,20 +1,28 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
+import { RENDER_BLEND_GLSL, renderBlendParam, unpackColor } from '../renderBlend';
 
 const SCALE = 250;
 const POWER = 50;
 const SEED = 0;
 
+// Paint.NET's Clouds: octaves of Perlin noise (each half the size of the one
+// before, weighted by Roughness) shade from colour 1 (the primary colour) to
+// colour 2 (the secondary colour), laid over the layer with a blend mode.
 const CLOUDS_FRAGMENT = `
-    precision highp float;
-
-    varying vec2 vTextureCoord;
-    uniform vec4 uInputSize;
+    in vec2 vTextureCoord;
+    out vec4 finalColor;
+    uniform sampler2D uTexture;
+    uniform highp vec4 uInputSize;
 
     uniform float uScale;
     uniform float uPower;
     uniform float uSeed;
+    uniform vec3 uColor1;
+    uniform vec3 uColor2;
+    uniform float uBlend;
+${RENDER_BLEND_GLSL}
 
     // Quintic interpolation curve (Paint.NET standard)
     vec2 fade(vec2 t)
@@ -27,7 +35,10 @@ const CLOUDS_FRAGMENT = `
     {
         // Safe integer wrapping (mod 256) without float precision loss
         vec2 ip = mod(mod(p, 256.0) + 256.0, 256.0);
-        float h = fract(sin(dot(ip, vec2(127.1, 311.7)) + octaveSeed) * 43758.5453123);
+        // Hash without sine (Dave Hoskins): the same on every graphics card.
+        vec3 p3 = fract(vec3(ip.xyx + octaveSeed * vec3(0.7531, 0.3217, 0.1913)) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        float h = fract((p3.x + p3.y) * p3.z);
         
         // Snap to 8 exact directional angles (PI / 4 steps)
         float angle = floor(h * 8.0) * 0.78539816339;
@@ -57,43 +68,26 @@ const CLOUDS_FRAGMENT = `
 
     void main()
     {
-        // Centered coordinate space: dx = 2*X - Width, dy = 2*Y - Height
-        vec2 canvasPos = vTextureCoord * uInputSize.xy;
-        vec2 d = 2.0 * canvasPos - uInputSize.xy;
+        // Centred coordinates as in Paint.NET: dx = 2x - width, dy = 2y - height.
+        vec2 d = 2.0 * vTextureCoord * uInputSize.xy - uInputSize.xy;
 
         float val = 0.0;
         float mult = 1.0;
         float div = max(uScale, 1.0);
-
         for (int i = 0; i < 12; i++)
         {
-            if (mult <= 0.03 || div <= 0.0)
+            if (mult <= 0.03 || div < 1.0)
             {
                 break;
             }
-
-            // High-precision division without 65536.0 offset
-            vec2 dr = d / div;
-
-            // Seed per octave (matches Pinta byte-xor variation)
-            float octaveSeed = uSeed + float(i) * 17.13;
-
-            float noise = perlinNoise(dr, octaveSeed);
-
-            val += noise * mult;
-            div /= 2.0;
+            val += perlinNoise(d / div, uSeed + float(i) * 17.13) * mult;
+            div = floor(div / 2.0);
             mult *= uPower;
         }
 
-        // Map noise range [-1, 1] -> [0, 1]
         float t = clamp((val + 1.0) * 0.5, 0.0, 1.0);
-
-        // Sky Blue / White cloud gradient mapping
-        vec3 colBg = vec3(1.0, 1.0, 1.0);
-        vec3 colFg = vec3(0.0, 0.4, 0.8);
-        vec3 finalCol = mix(colBg, colFg, t);
-
-        gl_FragColor = vec4(finalCol, 1.0);
+        vec3 cloud = mix(uColor1, uColor2, t);
+        finalColor = renderBlend(texture(uTexture, vTextureCoord), cloud, 1.0);
     }
 `;
 
@@ -111,7 +105,7 @@ const definition: EffectDefinition = {
         },
         {
             key: 'power',
-            label: m.power(),
+            label: m.roughness(),
             min: 0,
             max: 100,
             step: 1,
@@ -124,18 +118,22 @@ const definition: EffectDefinition = {
             max: 255,
             step: 1,
             default: SEED
-        }
+        },
+        // Black and white unless the effect is opened: then the primary and
+        // secondary colours of the moment.
+        { key: 'color1', label: m.color_1(), kind: 'color', default: 0x000000, fromPalette: 'foreground' },
+        { key: 'color2', label: m.color_2(), kind: 'color', default: 0xffffff, fromPalette: 'background' },
+        renderBlendParam()
     ],
     filter: (settings: EffectSettings) =>
-        makeGlFilter(
-            CLOUDS_FRAGMENT,
-            {
-                uScale: { value: settings.scale, type: 'f32' },
-                uPower: { value: settings.power / 100.0, type: 'f32' },
-                uSeed: { value: settings.seed, type: 'f32' }
-            },
-            0
-        ),
+        makeGlFilter(CLOUDS_FRAGMENT, {
+            uScale: { value: settings.scale ?? SCALE, type: 'f32' },
+            uPower: { value: (settings.power ?? POWER) / 100.0, type: 'f32' },
+            uSeed: { value: settings.seed ?? SEED, type: 'f32' },
+            uColor1: { value: unpackColor(settings.color1 ?? 0x000000), type: 'vec3<f32>' },
+            uColor2: { value: unpackColor(settings.color2 ?? 0xffffff), type: 'vec3<f32>' },
+            uBlend: { value: settings.blend ?? 0, type: 'f32' }
+        }),
     isNoop: () => false
 };
 

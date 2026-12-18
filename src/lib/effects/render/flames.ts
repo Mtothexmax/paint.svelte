@@ -1,6 +1,7 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { NOISE_GLSL, makeGlFilter } from '../shaders';
+import { RENDER_BLEND_GLSL, renderBlendParam } from '../renderBlend';
 
 const SCALE = 8;
 const SEED = 123;
@@ -11,7 +12,10 @@ const FLAMES_FRAGMENT = `
 	in vec2 vTextureCoord;
 	uniform highp vec4 uInputSize;
 	out vec4 finalColor;
+	uniform sampler2D uTexture;
+	uniform float uBlend;
 ${NOISE_GLSL}
+${RENDER_BLEND_GLSL}
 
 	uniform float uScale;
 	uniform float uSeed;
@@ -34,7 +38,7 @@ ${NOISE_GLSL}
 		float n = fbm(q);
 		float rise = 1.0 - vTextureCoord.y;
 		float t = clamp(n * 1.2 + rise * 0.55 - 0.15, 0.0, 1.0);
-		finalColor = vec4(ramp(t), 1.0);
+		finalColor = renderBlend(texture(uTexture, vTextureCoord), ramp(t), 1.0);
 	}
 `;
 
@@ -57,14 +61,16 @@ const definition: EffectDefinition = {
 			max: 1000,
 			step: 1,
 			default: SEED
-		}
+		},
+		renderBlendParam()
 	],
 	filter: (settings: EffectSettings) =>
 		makeGlFilter(
 			FLAMES_FRAGMENT,
 			{
 				uScale: { value: settings.scale, type: 'f32' },
-				uSeed: { value: settings.seed, type: 'f32' }
+				uSeed: { value: settings.seed, type: 'f32' },
+				uBlend: { value: settings.blend ?? 0, type: 'f32' }
 			},
 			0
 		),

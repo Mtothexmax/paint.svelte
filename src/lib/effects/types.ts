@@ -69,6 +69,12 @@ export interface EffectParam {
 	 * dot up moves it towards the TOP of the picture rather than away from it.
 	 */
 	yDown?: boolean;
+	/**
+	 * (color only) Starts as the current primary ('foreground') or secondary
+	 * ('background') colour each time the effect is opened or added, as
+	 * Paint.NET's Clouds does; `default` is only the fallback.
+	 */
+	fromPalette?: 'foreground' | 'background';
 }
 
 export type EffectSettings = Record<string, number>;

@@ -42,6 +42,7 @@
 	import { showNotice } from '../../state/ui';
 	import { closeDialog } from '../../services/dialogService';
 	import { getSettings, saveSettings } from '../../services/settingsService';
+	import { withPaletteColors } from '../../effects/paletteColors';
 	import { rememberLastApplied } from '../../state/repeat';
 	import {
 		adjustmentDialogOrder,
@@ -84,7 +85,7 @@
 	const run = session?.effect ?? def;
 
 	let settings = $state<EffectSettings>(
-		def ? getSettings<EffectSettings>(`effects.${def.id}`, def.defaults) : {}
+		def ? withPaletteColors(def, getSettings<EffectSettings>(`effects.${def.id}`, def.defaults)) : {}
 	);
 	let previewOn = $state(true);
 	let switcherOpen = $state(false);

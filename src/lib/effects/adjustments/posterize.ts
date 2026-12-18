@@ -2,16 +2,17 @@ import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
-// Paint.NET Posterize: round each channel to N discrete levels (N =
-// "Colors per channel"). Formula: v' = round(v * (n-1)) / (n-1).
-// The shader replicates the rounding in straight colour space and then
-// re-premultiplies.
+// Paint.NET Posterize: 2..64 levels per channel, red, green and blue linked
+// or set apart. Paint.NET cuts 0..255 into n EQUAL bins (value v lands in bin
+// ceil(v*n/255) - 1) and gives bin j the value floor(255*j / (n-1)): black and
+// white stay, and the levels lie evenly between them. Straight colour; the
+// shader keeps alpha.
 const POSTERIZE_FRAGMENT = `
 	in vec2 vTextureCoord;
 	out vec4 finalColor;
 
 	uniform sampler2D uTexture;
-	uniform float uLevels;
+	uniform vec3 uLevels;
 
 ${ADJUST_GLSL}
 
@@ -24,36 +25,51 @@ ${ADJUST_GLSL}
 			return;
 		}
 
-		float n = max(uLevels, 2.0);
-		vec3 v = floor(c.rgb * (n - 1.0) + 0.5) / (n - 1.0);
-		finalColor = adjustOutput(v, c.a);
+		vec3 n = clamp(floor(uLevels + 0.5), 2.0, 64.0);
+		vec3 v = floor(clamp(c.rgb, 0.0, 1.0) * 255.0 + 0.5);
+		// Whole numbers throughout; the half steps keep float division from
+		// landing just below one.
+		vec3 bin = max(floor((v * n + 254.5) / 255.0) - 1.0, 0.0);
+		vec3 o = floor((255.0 * bin + 0.5) / (n - 1.0));
+		finalColor = adjustOutput(o / 255.0, c.a);
 	}
 `;
+
+const LEVELS = 16;
+
+/** Levels per channel for the settings: one value when linked. */
+export function posterizeLevels(s: EffectSettings): [number, number, number] {
+	const all = s.levels ?? LEVELS;
+	if ((s.linked ?? 1) !== 0) return [all, all, all];
+	return [s.levelsR ?? all, s.levelsG ?? all, s.levelsB ?? all];
+}
+
+const level = (key: string, label: string, linked: number) => ({
+	key,
+	label,
+	min: 2,
+	max: 64,
+	step: 1,
+	default: LEVELS,
+	showWhen: { key: 'linked', values: [linked] }
+});
 
 const definition: EffectDefinition = {
 	label: m.posterize(),
 	icon: '🎚',
 	params: [
-		{
-			key: 'levels',
-			label: m.colors_per_channel(),
-			min: 2,
-			// 256, not 255: the formula is round(v * (n-1)) / (n-1), which is an
-			// exact identity for 8-bit input only when n-1 = 255, i.e. n = 256.
-			// At 255 the rounding lands on 254 buckets and shifts some channels
-			// by one LSB. The isNoop guard below already tests for 256, so with a
-			// max of 255 it was unreachable dead code and Apply was never
-			// disabled — the top of the range silently did nothing useful.
-			max: 256,
-			step: 1,
-			default: 16
-		}
+		level('levels', m.colors_per_channel(), 1),
+		level('levelsR', m.red_channel(), 0),
+		level('levelsG', m.green_channel(), 0),
+		level('levelsB', m.blue_channel(), 0),
+		{ key: 'linked', label: m.linked(), kind: 'checkbox', default: 1 }
 	],
 	filter: (settings: EffectSettings) =>
 		makeGlFilter(POSTERIZE_FRAGMENT, {
-			uLevels: { value: settings.levels, type: 'f32' }
+			uLevels: { value: posterizeLevels(settings), type: 'vec3<f32>' }
 		}),
-	isNoop: (settings: EffectSettings) => settings.levels >= 256
+	// Paint.NET's top value, 64, still changes the picture.
+	isNoop: () => false
 };
 
 export default definition;

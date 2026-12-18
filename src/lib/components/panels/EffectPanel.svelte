@@ -12,6 +12,7 @@
 	import EffectSelect from '../common/EffectSelect.svelte';
 	import type { EffectSettings } from '../../effects';
 	import { getSettings, saveSettings } from '../../services/settingsService';
+	import { withPaletteColors } from '../../effects/paletteColors';
 	import FilterSlider from '../common/FilterSlider.svelte';
 	import EffectColorRow from '../common/EffectColorRow.svelte';
 	import EffectCheckbox from '../common/EffectCheckbox.svelte';
@@ -208,7 +209,7 @@
 		if (!layerId) return;
 		const def = effectById(effectId);
 		if (!def) return;
-		const settings = getSettings<EffectSettings>(`effects.${def.id}`, def.defaults);
+		const settings = withPaletteColors(def, getSettings<EffectSettings>(`effects.${def.id}`, def.defaults));
 		addLayerEffect(layerId, effectId, settings);
 		addOpen = false;
 		selectedIndex = effects.length > 0 ? effects.length - 1 : 0;
