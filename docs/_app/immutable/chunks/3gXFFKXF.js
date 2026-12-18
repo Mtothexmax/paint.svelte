@@ -1,0 +1,1 @@
+import{i as e}from"./Dz4-zdJY.js";var t=((t={},n={})=>(n.locale??e())===`de`?`Es ist kein Bild geöffnet.`:`No document is open.`);export{t};

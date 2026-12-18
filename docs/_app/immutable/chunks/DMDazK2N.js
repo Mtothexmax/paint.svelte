@@ -1,0 +1,1 @@
+var e=null;function t(){if(e!==null)return e;try{let t=document.createElement(`canvas`),n=t.getContext(`webgl2`)||t.getContext(`webgl`);return n?(e=n.getParameter(n.MAX_TEXTURE_SIZE),e):e=null}catch{return e=null}}export{t};

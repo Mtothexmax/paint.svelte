@@ -1,0 +1,1 @@
+function e(){return{active:!1,kind:`rect`,rect:null,points:null,bounds:null,outlineLoops:null,maskId:null,composite:!1,inverted:!1}}export{e as t};

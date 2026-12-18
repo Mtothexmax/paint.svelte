@@ -1,0 +1,1 @@
+import{i as e}from"./Dz4-zdJY.js";var t=((t={},n={})=>(n.locale??e())===`de`?`Verkleinern`:`Shrink`),n=((t={},n={})=>(n.locale??e())===`de`?`Auswahl anpassen`:`Update Selection`);export{t as n,n as t};
