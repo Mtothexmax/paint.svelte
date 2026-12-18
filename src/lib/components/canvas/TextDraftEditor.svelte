@@ -45,7 +45,25 @@
 	function ownPointers(el: HTMLElement) {
 		const stop = (e: Event) => e.stopPropagation();
 		el.addEventListener('pointerdown', stop);
-		return { destroy: () => el.removeEventListener('pointerdown', stop) };
+		// Fill the part of the screen the on-screen keyboard leaves free, so
+		// Insert and Discard stay above it (the layout viewport keeps its
+		// height when the keyboard opens; only the visual viewport shrinks).
+		const vv = window.visualViewport;
+		const fit = () => {
+			if (!vv) return;
+			el.style.top = `${vv.offsetTop}px`;
+			el.style.height = `${vv.height}px`;
+		};
+		fit();
+		vv?.addEventListener('resize', fit);
+		vv?.addEventListener('scroll', fit);
+		return {
+			destroy: () => {
+				el.removeEventListener('pointerdown', stop);
+				vv?.removeEventListener('resize', fit);
+				vv?.removeEventListener('scroll', fit);
+			}
+		};
 	}
 	/** Puts the caret at the end of the big phone field as it opens, so the
 	 * keyboard comes up right away. */
@@ -133,6 +151,8 @@
 		left: 0;
 		right: 0;
 		top: 0;
+		height: 100dvh;
+		box-sizing: border-box;
 		z-index: 1000;
 		display: flex;
 		flex-direction: column;
@@ -144,8 +164,8 @@
 	}
 	.text-sheet-field {
 		width: 100%;
-		height: 32vh;
-		min-height: 120px;
+		flex: 1;
+		min-height: 48px;
 		resize: none;
 		padding: 10px;
 		font-size: 20px;

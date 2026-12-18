@@ -26,7 +26,15 @@ test('phone: the text is typed in a big field, Insert puts it on the canvas', as
 	const onCanvas = app.locator('textarea.text-draft');
 	await expect(onCanvas).toHaveValue('Hallo Welt');
 	await expect(onCanvas).toHaveAttribute('readonly', '');
+	// The field fills the free space; the buttons stay visible when the
+	// visible area shrinks (on-screen keyboard), here simulated by a lower window.
+	await app.setViewportSize({ width: 400, height: 420 });
+	await app.waitForTimeout(200);
+	const insertBox = (await app.locator('.text-sheet-insert').boundingBox())!;
+	expect(insertBox.y + insertBox.height).toBeLessThanOrEqual(420);
+	expect((await field.boundingBox())!.height).toBeGreaterThan(250);
 	await app.screenshot({ path: 'C:/Users/mtoth/AppData/Local/Temp/claude/8058e9f3efeb525e/d0f13fdd-39f9-4569-bf29-2a2d81f79dc4/scratchpad/text-sheet.png' });
+	await app.setViewportSize({ width: 400, height: 860 });
 	await app.locator('.text-sheet-insert').click();
 	await expect(app.locator('.text-sheet')).toHaveCount(0);
 	await expect(onCanvas).toHaveValue('Hallo Welt');
