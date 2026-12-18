@@ -177,9 +177,10 @@ export class CanvasTools {
 			this.shape.moveTo(e, img);
 			this.line.moveTo(e, img);
 			this.gradient.moveTo(e, img);
-			this.clone.moveTo(e, img);
-			this.recolor.moveTo(e, img);
-			this.brush.moveTo(e, img);
+			const toImage = (p: { clientX: number; clientY: number }) => this.view.imageFromScreen(this.view.screenPoint(p));
+			this.clone.moveTo(e, img, toImage);
+			this.recolor.moveTo(e, img, toImage);
+			this.brush.moveTo(e, img, toImage);
 			this.move.moveTo(e, img);
 			this.selection.moveTo(e, img);
 		}

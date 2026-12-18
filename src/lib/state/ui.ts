@@ -132,6 +132,8 @@ export const brushMode = writable<BrushMode>('paint');
 export const brushTip = writable<BrushTip>('round');
 /** Pen pressure and finger size change the brush strokes (switchable). */
 export const brushPressure = writable(false);
+/** Smoothing: the stroke trails the pointer on a short string (switchable). */
+export const brushSmoothing = writable(false);
 /** Exposure brush: −100 (darker) … 100 (brighter). */
 export const brushExposure = writable(30);
 /** Warp brush: how far pixels follow the stroke, 0…100. */
@@ -177,6 +179,8 @@ if (typeof window !== 'undefined') {
 		if (BRUSH_TIPS.includes(tip as BrushTip)) brushTip.set(tip as BrushTip);
 		const pressure = (p as { pressure?: unknown } | null)?.pressure;
 		if (typeof pressure === 'boolean') brushPressure.set(pressure);
+		const smoothing = (p as { smoothing?: unknown } | null)?.smoothing;
+		if (typeof smoothing === 'boolean') brushSmoothing.set(smoothing);
 		if (typeof p?.exposure === 'number') brushExposure.set(Math.max(-100, Math.min(100, Math.round(p.exposure))));
 		if (typeof p?.strength === 'number') brushWarpStrength.set(Math.max(0, Math.min(100, Math.round(p.strength))));
 	} catch {
@@ -190,6 +194,7 @@ if (typeof window !== 'undefined') {
 					mode: get(brushMode),
 					tip: get(brushTip),
 					pressure: get(brushPressure),
+					smoothing: get(brushSmoothing),
 					exposure: get(brushExposure),
 					strength: get(brushWarpStrength),
 					shadows: get(brushExposureShadows),
@@ -206,6 +211,7 @@ if (typeof window !== 'undefined') {
 	brushMode.subscribe(save);
 	brushTip.subscribe(save);
 	brushPressure.subscribe(save);
+	brushSmoothing.subscribe(save);
 	brushExposure.subscribe(save);
 	brushWarpStrength.subscribe(save);
 	brushExposureShadows.subscribe(save);

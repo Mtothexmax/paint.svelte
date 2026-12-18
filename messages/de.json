@@ -1049,6 +1049,8 @@
 	"strength": "Stärke",
 	"stretch_to_the_canvas": "Auf die Leinwand strecken",
 	"strikethrough": "Durchgestrichen",
+	"stroke_smoothing": "Glätten",
+	"stroke_smoothing_hint": "Glätten: der Strich folgt dem Zeiger etwas nach und lässt kleines Zittern weg",
 	"structure": "Struktur",
 	"stylize": "Stilisieren",
 	"subtract": "Abziehen",

@@ -28,8 +28,10 @@ interface Option {
 		/** Extra controls at the top of the menu (e.g. a switch); clicking
 		 * them leaves the menu open. */
 		header?: Snippet;
+		/** Phones: options with a sample stroke show only icon and stroke. */
+		compact?: boolean;
 	}
-	let { options, value = $bindable(), title = '', titleInButton = false, header }: Props = $props();
+	let { options, value = $bindable(), title = '', titleInButton = false, header, compact = false }: Props = $props();
 
 	let btn: HTMLDivElement;
 	let menuEl = $state<HTMLDivElement>();
@@ -122,10 +124,10 @@ interface Option {
 			<div class="isp-header">{@render header()}</div>
 		{/if}
 		{#each options as opt (opt.id)}
-			<button class="isp-item" class:on={opt.id === value} class:has-stroke={!!opt.preview} onclick={() => select(opt.id)} title={opt.preview ? opt.description : undefined}>
+			<button class="isp-item" class:on={opt.id === value} class:has-stroke={!!opt.preview} onclick={() => select(opt.id)} title={opt.preview ? opt.description : undefined} aria-label={compact && opt.preview ? opt.label : undefined}>
 				<span class="isp-item-icon">{@render svg(opt.icon)}</span>
 				<span class="isp-item-texts">
-					<span class="isp-item-label">{opt.label}</span>
+					{#if !(compact && opt.preview)}<span class="isp-item-label">{opt.label}</span>{/if}
 					{#if opt.preview}
 						<span class="isp-item-stroke" role="img" aria-label={opt.description} style="--stroke: url({opt.preview()})"></span>
 					{:else}

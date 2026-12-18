@@ -201,6 +201,11 @@ test('the phone colour pair swaps the colours', async ({ app }) => {
 	await app.evaluate(async () => (await window.kit.lib('state/ui.ts')).activeToolId.set('brush'));
 	expect(await app.locator('.isp-label-inline').count()).toBe(0);
 	await app.screenshot({ path: 'C:/Users/mtoth/AppData/Local/Temp/claude/8058e9f3efeb525e/d0f13fdd-39f9-4569-bf29-2a2d81f79dc4/scratchpad/phone.png' });
+	// The brush menu on a phone: switches with icons, tips without names.
+	await app.locator('.isp-arrow').first().click();
+	await expect(app.locator('.isp-menu .isp-item-label')).toHaveCount(0);
+	await expect(app.locator('.isp-switch-label')).toHaveCount(0);
+	await app.screenshot({ path: 'C:/Users/mtoth/AppData/Local/Temp/claude/8058e9f3efeb525e/d0f13fdd-39f9-4569-bf29-2a2d81f79dc4/scratchpad/phone-menu.png' });
 });
 
 test('dialogs put the caret into their first field on a computer, not on a phone', async ({ app }) => {
@@ -216,4 +221,45 @@ test('dialogs put the caret into their first field on a computer, not on a phone
 	await app.setViewportSize({ width: 400, height: 860 });
 	await app.evaluate(async () => (await window.kit.lib('state/mobile.ts')).layoutMode.set('mobile'));
 	expect(await focused()).not.toBe('INPUT');
+});
+
+test('strokes bend through the pointer positions; smoothing leaves out small wobbles', async ({ app }) => {
+	const run = (smoothing: boolean, pts: number[][]) =>
+		app.evaluate(
+			async ({ smoothing, pts }) => {
+				const { Stroke } = await window.kit.lib('components/canvas/stroke.svelte.ts');
+				(await window.kit.lib('state/ui.ts')).brushSmoothing.set(smoothing);
+				const got: { x: number; y: number }[] = [];
+				const s = new Stroke();
+				s.engine = { lineTo: (p: { x: number; y: number }) => got.push({ x: p.x, y: p.y }), finish() {}, cancel() {} };
+				const ev = (type: string, x: number, y: number) => new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, pointerType: 'mouse' });
+				s.start(ev('pointerdown', pts[0][0], pts[0][1]));
+				const id = (p: { clientX: number; clientY: number }) => ({ x: p.clientX, y: p.clientY });
+				for (const [x, y] of pts.slice(1)) s.moveTo(ev('pointermove', x, y), { x, y }, id);
+				s.finish();
+				(await window.kit.lib('state/ui.ts')).brushSmoothing.set(false);
+				return got;
+			},
+			{ smoothing, pts }
+		);
+	// A square's corners, far apart: the stroke passes every corner on a
+	// curve, in small steps, and bulges past the straight edge between them.
+	const square = [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0], [100, 0]];
+	const curve = await run(false, square);
+	for (const [x, y] of square.slice(1)) expect(curve.some((p) => Math.hypot(p.x - x, p.y - y) < 0.01)).toBe(true);
+	for (let i = 1; i < curve.length; i++) expect(Math.hypot(curve[i].x - curve[i - 1].x, curve[i].y - curve[i - 1].y)).toBeLessThan(3);
+	expect(Math.max(...curve.map((p) => p.x))).toBeGreaterThan(105);
+	// A shaky straight line: without smoothing the shake stays, with it the
+	// line is (nearly) straight.
+	const shaky = Array.from({ length: 60 }, (_, i) => [i * 4, 50 + (i % 2 ? 4 : -4)]);
+	const spread = (ps: { y: number }[]) => {
+		const ys = ps.slice(Math.floor(ps.length / 4)).map((p) => p.y);
+		return Math.max(...ys) - Math.min(...ys);
+	};
+	const raw = await run(false, shaky);
+	const smooth = await run(true, shaky);
+	expect(spread(raw)).toBeGreaterThan(7);
+	expect(spread(smooth)).toBeLessThan(3);
+	// Inside the string's length nothing is drawn yet.
+	expect(await run(true, [[0, 0], [5, 3], [8, -4]])).toHaveLength(0);
 });

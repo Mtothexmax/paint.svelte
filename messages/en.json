@@ -1049,6 +1049,8 @@
 	"strength": "Strength",
 	"stretch_to_the_canvas": "Stretch to the canvas",
 	"strikethrough": "Strikethrough",
+	"stroke_smoothing": "Smoothing",
+	"stroke_smoothing_hint": "Smoothing: the stroke trails the pointer a little and leaves out small wobbles",
 	"structure": "Structure",
 	"stylize": "Stylize",
 	"subtract": "Subtract",
