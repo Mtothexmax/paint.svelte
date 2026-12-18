@@ -66,16 +66,18 @@ const MOTION_BLUR_FRAGMENT = `
         vec2 startOffset = uCentered > 0.5 ? -0.5 * endOffset : vec2(0.0);
 
         vec4 acc = vec4(0.0);
-        const int SAMPLES = 32;
+        // About one sample per pixel of the streak, so no separate copies show.
+        int samples = int(clamp(ceil(uDistance) + 1.0, 2.0, 1024.0));
 
-        for (int i = 0; i < SAMPLES; i++)
+        for (int i = 0; i < 1024; i++)
         {
-            float t = float(i) / float(SAMPLES - 1);
+            if (i >= samples) break;
+            float t = float(i) / float(samples - 1);
             vec2 uv = vTextureCoord + startOffset + t * endOffset;
             acc += sampleTexture(uv);
         }
 
-        gl_FragColor = acc / float(SAMPLES);
+        gl_FragColor = acc / float(samples);
     }
 `;
 

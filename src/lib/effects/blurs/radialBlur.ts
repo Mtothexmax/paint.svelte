@@ -30,10 +30,13 @@ const RADIAL_BLUR_FRAGMENT = `
         vec4 accum = vec4(0.0);
         float count = 0.0;
 
-        // Dynamic sample count derived from quality setting (32 to 96 samples)
-        int samples = int(16.0 + uQuality * 16.0);
+        // Samples by the length of the arc in pixels: quality 2 takes about one
+        // per pixel, 5 two and a half, so far from the centre no separate
+        // copies show.
+        float arc = 2.0 * uAngle * length(relPx);
+        int samples = int(clamp(ceil(arc * uQuality * 0.5) + 1.0, 8.0, 2048.0));
 
-        for (int i = 0; i < 96; i++)
+        for (int i = 0; i < 2048; i++)
         {
             if (i >= samples)
             {

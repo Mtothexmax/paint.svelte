@@ -17,27 +17,24 @@ const GLOW_FRAGMENT = `
     uniform float uBrightness;
     uniform float uContrast;
 
-    // Multi-ring Gaussian sample disk
+    // Gaussian over a disc: 96 samples on a sunflower spiral cover it evenly,
+    // so no rings of copies show.
     vec4 getBlurred(vec2 uv, vec2 texel, float radius)
     {
-        vec4 accum = texture2D(uTexture, uv);
-        float total = 1.0;
-        float rStep = max(radius * 0.4, 0.5);
-
-        for (int i = 0; i < 8; i++)
+        float sigma = max(radius * 0.6, 0.5);
+        float reach = 2.5 * sigma;
+        vec4 accum = vec4(0.0);
+        float total = 0.0;
+        vec2 dir = vec2(1.0, 0.0);
+        mat2 turn = mat2(-0.7373688781, 0.6754902943, -0.6754902943, -0.7373688781);
+        for (int i = 0; i < 96; i++)
         {
-            float angle = float(i) * 0.78539816339; // PI / 4
-            vec2 dir = vec2(cos(angle), sin(angle));
-
-            // Inner Ring
-            accum += texture2D(uTexture, uv + dir * rStep * texel) * 0.6;
-            total += 0.6;
-
-            // Outer Ring
-            accum += texture2D(uTexture, uv + dir * rStep * 2.0 * texel) * 0.3;
-            total += 0.3;
+            float d = reach * sqrt((float(i) + 0.5) / 96.0);
+            float w = exp(-0.5 * d * d / (sigma * sigma));
+            accum += texture2D(uTexture, uv + dir * d * texel) * w;
+            total += w;
+            dir = turn * dir;
         }
-
         return accum / total;
     }
 
@@ -108,11 +105,11 @@ const definition: EffectDefinition = {
                 uRadius: { value: settings.radius, type: 'f32' },
                 uBrightness: { value: settings.brightness / 100, type: 'f32' },
                 uContrast: { value: settings.contrast / 100, type: 'f32' }
-            },
-            Math.ceil(settings.radius)
+            }
         ),
-    isNoop: (settings: EffectSettings) =>
-        settings.radius <= 0 || (settings.brightness === 0 && settings.contrast === 0)
+    // Even at brightness and contrast 0 the softened picture is screened over
+    // the original: it still glows.
+    isNoop: (settings: EffectSettings) => settings.radius <= 0
 };
 
 export default definition;

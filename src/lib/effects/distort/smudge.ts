@@ -1,6 +1,6 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
-import { documentAspect, makeGlFilter } from '../shaders';
+import { makeGlFilter } from '../shaders';
 
 const STRENGTH = 40;
 
@@ -13,7 +13,10 @@ const SMUDGE_FRAGMENT = `
 
 	uniform vec2 uCenter;
 	uniform float uStrength;
-	uniform float uAspect;
+	// The picture's own shape (not the active document's: a live layer
+	// effect may belong to another one).
+	uniform highp vec4 uInputSize;
+	#define uAspect (uInputSize.x / uInputSize.y)
 
 	void main()
 	{
@@ -58,8 +61,9 @@ const definition: EffectDefinition = {
 			SMUDGE_FRAGMENT,
 			{
 				uCenter: { value: [settings.centerX / 100, settings.centerY / 100], type: 'vec2<f32>' },
-				uStrength: { value: settings.strength * 0.02, type: 'f32' },
-				uAspect: { value: documentAspect(), type: 'f32' }
+				// Pulling in stops short of -1: beyond it the picture would fold
+				// over and the middle show mirrored.
+				uStrength: { value: settings.strength * (settings.strength < 0 ? 0.0095 : 0.02), type: 'f32' }
 			},
 			0
 		),

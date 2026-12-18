@@ -1,22 +1,28 @@
 import { m } from '../../i18n';
-import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition } from '../types';
+import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
-// Classic sepia toning (Paint.NET's Sepia is a fixed, one-shot matrix).
+// Paint.NET's Sepia: grey first, then warmed by a gamma per channel (red
+// lifted, blue lowered), so black stays black and white stays white.
+const FRAGMENT = `
+	in vec2 vTextureCoord;
+	out vec4 finalColor;
+	uniform sampler2D uTexture;
+
+${ADJUST_GLSL}
+
+	void main()
+	{
+		vec4 c = adjustSample(uTexture, vTextureCoord);
+		float y = luma(c.rgb);
+		finalColor = adjustOutput(pow(vec3(y), vec3(0.8, 1.0, 1.2)), c.a);
+	}
+`;
 const definition: EffectDefinition = {
 	label: m.sepia(),
 	icon: '📜',
 	params: [],
-	filter: () => {
-		const cm = new ColorMatrixFilter();
-		cm.matrix = [
-			0.393, 0.769, 0.189, 0, 0,
-			0.349, 0.686, 0.168, 0, 0,
-			0.272, 0.534, 0.131, 0, 0,
-			0, 0, 0, 1, 0
-		];
-		return cm;
-	},
+	filter: () => makeGlFilter(FRAGMENT, {}),
 	isNoop: () => false
 };
 

@@ -1,6 +1,6 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
-import { documentAspect, makeGlFilter } from '../shaders';
+import { makeGlFilter } from '../shaders';
 
 // Maps the image into polar coordinates around the centre and flips the
 // radius (r′ = maxR − r), collapsing the edges into the middle.
@@ -9,7 +9,10 @@ const POLAR_FRAGMENT = `
 	uniform sampler2D uTexture;
 	out vec4 finalColor;
 
-	uniform float uAspect;
+	// The picture's own shape (not the active document's: a live layer
+	// effect may belong to another one).
+	uniform highp vec4 uInputSize;
+	#define uAspect (uInputSize.x / uInputSize.y)
 	uniform vec2 uCenter;
 
 	void main()
@@ -56,7 +59,6 @@ const definition: EffectDefinition = {
 		makeGlFilter(
 			POLAR_FRAGMENT,
 			{
-				uAspect: { value: documentAspect(), type: 'f32' },
 				uCenter: {
 					value: [settings.centerX / 100, settings.centerY / 100],
 					type: 'vec2<f32>'

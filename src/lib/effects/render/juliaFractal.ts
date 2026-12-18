@@ -1,11 +1,11 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
-import { documentAspect, makeGlFilter } from '../shaders';
+import { makeGlFilter } from '../shaders';
 
 const ITERATIONS = 64;
 const ZOOM = 1;
-const CENTER_X = 50;
-const CENTER_Y = 50;
+const CENTER_X = 0;
+const CENTER_Y = 0;
 
 // Escape-time Julia set (c = -0.8 + 0.156i): the viewport is normalised to
 // the document aspect and centred on the chosen point, then every pixel is
@@ -17,11 +17,16 @@ const JULIA_FRAGMENT = `
 	uniform float uIterations;
 	uniform float uZoom;
 	uniform vec2 uCenter;
-	uniform float uAspect;
+	// The picture's own shape (not the active document's: a live layer
+	// effect may belong to another one).
+	uniform highp vec4 uInputSize;
+	#define uAspect (uInputSize.x / uInputSize.y)
 
 	void main()
 	{
-		vec2 p = (vTextureCoord - vec2(0.5)) * vec2(uAspect, 1.0) / uZoom + uCenter;
+		// Zoom 1 shows 3 units top to bottom, the whole set; the imaginary axis
+		// points up, so the centre pad moves the view the same way on both axes.
+		vec2 p = (vTextureCoord - vec2(0.5)) * vec2(uAspect, -1.0) * 3.0 / uZoom + uCenter;
 		vec2 z = p;
 		const vec2 c = vec2(-0.8, 0.156);
 		int iters = 0;
@@ -84,8 +89,7 @@ const definition: EffectDefinition = {
 				uCenter: {
 					value: [settings.centerX / 100, settings.centerY / 100],
 					type: 'vec2<f32>'
-				},
-				uAspect: { value: documentAspect(), type: 'f32' }
+				}
 			},
 			0
 		),

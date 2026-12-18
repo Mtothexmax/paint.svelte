@@ -53,10 +53,13 @@ export function evalCurve(points: CurvePoint[], t: number): number {
 		if (t >= points[i].x && t <= points[i + 1].x) break;
 	}
 
-	const p0 = points[Math.max(0, i - 1)];
 	const p1 = points[i];
 	const p2 = points[i + 1];
-	const p3 = points[Math.min(n - 1, i + 2)];
+	// Past the ends the curve goes on straight: the missing neighbour is the
+	// next point mirrored. (Repeating the end point instead bent even the
+	// plain diagonal into an S, so the default curve changed the picture.)
+	const p0 = i > 0 ? points[i - 1] : { x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y };
+	const p3 = i + 2 < n ? points[i + 2] : { x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y };
 
 	const s = (t - p1.x) / Math.max(p2.x - p1.x, 1e-6);
 

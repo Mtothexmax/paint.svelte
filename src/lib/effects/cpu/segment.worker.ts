@@ -12,6 +12,7 @@ import { contentAwareFill, type ContentAwareOptions } from './contentAwareFill';
 import { localThreshold, type LocalThresholdOptions } from './localThreshold';
 import { claheHistograms, type ClaheGrid } from './clahe';
 import { floydSteinberg, type FloydSteinbergOptions } from './floydSteinberg';
+import { median, type MedianOptions } from './median';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
@@ -41,6 +42,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
 			out = bm3d(src, width, height, settings as unknown as Bm3dOptions);
 		} else if (algorithm === 'floydSteinberg') {
 			out = floydSteinberg(src, width, height, settings as unknown as FloydSteinbergOptions);
+		} else if (algorithm === 'median') {
+			out = median(src, width, height, settings as unknown as MedianOptions);
 		} else if (algorithm === 'claheHistograms') {
 			out = new Uint8ClampedArray(claheHistograms(src, width, height, settings as unknown as ClaheGrid).buffer);
 		} else if (algorithm === 'localThreshold') {

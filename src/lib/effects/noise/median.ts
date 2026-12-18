@@ -1,15 +1,22 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { makeGlFilter } from '../shaders';
+import { runCpuParallel } from '../cpu/run';
 
 const RADIUS = 10;
 const PERCENTILE = 50;
-const QUALITY = 3;
 
-const MAX_GRID = 6;
-const MAX_SAMPLES = 120;
+/** Up to this radius the window fits into one shader pass and is exact. */
+const GPU_RADIUS = 6;
+/** Pixels in a round window of radius 6. */
+const SAMPLES = 113;
 
-const HILO_MEDIAN_FRAGMENT = `#version 300 es
+// Each channel's value at the wanted percentile among the pixels of a round
+// window, found by halving the range 8 times (one step per bit). Larger
+// windows are computed exactly on the CPU (cpu/median.ts); only a live layer
+// effect, which has to be a shader, takes 113 pixels spread over the whole
+// window there instead.
+const FRAGMENT = `#version 300 es
 precision highp float;
 
 in vec2 vTextureCoord;
@@ -23,72 +30,54 @@ uniform float uPercentile;
 void main()
 {
     vec2 texel = uInputSize.zw;
+    int r = int(uRadius + 0.5);
+    vec4 samples[${SAMPLES}];
+    int n = 0;
 
-    // Exact half-pixel offsets anchoring bounds to outer pixel centers
-    vec2 minUV = 0.5 * texel;
-    vec2 maxUV = vec2(1.0) - 0.5 * texel;
-
-    vec2 uv = clamp(vTextureCoord, minUV, maxUV);
-
-    if (uRadius <= 0.0)
+    if (r <= ${GPU_RADIUS})
     {
-        fragColor = texture(uTexture, uv);
-        return;
-    }
-
-    int r = int(clamp(floor(uRadius + 0.5), 1.0, float(${MAX_GRID})));
-    int rSq = r * r;
-
-    vec4 samples[${MAX_SAMPLES}];
-    int totalSamples = 0;
-
-    // Isotropic circular sampling window
-    for (int dy = -${MAX_GRID}; dy <= ${MAX_GRID}; dy++)
-    {
-        if (dy < -r || dy > r) continue;
-
-        for (int dx = -${MAX_GRID}; dx <= ${MAX_GRID}; dx++)
+        for (int dy = -${GPU_RADIUS}; dy <= ${GPU_RADIUS}; dy++)
         {
-            if (dx < -r || dx > r) continue;
-
-            if ((dx * dx + dy * dy) > rSq) continue;
-
-            // Clamping out-of-bounds coordinates duplicates the outermost image edge pixels
-            vec2 sampleUV = clamp(uv + vec2(float(dx), float(dy)) * texel, minUV, maxUV);
-            samples[totalSamples] = texture(uTexture, sampleUV);
-            totalSamples++;
+            for (int dx = -${GPU_RADIUS}; dx <= ${GPU_RADIUS}; dx++)
+            {
+                if (dx * dx + dy * dy > r * r) continue;
+                vec2 uv = vTextureCoord + vec2(float(dx), float(dy)) * texel;
+                if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+                samples[n++] = texture(uTexture, uv);
+            }
+        }
+    }
+    else
+    {
+        // A sunflower spiral spreads the samples evenly over the window.
+        vec2 dir = vec2(1.0, 0.0);
+        const mat2 turn = mat2(-0.7373688781, 0.6754902943, -0.6754902943, -0.7373688781);
+        for (int i = 0; i < ${SAMPLES}; i++)
+        {
+            vec2 off = floor(dir * uRadius * sqrt((float(i) + 0.5) / ${SAMPLES}.0) + 0.5);
+            dir = turn * dir;
+            vec2 uv = vTextureCoord + off * texel;
+            if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+            samples[n++] = texture(uTexture, uv);
         }
     }
 
-    if (totalSamples == 0)
-    {
-        fragColor = texture(uTexture, uv);
-        return;
-    }
-
-    // Hi-Lo (Binary Search) median over cached samples
-    float targetIndex = floor(clamp(uPercentile, 0.0, 1.0) * float(totalSamples - 1));
-    float targetThreshold = targetIndex + 0.5;
-
+    float rank = floor(uPercentile * float(n - 1)) + 0.5;
     vec4 lo = vec4(0.0);
     vec4 hi = vec4(1.0);
-
-    for (int stepIdx = 0; stepIdx < 8; stepIdx++)
+    for (int s = 0; s < 8; s++)
     {
         vec4 mid = (lo + hi) * 0.5;
         vec4 count = vec4(0.0);
-
-        for (int i = 0; i < ${MAX_SAMPLES}; i++)
+        for (int i = 0; i < ${SAMPLES}; i++)
         {
-            if (i >= totalSamples) break;
+            if (i >= n) break;
             count += step(samples[i], mid);
         }
-
-        vec4 ge = step(vec4(targetThreshold), count);
-        hi = mix(hi, mid, ge);
-        lo = mix(mid, lo, ge);
+        vec4 enough = step(vec4(rank), count);
+        hi = mix(hi, mid, enough);
+        lo = mix(mid, lo, enough);
     }
-
     fragColor = (lo + hi) * 0.5;
 }
 `;
@@ -113,63 +102,18 @@ const definition: EffectDefinition = {
             max: 100,
             step: 1,
             default: PERCENTILE
-        },
-        {
-            key: 'quality',
-            label: m.quality(),
-            min: 1,
-            max: 5,
-            step: 1,
-            default: QUALITY
         }
     ],
 
-    filter: (settings: EffectSettings) => {
-        const radius = Math.max(0, Math.round(settings.radius));
-        const percentile = (settings.percentile ?? PERCENTILE) / 100;
-        const quality = Math.max(1, Math.min(5, settings.quality ?? QUALITY));
+    filter: (settings: EffectSettings) =>
+        makeGlFilter(FRAGMENT, {
+            uRadius: { value: Math.max(1, Math.round(settings.radius)), type: 'f32' },
+            uPercentile: { value: (settings.percentile ?? PERCENTILE) / 100, type: 'f32' }
+        }),
 
-        if (radius <= 0) return [];
-
-        const maxPassRadius = Math.min(MAX_GRID, 1 + quality);
-
-        // Single pass path (padding = 0 retains edge pixels)
-        if (radius <= maxPassRadius) {
-            return makeGlFilter(
-                HILO_MEDIAN_FRAGMENT,
-                {
-                    uRadius: { value: radius, type: 'f32' },
-                    uPercentile: { value: percentile, type: 'f32' }
-                },
-                0
-            );
-        }
-
-        // Multi-pass execution path (padding = 0 prevents border transparency leakage across passes)
-        const passesCount = Math.max(quality, Math.ceil(radius / maxPassRadius));
-        const passRadius = Math.min(maxPassRadius, Math.max(1, Math.round(radius / passesCount)));
-        const resolution = radius > 20 ? 0.5 : 1.0;
-
-        const passes = [];
-        for (let i = 0; i < passesCount; i++) {
-            const pass = makeGlFilter(
-                HILO_MEDIAN_FRAGMENT,
-                {
-                    uRadius: { value: passRadius, type: 'f32' },
-                    uPercentile: { value: percentile, type: 'f32' }
-                },
-                0
-            );
-
-            if (resolution < 1.0) {
-                pass.resolution = resolution;
-            }
-
-            passes.push(pass);
-        }
-
-        return passes;
-    },
+    compute: (input, settings, signal) =>
+        runCpuParallel('median', input, { radius: settings.radius, percentile: settings.percentile ?? PERCENTILE }, signal, Math.round(settings.radius)),
+    usesCompute: (settings: EffectSettings) => Math.round(settings.radius) > GPU_RADIUS,
 
     isNoop: (settings: EffectSettings) => settings.radius <= 0
 };

@@ -22,21 +22,21 @@ const RED_EYE_FRAGMENT = `
 	void main()
 	{
 		vec4 c = texture(uTexture, vTextureCoord);
-		float r = redness(c.rgb);
-		float isRed = step(0.25, r) * step(c.r, 0.65);
-		if (isRed > 0.5)
-		{
-			vec3 corrected = vec3(0.45, 0.40, 0.38) * c.r;
-			vec3 target = mix(c.rgb, corrected, isRed * uStrength);
-			float bright = dot(target, vec3(0.299, 0.587, 0.114));
-			target *= mix(1.0, 0.55, uStrength);
-			target = max(target, 0.0);
-			finalColor = vec4(mix(c.rgb, target, uStrength), c.a);
-		}
-		else
+		if (c.a <= 0.0)
 		{
 			finalColor = c;
+			return;
 		}
+		// Straight colour: whether a pixel is red does not depend on coverage.
+		vec3 s = c.rgb / c.a;
+		// How much redder than green and blue, relative to its red, eased in
+		// so there is no hard border between corrected and kept pixels.
+		float isRed = smoothstep(0.25, 0.45, redness(s) / max(s.r, 1e-3)) * step(0.15, s.r);
+		// Red drops to the other two channels: a dark, neutral pupil.
+		float other = max(s.g, s.b);
+		vec3 corrected = vec3(other, s.g, s.b) * 0.8;
+		vec3 outS = mix(s, corrected, isRed * uStrength);
+		finalColor = vec4(outS * c.a, c.a);
 	}
 `;
 

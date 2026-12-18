@@ -9,6 +9,7 @@ const SEED = 123;
 // is graded along a blue→red ramp that brightens toward the top of the frame.
 const FLAMES_FRAGMENT = `
 	in vec2 vTextureCoord;
+	uniform highp vec4 uInputSize;
 	out vec4 finalColor;
 ${NOISE_GLSL}
 
@@ -27,7 +28,8 @@ ${NOISE_GLSL}
 
 	void main()
 	{
-		vec2 p = vTextureCoord * uScale + vec2(uSeed * 0.03, 0.0);
+		// Square noise on any picture shape; each seed jumps somewhere else.
+		vec2 p = vTextureCoord * vec2(uInputSize.x / uInputSize.y, 1.0) * uScale + vec2(mod(uSeed * 37.13, 97.0), mod(uSeed * 53.71, 89.0));
 		vec2 q = p + vec2(fbm(p), fbm(p + vec2(5.2, 1.3)));
 		float n = fbm(q);
 		float rise = 1.0 - vTextureCoord.y;

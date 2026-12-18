@@ -23,7 +23,9 @@ function analyzeLevels(): ChannelLevels | null {
 	const layer = doc?.activeLayer;
 	if (!doc || !layer || !hasEditorRenderer()) return null;
 
-	if (cacheSurfaceId === layer.surfaceId && cacheLevels) return cacheLevels;
+	// The selection decides which pixels count, so it is part of the key.
+	const key = `${layer.surfaceId} ${doc.selection.active ? doc.selection.maskId : ''}`;
+	if (cacheSurfaceId === key && cacheLevels) return cacheLevels;
 
 	const renderer = getEditorRenderer();
 	const surfaces = renderer.surfaces;
@@ -41,13 +43,19 @@ function analyzeLevels(): ChannelLevels | null {
 	);
 
 	if (ew !== w || eh !== h) return null;
+	// With a selection, only the selected pixels count (as in Paint.NET).
+	const sel = doc.selection;
+	const mask =
+		sel.active && sel.maskId && surfaces.has(sel.maskId)
+			? extractStraightBytes(renderer, surfaces.getTexture(sel.maskId), w, h).pixels
+			: null;
 
 	let rMin = 255, gMin = 255, bMin = 255;
 	let rMax = 0, gMax = 0, bMax = 0;
 
 	for (let i = 0; i < px.length; i += 4) {
 		const a = px[i + 3];
-		if (a === 0) continue;
+		if (a === 0 || (mask && mask[i + 3] < 128)) continue;
 		const r = px[i], g = px[i + 1], b = px[i + 2];
 		if (r < rMin) rMin = r;
 		if (g < gMin) gMin = g;
@@ -71,7 +79,7 @@ function analyzeLevels(): ChannelLevels | null {
 			]
 		};
 	}
-	cacheSurfaceId = layer.surfaceId;
+	cacheSurfaceId = key;
 	return cacheLevels;
 }
 

@@ -72,8 +72,7 @@ const definition: EffectDefinition = {
 				// shader's (-cos, +sin) light-travel direction.
 				uAngle: { value: ((90 + settings.angle) * Math.PI) / 180, type: 'f32' },
 				uStrength: { value: 1.5 * (settings.strength / 100) + 0.1, type: 'f32' }
-			},
-			1
+			}
 		),
 	isNoop: (settings: EffectSettings) => settings.strength <= 0
 };

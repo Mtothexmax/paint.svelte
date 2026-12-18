@@ -36,7 +36,9 @@ const REDUCE_NOISE_FRAGMENT = `
 			{
 				if (gx == 0 && gy == 0) continue;
 				vec2 off = vec2(float(gx), float(gy)) * texel;
-				vec4 c = texture(uTexture, clamp(vTextureCoord + off, 0.0, 1.0));
+				vec2 uv = vTextureCoord + off;
+				if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+				vec4 c = texture(uTexture, uv);
 				float d = abs(lum(c) - cl);
 				if (d < uThreshold)
 				{
@@ -78,7 +80,7 @@ const definition: EffectDefinition = {
 				uAmount: { value: settings.amount / 100, type: 'f32' },
 				uThreshold: { value: settings.threshold * 0.004, type: 'f32' }
 			},
-			1
+			0
 		),
 	isNoop: (settings: EffectSettings) => settings.amount <= 0
 };

@@ -67,13 +67,18 @@ const MANDELBROT_FRAGMENT = `
         // Paint.NET coordinate setup: (2*X - Width) / Height
         vec2 canvasPos = vTextureCoord * uInputSize.xy;
         vec2 baseUV = (2.0 * canvasPos - uInputSize.xy) / uInputSize.y;
+        // The imaginary axis points up, as in maths: then the offset pad moves
+        // the view the same way on both axes, and the angle dial turns
+        // clockwise like every other dial. (The set is symmetric about the
+        // real axis, so the default picture stays the same.)
+        baseUV.y = -baseUV.y;
 
         // Rotation matrix
         float rad = uAngle * 0.01745329251; // Degrees to radians
         mat2 rot = mat2(cos(rad), sin(rad), -sin(rad), cos(rad));
 
         float effectiveZoom = 1.0 + 20.0 * (uZoom / 100.0);
-        vec2 offsetBasis = vec2(-0.7, -0.29) + uOffset;
+        vec2 offsetBasis = vec2(-0.7, 0.29) + uOffset;
 
         vec3 colorAcc = vec3(0.0);
         float samples = uQuality > 1.0 ? 4.0 : 1.0;

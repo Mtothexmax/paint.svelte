@@ -1,6 +1,6 @@
 import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
-import { documentAspect, makeGlFilter } from '../shaders';
+import { makeGlFilter } from '../shaders';
 
 /**
  * Vignette Removal: brightens the darkened corners a lens leaves on a photo.
@@ -22,7 +22,10 @@ const VIGNETTE_REMOVAL_FRAGMENT = `
 	out vec4 finalColor;
 
 	uniform vec2 uCenter;
-	uniform float uAspect;
+	// The picture's own shape (not the active document's: a live layer
+	// effect may belong to another one).
+	uniform highp vec4 uInputSize;
+	#define uAspect (uInputSize.x / uInputSize.y)
 	uniform float uAmount;
 	uniform float uStart;
 	uniform float uFalloff;
@@ -101,7 +104,6 @@ const definition: EffectDefinition = {
 			VIGNETTE_REMOVAL_FRAGMENT,
 			{
 				uCenter: { value: [(settings.centerX ?? 50) / 100, (settings.centerY ?? 50) / 100], type: 'vec2<f32>' },
-				uAspect: { value: documentAspect(), type: 'f32' },
 				// Amount 100 → up to 3× the light (≈ +1.6 EV) in the corners.
 				uAmount: { value: ((settings.amount ?? 40) / 100) * 2, type: 'f32' },
 				uStart: { value: (settings.start ?? 25) / 100, type: 'f32' },

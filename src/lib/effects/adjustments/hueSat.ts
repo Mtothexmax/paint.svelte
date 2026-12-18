@@ -1,6 +1,6 @@
 import { m } from '../../i18n';
-import { ColorMatrixFilter } from 'pixi.js';
 import type { EffectDefinition, EffectSettings } from '../types';
+import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
 const HUE = 0;
 const SAT = 100;
@@ -14,8 +14,46 @@ const SAT_GRADIENT =
 const LIGHT_GRADIENT = 'linear-gradient(90deg, #000 0%, #fff 100%)';
 
 // Paint.NET ranges: Hue -180..180°, Saturation/Lightness 0..200 with 100 =
-// unchanged. Composed into a single ColorMatrixFilter (Pixi handles the
-// premultiply round-trip).
+// unchanged. In HSV, as Paint.NET does: the hue turns, the saturation is
+// scaled (0 = grey), and lightness blends toward white above 100 and toward
+// black below it.
+const FRAGMENT = `
+	in vec2 vTextureCoord;
+	out vec4 finalColor;
+	uniform sampler2D uTexture;
+	uniform float uHue;
+	uniform float uSat;
+	uniform float uLight;
+
+${ADJUST_GLSL}
+
+	vec3 rgbToHsv(vec3 c)
+	{
+		vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+		vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+		vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+		float d = q.x - min(q.w, q.y);
+		float e = 1.0e-10;
+		return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+	}
+
+	vec3 hsvToRgb(vec3 c)
+	{
+		vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+		return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+	}
+
+	void main()
+	{
+		vec4 c = adjustSample(uTexture, vTextureCoord);
+		vec3 hsv = rgbToHsv(c.rgb);
+		hsv.x = fract(hsv.x + uHue);
+		hsv.y = clamp(hsv.y * uSat, 0.0, 1.0);
+		vec3 rgb = hsvToRgb(hsv);
+		rgb = uLight >= 0.0 ? mix(rgb, vec3(1.0), uLight) : mix(rgb, vec3(0.0), -uLight);
+		finalColor = adjustOutput(rgb, c.a);
+	}
+`;
 const definition: EffectDefinition = {
 	label: m.hue_saturation(),
 	icon: '🎨',
@@ -51,13 +89,12 @@ const definition: EffectDefinition = {
 			gradient: LIGHT_GRADIENT
 		}
 	],
-	filter: (settings: EffectSettings) => {
-		const cm = new ColorMatrixFilter();
-		cm.saturate(Math.max(0, settings.sat / 100), true);
-		cm.hue(settings.hue, true);
-		cm.brightness(Math.max(0, settings.light / 100), true);
-		return cm;
-	},
+	filter: (settings: EffectSettings) =>
+		makeGlFilter(FRAGMENT, {
+			uHue: { value: settings.hue / 360, type: 'f32' },
+			uSat: { value: Math.max(0, settings.sat / 100), type: 'f32' },
+			uLight: { value: (settings.light - 100) / 100, type: 'f32' }
+		}),
 	isNoop: (settings: EffectSettings) =>
 		settings.hue === 0 && settings.sat === 100 && settings.light === 100
 };

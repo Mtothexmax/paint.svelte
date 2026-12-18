@@ -37,7 +37,9 @@ const SMART_FRAGMENT = `
 			for (int y = -maxR; y <= maxR; y++)
 			{
 				if (abs(float(y)) > uRadius) continue;
-				vec4 c = texture(uTexture, vTextureCoord + vec2(float(x), float(y)) * texel);
+				vec2 uv = vTextureCoord + vec2(float(x), float(y)) * texel;
+				if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+				vec4 c = texture(uTexture, uv);
 				float w = abs(lum(c) - centerLum) < uThreshold ? 1.0 : 0.0;
 				acc += c * w;
 				wsum += w;
@@ -75,7 +77,9 @@ const definition: EffectDefinition = {
 				uRadius: { value: settings.radius, type: 'f32' },
 				uThreshold: { value: settings.threshold / 100, type: 'f32' }
 			},
-			Math.ceil(settings.radius)
+			// No padding: only pixels inside the picture count, so its edges
+			// stay solid.
+			0
 		),
 	isNoop: (settings: EffectSettings) => settings.radius <= 0 || settings.threshold <= 0
 };

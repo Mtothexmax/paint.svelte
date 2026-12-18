@@ -6,6 +6,7 @@ const ANGLE = 10;
 
 const ROTARY_FRAGMENT = `
 	in vec2 vTextureCoord;
+	uniform highp vec4 uInputSize;
 	uniform sampler2D uTexture;
 	out vec4 finalColor;
 
@@ -14,24 +15,27 @@ const ROTARY_FRAGMENT = `
 
 	void main()
 	{
-		vec2 p = vTextureCoord - uCenter;
+		// In pixels, so circles stay round on a picture that is not square.
+		vec2 p = (vTextureCoord - uCenter) * uInputSize.xy;
 		float r = length(p);
-		if (r < 1e-5)
+		if (r < 1e-3)
 		{
 			finalColor = texture(uTexture, vTextureCoord);
 			return;
 		}
 		float base = atan(p.y, p.x);
 
+		// About one sample per pixel along the arc, so no separate copies show.
+		int n = int(clamp(ceil(abs(uAngle) * r) + 1.0, 2.0, 1024.0));
 		vec4 acc = vec4(0.0);
-		for (int i = 0; i < 24; i++)
+		for (int i = 0; i < 1024; i++)
 		{
-			float t = float(i) / 23.0 - 0.5;
+			if (i >= n) break;
+			float t = float(i) / float(n - 1) - 0.5;
 			float a = base + uAngle * t;
-			vec2 samplePix = uCenter + vec2(cos(a), sin(a)) * r;
-			acc += texture(uTexture, samplePix);
+			acc += texture(uTexture, uCenter + vec2(cos(a), sin(a)) * r * uInputSize.zw);
 		}
-		finalColor = acc / 24.0;
+		finalColor = acc / float(n);
 	}
 `;
 

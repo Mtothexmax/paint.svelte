@@ -17,9 +17,9 @@ const ADD_NOISE_FRAGMENT = `
     uniform float uLinkAlpha;
 
     // Dave Hoskins "Hash without Sine" (GLSL ES 100 compatible)
-    vec3 hash33(vec2 p)
+    vec3 hash33(vec3 p)
     {
-        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+        vec3 p3 = fract(p * vec3(0.1031, 0.1030, 0.0973));
         p3 += dot(p3, p3.yxz + 33.33);
         return fract((p3.xxy + p3.yzz) * p3.zyx);
     }
@@ -30,7 +30,9 @@ const ADD_NOISE_FRAGMENT = `
         vec2 px = floor(vTextureCoord * uInputSize.xy);
 
         // Sample independent noise per pixel in range [-0.5, 0.5]
-        vec3 rnd = hash33(px + vec2(uSeed, uSeed * 1.37)) - 0.5;
+        // The seed as a third coordinate: another seed gives other noise, not
+        // the same noise moved.
+        vec3 rnd = hash33(vec3(px, uSeed + 0.5)) - 0.5;
         vec3 noise = mix(rnd, vec3(rnd.x), uMonochrome);
 
         if (uLinkAlpha > 0.5)
@@ -44,8 +46,8 @@ const ADD_NOISE_FRAGMENT = `
             }
 
             vec3 straight = c.rgb / c.a;
-            float gray = dot(straight, vec3(0.299, 0.587, 0.114));
-            vec3 baseColor = mix(straight, vec3(gray), uMonochrome);
+            // Monochrome is about the noise: the picture keeps its colours.
+            vec3 baseColor = straight;
 
             vec3 noisyColor = clamp(baseColor + noise * uAmount, 0.0, 1.0);
             gl_FragColor = vec4(noisyColor * c.a, c.a);
@@ -65,8 +67,8 @@ const ADD_NOISE_FRAGMENT = `
             {
                 // On existing artwork pixels, apply noise normally
                 vec3 straight = c.rgb / c.a;
-                float gray = dot(straight, vec3(0.299, 0.587, 0.114));
-                vec3 baseColor = mix(straight, vec3(gray), uMonochrome);
+                // Monochrome is about the noise: the picture keeps its colours.
+                vec3 baseColor = straight;
 
                 vec3 noisyColor = clamp(baseColor + noise * uAmount, 0.0, 1.0);
                 float outAlpha = max(c.a, uAmount);

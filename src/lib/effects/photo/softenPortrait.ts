@@ -30,16 +30,16 @@ const SOFTEN_PORTRAIT_FRAGMENT = `
 				vec2 off = vec2(float(x), float(y)) * texel * r;
 				float d = float(x * x + y * y);
 				float w = exp(-d * 0.8);
-				acc += texture(uTexture, clamp(vTextureCoord + off, 0.0, 1.0)) * w;
+				acc += texture(uTexture, vTextureCoord + off) * w;
 				total += w;
 			}
 		}
-		vec4 smooth = acc / max(total, 1e-5);
-		vec4 outC = mix(smooth, c, 0.35);
-		float sl = dot(smooth.rgb, vec3(0.299, 0.587, 0.114));
-		float cl = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-		outC.a = c.a;
-		finalColor = mix(c, outC, uStrength);
+		// Softened colour (straight, so transparent neighbours do not darken
+		// it), kept on the pixel's own coverage.
+		vec3 smooth = acc.a > 0.0 ? acc.rgb / acc.a : vec3(0.0);
+		vec3 own = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+		vec3 soft = mix(smooth, own, 0.35);
+		finalColor = vec4(mix(own, soft, uStrength) * c.a, c.a);
 	}
 `;
 
@@ -59,8 +59,7 @@ const definition: EffectDefinition = {
 	filter: (settings: EffectSettings) =>
 		makeGlFilter(
 			SOFTEN_PORTRAIT_FRAGMENT,
-			{ uStrength: { value: settings.strength / 100, type: 'f32' } },
-			3
+			{ uStrength: { value: settings.strength / 100, type: 'f32' } }
 		),
 	isNoop: (settings: EffectSettings) => settings.strength <= 0
 };

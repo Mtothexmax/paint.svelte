@@ -13,32 +13,24 @@ const FROST_FRAGMENT = `
     out vec4 finalColor;
 
     uniform float uAmount;
-    uniform float uPadding;
 
-    float hash(vec2 p)
+    // Dave Hoskins' hash without sine: stays even on large pictures, where
+    // fract(sin(...)) runs out of precision and bunches up.
+    vec2 hash22(vec2 p)
     {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.xx + p3.yz) * p3.zy);
     }
 
     void main()
     {
         vec2 px = vTextureCoord * uInputSize.xy;
         
-        // Generate independent random offsets for this specific pixel within [-uAmount, uAmount]
-        vec2 seed1 = px + vec2(12.9898, 78.233);
-        vec2 seed2 = px + vec2(39.346, 11.135);
-        float r1 = hash(seed1);
-        float r2 = hash(seed2);
-        
-        vec2 offset = (vec2(r1, r2) * 2.0 - 1.0) * uAmount;
-        vec2 destPx = px + offset;
-        
-        // Clamp strictly to the inner sprite boundaries so padding pixels 
-        // sample the valid edge pixels of the image instead of turning black.
-        vec2 minBound = vec2(uPadding);
-        vec2 maxBound = uInputSize.xy - vec2(uPadding) - 1.0;
-        destPx = clamp(destPx, minBound, maxBound);
-        
+        // A random offset within [-uAmount, uAmount] per pixel, onto the centre
+        // of a whole pixel of the picture (no blending with neighbours).
+        vec2 offset = (hash22(floor(px)) * 2.0 - 1.0) * uAmount;
+        vec2 destPx = clamp(floor(px + offset) + 0.5, vec2(0.5), uInputSize.xy - 0.5);
         vec2 destUv = destPx * uInputSize.zw;
         
         finalColor = texture(uTexture, destUv);
@@ -60,15 +52,7 @@ const definition: EffectDefinition = {
     ],
     filter: (settings: EffectSettings) => {
         const amount = settings.amount ?? DEFAULT_AMOUNT;
-        const padding = Math.ceil(amount);
-        return makeGlFilter(
-            FROST_FRAGMENT,
-            { 
-                uAmount: { value: amount, type: 'f32' },
-                uPadding: { value: padding, type: 'f32' }
-            },
-            padding
-        );
+        return makeGlFilter(FROST_FRAGMENT, { uAmount: { value: amount, type: 'f32' } });
     },
     isNoop: (settings: EffectSettings) => (settings.amount ?? DEFAULT_AMOUNT) <= 0
 };

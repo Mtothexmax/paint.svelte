@@ -9,6 +9,7 @@ const SEED = 123;
 // ("Perlin-warped fBm"), producing a deterministic turbulent overturn.
 const TURBULENCE_FRAGMENT = `
 	in vec2 vTextureCoord;
+	uniform highp vec4 uInputSize;
 	out vec4 finalColor;
 ${NOISE_GLSL}
 
@@ -17,10 +18,13 @@ ${NOISE_GLSL}
 
 	void main()
 	{
-		vec2 warp = vTextureCoord * (uScale * 3.0) + vec2(uSeed * 0.05, 0.0);
+		// Square noise on any picture shape; each seed jumps somewhere else.
+		vec2 uv = vTextureCoord * vec2(uInputSize.x / uInputSize.y, 1.0);
+		vec2 jump = vec2(mod(uSeed * 37.13, 97.0), mod(uSeed * 53.71, 89.0));
+		vec2 warp = uv * (uScale * 3.0) + jump;
 		vec2 off = vec2(fbm(warp), fbm(warp + vec2(6.3, 4.1))) - 0.5;
-		vec2 q = vTextureCoord + off * (0.35 / uScale);
-		float n = fbm(q * uScale + vec2(uSeed * 0.05, 0.0));
+		vec2 q = uv + off * (0.35 / uScale);
+		float n = fbm(q * uScale + jump);
 		vec3 col = vec3(0.45) + n * vec3(0.0, 0.15, 0.3);
 		finalColor = vec4(col * (0.6 + 0.4 * n), 1.0);
 	}
@@ -56,7 +60,7 @@ const definition: EffectDefinition = {
 			},
 			0
 		),
-	isNoop: (settings: EffectSettings) => settings.scale <= 1
+	isNoop: () => false
 };
 
 export default definition;

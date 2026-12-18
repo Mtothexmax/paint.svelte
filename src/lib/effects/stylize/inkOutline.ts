@@ -119,8 +119,7 @@ const definition: EffectDefinition = {
             {
                 uThreshold: { value: settings.threshold ?? THRESHOLD, type: 'f32' },
                 uThickness: { value: settings.thickness ?? THICKNESS, type: 'f32' }
-            },
-            Math.ceil(settings.thickness ?? THICKNESS)
+            }
         ),
     isNoop: (settings: EffectSettings) => (settings.threshold ?? THRESHOLD) <= 0
 };

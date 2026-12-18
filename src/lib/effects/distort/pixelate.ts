@@ -4,7 +4,8 @@ import { makeGlFilter } from '../shaders';
 
 const CELL_SIZE = 10;
 
-// Block mosaic: every cell shows the average colour of its 4×4 sample grid.
+// Block mosaic: every cell shows the average colour of its pixels, taken at
+// up to 8×8 places spread evenly over the cell (cut off at the picture's edge).
 const PIXELATE_FRAGMENT = `
 	in vec2 vTextureCoord;
 	uniform highp vec4 uInputSize;
@@ -17,19 +18,19 @@ const PIXELATE_FRAGMENT = `
 	{
 		vec2 texel = uInputSize.zw;
 		vec2 px = vTextureCoord * uInputSize.xy;
-		vec2 cellOrigin = floor(px / uCellSize) * uCellSize;
-
-		const int N = 4;
+		vec2 lo = floor(px / uCellSize) * uCellSize;
+		vec2 size = min(lo + uCellSize, uInputSize.xy) - lo;
+		vec2 n = min(size, vec2(8.0));
 		vec4 acc = vec4(0.0);
-		for (int i = 0; i < N; i++)
+		for (int i = 0; i < 8; i++)
 		{
-			for (int j = 0; j < N; j++)
+			for (int j = 0; j < 8; j++)
 			{
-				vec2 off = vec2(float(i), float(j)) * (uCellSize / float(N - 1));
-				acc += texture(uTexture, (cellOrigin + off) * texel);
+				if (float(i) >= n.x || float(j) >= n.y) continue;
+				acc += texture(uTexture, (lo + (vec2(float(i), float(j)) + 0.5) * size / n) * texel);
 			}
 		}
-		finalColor = acc / float(N * N);
+		finalColor = acc / (n.x * n.y);
 	}
 `;
 
@@ -49,8 +50,7 @@ const definition: EffectDefinition = {
 	filter: (settings: EffectSettings) =>
 		makeGlFilter(
 			PIXELATE_FRAGMENT,
-			{ uCellSize: { value: settings.cellSize, type: 'f32' } },
-			Math.ceil(settings.cellSize)
+			{ uCellSize: { value: settings.cellSize, type: 'f32' } }
 		),
 	isNoop: (settings: EffectSettings) => settings.cellSize <= 1
 };

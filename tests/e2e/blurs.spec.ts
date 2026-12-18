@@ -70,3 +70,27 @@ test('blurs and distortions treat all four edges alike', async ({ app }) => {
 		expect(Math.min(...red), id).toBeGreaterThanOrEqual(254);
 	}
 });
+
+test('median: the shader and the exact CPU version agree', async ({ app }) => {
+	const diff = await app.evaluate(async () => {
+		const { lib, noise } = window.kit;
+		const { effectById, applyFilterSwap, readActiveLayerPixels } = await lib('effects/index.ts');
+		const { extractStraightBytes } = await lib('render/readback.ts');
+		const r = await (await lib('render/EditorRenderer.ts')).rendererReady;
+		const doc = await noise(61, 43);
+		// Opaque, so colours are compared where they mean something.
+		const def = effectById('median');
+		const input = readActiveLayerPixels(r);
+		let worst = 0;
+		for (const radius of [1, 4, 6]) {
+			const s = { radius, percentile: 30 };
+			const exact = await def.compute(input, s, new AbortController().signal);
+			applyFilterSwap(r, 'median', () => def.filter(s));
+			const gpu = extractStraightBytes(r, r.surfaces.getTexture(doc.activeLayer.surfaceId)).pixels;
+			doc.history.undo();
+			for (let i = 0; i < gpu.length; i++) if (gpu[i + 3 - (i % 4)] === 255) worst = Math.max(worst, Math.abs(gpu[i] - exact[i]));
+		}
+		return worst;
+	});
+	expect(diff).toBeLessThanOrEqual(1);
+});

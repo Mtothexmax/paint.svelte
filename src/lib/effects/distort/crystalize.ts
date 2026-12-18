@@ -14,14 +14,17 @@ const CRYSTALIZE_FRAGMENT = `
 
 	uniform float uCellSize;
 
-	float hash(vec2 p)
+	// Dave Hoskins' hash without sine: even on large pictures too.
+	vec2 hash22(vec2 p)
 	{
-		return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+		vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+		p3 += dot(p3, p3.yzx + 33.33);
+		return fract((p3.xx + p3.yz) * p3.zy);
 	}
 
 	vec2 seed(vec2 cell)
 	{
-		return cell + vec2(hash(cell), hash(cell + 13.7));
+		return cell + hash22(cell);
 	}
 
 	void main()
@@ -44,7 +47,9 @@ const CRYSTALIZE_FRAGMENT = `
 				}
 			}
 		}
-		vec2 uv = bestSeed * uCellSize * uInputSize.zw;
+		// A seed beyond the edge takes its colour from the nearest pixel inside.
+		vec2 at = clamp(bestSeed * uCellSize, vec2(0.5), uInputSize.xy - 0.5);
+		vec2 uv = at * uInputSize.zw;
 		finalColor = texture(uTexture, uv);
 	}
 `;
@@ -65,8 +70,7 @@ const definition: EffectDefinition = {
 	filter: (settings: EffectSettings) =>
 		makeGlFilter(
 			CRYSTALIZE_FRAGMENT,
-			{ uCellSize: { value: settings.cellSize, type: 'f32' } },
-			Math.ceil(settings.cellSize * 1.5)
+			{ uCellSize: { value: settings.cellSize, type: 'f32' } }
 		),
 	isNoop: (settings: EffectSettings) => settings.cellSize <= 1
 };

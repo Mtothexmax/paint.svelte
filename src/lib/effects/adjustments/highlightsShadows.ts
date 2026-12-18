@@ -2,10 +2,10 @@ import { m } from '../../i18n';
 import type { EffectDefinition, EffectSettings } from '../types';
 import { ADJUST_GLSL, makeGlFilter } from '../shaders';
 
-// Paint.NET's Highlights / Shadows. Each slider is masked by the pixel's
-// luminance (cubed, so the falloff is soft and never reaches the opposite end
-// of the range) and then pushes the pixel toward white (positive) or black
-// (negative) — shadows act on the dark end, highlights on the bright end.
+// Paint.NET's Highlights / Shadows. Shadows bends the dark tones, highlights
+// the bright ones, up (positive) or down (negative). Each is a curve that
+// leaves black and white where they are and never lets a darker tone overtake
+// a brighter one.
 const HLSH_FRAGMENT = `
 	in vec2 vTextureCoord;
 	out vec4 finalColor;
@@ -16,15 +16,18 @@ const HLSH_FRAGMENT = `
 
 ${ADJUST_GLSL}
 
-	// Push rgb toward white (amount > 0) or toward black (amount < 0),
-	// scaled by mask. Highlights and shadows are mirror images of each
-	// other, so they share this one rule: the negative branch must move
-	// toward black for BOTH. (It previously used minus-rgb for highlights,
-	// which made a negative Highlights value brighten the image instead of
-	// darkening it: rgb * (1 + mask * abs(h)) overshoots to white.)
-	vec3 pushLuminance(vec3 rgb, float mask, float amount)
+	// Shadows: strongest around a third of the way up. Lifting adds
+	// 2x(1-x)², darkening takes x(1-x)²; both keep the curve rising.
+	vec3 shadowCurve(vec3 x, float s)
 	{
-		return rgb + mask * amount * (amount > 0.0 ? (1.0 - rgb) : rgb);
+		vec3 bend = x * (1.0 - x) * (1.0 - x);
+		return x + bend * (s > 0.0 ? 2.0 * s : s);
+	}
+
+	// Highlights: the mirror image, strongest two thirds of the way up.
+	vec3 highlightCurve(vec3 x, float h)
+	{
+		return 1.0 - shadowCurve(1.0 - x, -h);
 	}
 
 	void main()
@@ -36,14 +39,8 @@ ${ADJUST_GLSL}
 			return;
 		}
 
-		vec3 rgb = c.rgb;
-		float l = luma(rgb);
-		float shadowMask = pow(1.0 - l, 3.0);
-		float highMask = pow(l, 3.0);
-
-		// u* > 0 lifts toward white, u* < 0 pushes toward black.
-		rgb = pushLuminance(rgb, shadowMask, uShadows);
-		rgb = pushLuminance(rgb, highMask, uHighlights);
+		vec3 rgb = shadowCurve(c.rgb, uShadows);
+		rgb = highlightCurve(rgb, uHighlights);
 
 		finalColor = adjustOutput(rgb, c.a);
 	}

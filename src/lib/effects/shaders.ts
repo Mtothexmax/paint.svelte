@@ -3,7 +3,6 @@
 //   new Filter({ glProgram, resources: { filterUniforms }, padding })
 
 import { Filter, GlProgram, UniformGroup, defaultFilterVert, type TextureSource } from 'pixi.js';
-import { documentRegistry } from '../core/document/registry';
 import { wantsExactInput } from '../render/pixiExactInput';
 
 export type GlUniform =
@@ -76,19 +75,15 @@ export const ADJUST_GLSL = `
 	}
 `;
 
-/** Current active document's aspect ratio (width/height). */
-export function documentAspect(): number {
-	const doc = documentRegistry.active;
-	if (!doc || !doc.height) return 1;
-	return doc.width / doc.height;
-}
-
 /**
  * Builds a Filter from a fragment shader source. The default Pixi vertex
  * provides `vTextureCoord` plus the `uInputSize` / `uOutputFrame` /
  * `uOutputTexture` transform uniforms (uInputSize.zw = texel size), and the
  * input texture is bound to `uTexture`. With no padding the picture fills it
- * exactly: 0..1 runs from edge to edge. Your fragment must declare the
+ * exactly: 0..1 runs from edge to edge, and a sample beyond an edge reads the
+ * edge pixel. Leave the padding at 0 for effects on a layer: a padding is
+ * transparent, and every blur, sharpen or emboss that reaches into it frays the
+ * picture's edges. Your fragment must declare the
  * built-ins it uses, e.g.:
  *
  *   in vec2 vTextureCoord;
@@ -109,5 +104,7 @@ export function makeGlFilter(
 		fragment,
 		name: 'custom-effect'
 	});
-	return wantsExactInput(new Filter({ glProgram, resources: { filterUniforms, ...textures }, padding }));
+	// Pixi cannot bind an empty uniform block (Sepia has no settings).
+	const own = Object.keys(uniforms).length ? { filterUniforms } : {};
+	return wantsExactInput(new Filter({ glProgram, resources: { ...own, ...textures }, padding }));
 }

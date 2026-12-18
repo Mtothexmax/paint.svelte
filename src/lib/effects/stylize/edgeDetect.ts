@@ -251,7 +251,9 @@ const definition: EffectDefinition = {
             EDGE_DETECT_FRAGMENT,
             {
                 uMode: { value: settings.mode ?? 0, type: 'f32' },
-                uAngle: { value: settings.angle ?? 45, type: 'f32' },
+                // The dial reads 0 = up, clockwise; the shader counts from the right,
+                // counter-clockwise. 45 is the same in both.
+                uAngle: { value: 90 - (settings.angle ?? 45), type: 'f32' },
                 uBlackBg: { value: settings.blackBg ? 1.0 : 0.0, type: 'f32' },
                 uBwOnly: { value: settings.bwOnly ? 1.0 : 0.0, type: 'f32' },
                 uRadius: { value: radius, type: 'f32' }

@@ -76,8 +76,7 @@ const definition: EffectDefinition = {
 				// shader's (+cos, +sin) light-direction vector.
 				uAngle: { value: ((settings.angle - 90) * Math.PI) / 180, type: 'f32' },
 				uStrength: { value: 0.08 + 2.6 * (settings.strength / 100), type: 'f32' }
-			},
-			1
+			}
 		),
 	isNoop: (settings: EffectSettings) => settings.strength <= 0
 };

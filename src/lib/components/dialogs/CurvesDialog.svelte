@@ -122,7 +122,7 @@
 		let bestD = Infinity;
 		for (let i = 0; i < pts.length; i++) {
 			const dx = pts[i].x - p.x;
-			const dy = pts[i].y - (1 - p.y); // y is flipped in screen space
+			const dy = pts[i].y - p.y; // toCurveSpace has turned y up already
 			const d = dx * dx + dy * dy;
 			if (d < bestD) {
 				bestD = d;
