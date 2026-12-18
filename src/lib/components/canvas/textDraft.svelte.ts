@@ -17,6 +17,7 @@ import {
 	textStrike,
 	textUnderline
 } from '../../state/text';
+import { isMobile } from '../../state/mobile';
 import { foregroundColor, showNotice } from '../../state/ui';
 import type { CanvasView } from './canvasView.svelte';
 
@@ -34,6 +35,12 @@ export class TextDraft {
 	value = $state('');
 	/** The text field, while there is one. */
 	area = $state<HTMLTextAreaElement>();
+	/** Phone: the text is typed in a big field at the top of the screen (the
+	 * small one on the canvas is too fiddly there); Insert or Discard closes
+	 * it. The canvas field then only shows the text, a tap reopens the big one. */
+	sheet = $state(false);
+	/** The text when the big field opened, for Discard. */
+	private sheetStart = '';
 	/** Texts being committed right now. The commit awaits font loading (up to
 	 * several seconds for a font that is not active yet); without this the
 	 * typed text vanished the moment the editor closed and only reappeared
@@ -91,8 +98,30 @@ export class TextDraft {
 			layerId,
 			ownerLayerId: doc.activeLayerId ?? null
 		};
+		if (get(isMobile)) this.openSheet();
 		// focus after the overlay mounts
-		requestAnimationFrame(() => this.area?.focus());
+		else requestAnimationFrame(() => this.area?.focus());
+	}
+
+	/** Phone: opens the big text field for the open draft. */
+	openSheet(): void {
+		if (!this.draft) return;
+		this.sheetStart = this.value;
+		this.sheet = true;
+	}
+
+	/** Phone: Insert — the text goes into the field on the canvas (an empty
+	 * one is dropped). The draft stays open there and can still be moved. */
+	sheetInsert(): void {
+		this.sheet = false;
+		if (!this.value.trim()) this.cancel();
+	}
+
+	/** Phone: Discard — back to the text the big field opened with. */
+	sheetDiscard(): void {
+		this.value = this.sheetStart;
+		this.sheet = false;
+		if (!this.value.trim()) this.cancel();
 	}
 
 	/** `activate` false keeps the active layer as it is (used when the user
@@ -105,6 +134,7 @@ export class TextDraft {
 		const layerId = draft?.layerId ?? null;
 		const ghostStyle = this.area?.getAttribute('style') ?? '';
 		this.draft = null;
+		this.sheet = false;
 		this.value = '';
 		if (!draft) return;
 		if (!text.trim()) return;
@@ -175,6 +205,7 @@ export class TextDraft {
 
 	cancel(): void {
 		this.draft = null;
+		this.sheet = false;
 		this.value = '';
 	}
 
@@ -199,8 +230,9 @@ export class TextDraft {
 			nub.removeEventListener('pointermove', move as EventListener);
 			nub.removeEventListener('pointerup', up);
 			nub.removeEventListener('pointercancel', up);
-			// refocus so typing can continue right away
-			requestAnimationFrame(() => this.area?.focus());
+			// refocus so typing can continue right away (not on a phone: the
+			// canvas field there only shows the text)
+			if (!get(isMobile)) requestAnimationFrame(() => this.area?.focus());
 		};
 		nub.addEventListener('pointermove', move as EventListener);
 		nub.addEventListener('pointerup', up);
