@@ -11,6 +11,7 @@
 		brushHardness,
 		brushSpacing,
 		brushMode,
+		brushTip,
 		brushWarpStrength,
 		brushWarpMode,
 		WARP_MODES,
@@ -55,15 +56,14 @@
 		bulge: msg.magnifies_from_the_brush_centre_outwards(),
 		pinch: msg.pulls_the_pixels_towards_the_brush_centre()
 	} as const;
-	import BrushModeIcon from '@material-symbols/svg-400/rounded/brush.svg';
-	import ExposureModeIcon from '@material-symbols/svg-400/rounded/exposure.svg';
-	import WarpModeIcon from '@material-symbols/svg-400/rounded/gesture.svg';
 	import CloneModeIcon from '@material-symbols/svg-400/rounded/content_copy.svg';
 	import HealModeIcon from '@material-symbols/svg-400/rounded/healing.svg';
 	import SpotHealModeIcon from '@material-symbols/svg-400/rounded/healing-fill.svg';
 	import SegButton from '../common/SegButton.svelte';
 	import IconSplitButton from '../common/IconSplitButton.svelte';
 	import { OPTION_ICONS } from '../common/optionIcons';
+	import { BRUSH_TIPS, type BrushTip } from '../../core/brushTip';
+	import { tipPreview } from '../../render/brushTips';
 	import FontDropdown from '../common/FontDropdown.svelte';
 	import { portal } from '../common/portal';
 	import AlignLeftIcon from '../../assets/FormatAlignLeft.svg';
@@ -304,6 +304,37 @@
 			description: msg.always_select_the_same_size()
 		}
 	];
+
+	// Brush: one dropdown for the tips and the two other brush modes
+	// (exposure, warp), like the anti-alias one.
+	const TIP_OPTIONS: Record<BrushTip, [string, string, string]> = {
+		round: [OPTION_ICONS.brushRound, msg.brush_round(), msg.brush_round_hint()],
+		pencil: [OPTION_ICONS.brushPencil, msg.brush_pencil(), msg.brush_pencil_hint()],
+		ink: [OPTION_ICONS.brushInk, msg.brush_ink(), msg.brush_ink_hint()],
+		calligraphy: [OPTION_ICONS.brushCalligraphy, msg.brush_calligraphy(), msg.brush_calligraphy_hint()],
+		airbrush: [OPTION_ICONS.brushAirbrush, msg.brush_airbrush(), msg.brush_airbrush_hint()],
+		charcoal: [OPTION_ICONS.brushCharcoal, msg.brush_charcoal(), msg.brush_charcoal_hint()],
+		spray: [OPTION_ICONS.brushSpray, msg.brush_spray(), msg.brush_spray_hint()],
+		bristle: [OPTION_ICONS.brushBristle, msg.brush_bristle(), msg.brush_bristle_hint()]
+	};
+	const BRUSH_OPTIONS = [
+		...BRUSH_TIPS.map((id) => ({ id, icon: TIP_OPTIONS[id][0], label: TIP_OPTIONS[id][1], description: TIP_OPTIONS[id][2], preview: () => tipPreview(id) })),
+		{ id: 'exposure', icon: OPTION_ICONS.brushExposure, label: msg.exposure_brush_2(), description: msg.exposure_brightens_positive_or_darkens() },
+		{ id: 'warp', icon: OPTION_ICONS.brushWarp, label: msg.warp_brush_2(), description: msg.warp_pushes_the_pixels_along_the_stroke() }
+	];
+
+	let brushKind = $state<string>('round');
+	$effect(() => {
+		brushKind = $brushMode === 'paint' ? $brushTip : $brushMode;
+	});
+	$effect(() => {
+		const k = brushKind;
+		if (k === 'exposure' || k === 'warp') brushMode.set(k);
+		else if ((BRUSH_TIPS as readonly string[]).includes(k)) {
+			brushTip.set(k as BrushTip);
+			brushMode.set('paint');
+		}
+	});
 
 	let aa = $state<string>('pixel');
 	$effect(() => {
@@ -570,32 +601,7 @@
 		</button>
 	{:else if isPaint && !isPencil}
 		{#if $activeToolId === 'brush'}
-			<div class="seg" role="group" aria-label={msg.brush_mode()} style="flex: 0 0 auto">
-				<SegButton
-					on={$brushMode === 'paint'}
-					title={msg.brush_paints_with_the_foreground_colour()}
-					ariaLabel={msg.paint_brush()}
-					onclick={() => brushMode.set('paint')}
-					img={BrushModeIcon}
-					imgClass="shape-kind-ic"
-				/>
-				<SegButton
-					on={$brushMode === 'exposure'}
-					title={msg.exposure_brightens_positive_or_darkens()}
-					ariaLabel={msg.exposure_brush_2()}
-					onclick={() => brushMode.set('exposure')}
-					img={ExposureModeIcon}
-					imgClass="shape-kind-ic"
-				/>
-				<SegButton
-					on={$brushMode === 'warp'}
-					title={msg.warp_pushes_the_pixels_along_the_stroke()}
-					ariaLabel={msg.warp_brush_2()}
-					onclick={() => brushMode.set('warp')}
-					img={WarpModeIcon}
-					imgClass="shape-kind-ic"
-				/>
-			</div>
+			<IconSplitButton options={BRUSH_OPTIONS} bind:value={brushKind} title={msg.brush_mode()} titleInButton />
 			{#if $brushMode === 'exposure'}
 				<ExposureMenu />
 			{:else if $brushMode === 'warp'}

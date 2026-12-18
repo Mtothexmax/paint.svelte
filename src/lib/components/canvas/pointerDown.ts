@@ -25,6 +25,7 @@ import {
 	showNotice,
 	showToast,
 	brushMode,
+	brushTip,
 	brushExposure,
 	brushWarpStrength,
 	brushExposureShadows,
@@ -39,6 +40,7 @@ import type { SmartEraserEngine } from '../../render/SmartEraserEngine';
 import { recolorHardness, recolorOpacity, recolorSize, recolorTolerance } from '../../state/recolor';
 import { eyedropperCopyHex, eyedropperIncludeAlpha, eyedropperSampleMode } from '../../state/eyedropper';
 import { toolCodeOrLoad } from './toolEngines';
+import { penPressure } from './stroke.svelte';
 import { deselect, selectAll } from '../../services/selectionService';
 import { convertTextToRaster } from '../../services/textService';
 import { openDialog } from '../../services/dialogService';
@@ -474,9 +476,10 @@ function startPaintStroke(tools: CanvasTools, e: PointerEvent, tool: string): vo
 					hardness: get(brushHardness) / 100,
 					spacingRatio: get(brushSpacing) / 100,
 					antiAlias: get(antiAliasMode) === 'smooth',
+					tip: kind === 'brush' ? get(brushTip) : 'round',
 					color
 				},
-		img
+		{ ...img, pressure: penPressure(e) }
 	);
 }
 

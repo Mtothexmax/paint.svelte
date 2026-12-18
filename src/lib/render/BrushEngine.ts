@@ -11,7 +11,7 @@
 // velocity).
 
 import { m } from '../i18n';
-import { CanvasSource, Container, Sprite, Texture, type RenderTexture } from 'pixi.js';
+import { CanvasSource, Container, Sprite, Texture, TilingSprite, type RenderTexture } from 'pixi.js';
 import { createSurfaceTexture } from './surfaceTexture';
 import type { Point, Rect } from '../core/geometry';
 import type { RGBA } from '../core/color';
@@ -20,6 +20,7 @@ import { documentRegistry } from '../core/document/registry';
 import type { SurfaceId } from '../core/layers/Layer';
 import type { EditorRenderer } from './EditorRenderer';
 import { layerSwapEntry } from './surfaceHistory';
+import { TIP_STYLES, hash2, paperTexture, tipTexture, type BrushTip } from './brushTips';
 
 export type PaintToolKind = 'brush' | 'pencil' | 'eraser';
 
@@ -36,7 +37,12 @@ export interface PaintSettings {
 	 * pixel-crisp edges at the full brush size (hardness is ignored, like a
 	 * pencil). */
 	antiAlias?: boolean;
+	/** The brush's tip (brush tool only; the eraser stays round). */
+	tip?: BrushTip;
 }
+
+/** A point of the stroke with the pen pressure there (0..1; 1 for a mouse). */
+export type StrokePoint = Point & { pressure?: number };
 
 function clamp(v: number, lo: number, hi: number): number {
 	return Math.max(lo, Math.min(hi, v));
@@ -150,7 +156,7 @@ export class BrushEngine {
 	private bufferActive = false;
 
 	// path polyline (image coords, lightly thinned)
-	private path: Point[] = [];
+	private path: StrokePoint[] = [];
 	private dirtyRect: Rect | null = null;
 	private rafPending = false;
 	private strokeId = 0;
@@ -174,7 +180,7 @@ export class BrushEngine {
 	}
 
 	/** Starts a stroke on the active document with the given settings. */
-	begin(settings: PaintSettings, start?: Point): boolean {
+	begin(settings: PaintSettings, start?: StrokePoint): boolean {
 		const doc = documentRegistry.active;
 		const stroke = this.renderer.getActiveStroke();
 		if (!doc || !stroke) return false;
@@ -222,9 +228,9 @@ export class BrushEngine {
 	 * the pixel grid so a plain click always stamps an IDENTICAL dab no matter
 	 * where on the canvas it lands (Paint.NET behaviour) — sub-pixel centres
 	 * would rasterise the circle/blur edge slightly differently per position. */
-	lineTo(p: Point): void {
+	lineTo(p: StrokePoint): void {
 		if (!this.bufferActive) return;
-		const q = { x: Math.round(p.x), y: Math.round(p.y) };
+		const q: StrokePoint = { x: Math.round(p.x), y: Math.round(p.y), pressure: p.pressure };
 		const last = this.path[this.path.length - 1];
 		const isPencilStroke = this.settings?.kind === 'pencil';
 		if (isPencilStroke) {
@@ -263,7 +269,8 @@ export class BrushEngine {
 		const size = s.size;
 		const aa = s.kind !== 'pencil' && s.antiAlias !== false;
 		const hardness = s.kind === 'pencil' ? 1 : clamp(s.hardness, 0, 1);
-		const margin = s.kind === 'pencil' ? 0 : size / 2 + 4;
+		// Turned tips reach past the radius (their square's corners).
+		const margin = s.kind === 'pencil' ? 0 : (s.kind === 'brush' && (s.tip ?? 'round') !== 'round' ? size * 0.75 : size / 2) + 4;
 
 		let pminX = Infinity;
 		let pminY = Infinity;
@@ -408,6 +415,11 @@ export class BrushEngine {
 			return;
 		}
 
+		const tip = s.kind === 'brush' ? (s.tip ?? 'round') : 'round';
+		if (tip !== 'round') {
+			this.rasterizeTip(tip, { x: dx, y: dy, width: dw, height: dh });
+			return;
+		}
 		const dabTex = getDabTexture(size, hardness, aa);
 		const wrap2 = new Container();
 
@@ -442,6 +454,93 @@ export class BrushEngine {
 		wrap2.destroy({ children: true });
 
 		if (s.kind === 'eraser') this.renderEraserPreview();
+	}
+
+	/** Seed of this stroke's random dabs: the same on every redraw. */
+	private get seed(): number {
+		return this.strokeId * 7919;
+	}
+
+	/**
+	 * Stamps the whole path with a non-round tip (see brushTips.ts): dabs at the
+	 * tip's spacing, each sized and weighted by the pressure there, turned and
+	 * varied the tip's way, then the paper grain wherever the tip wants it.
+	 * Every dab's randomness comes from its index, so redrawing the growing
+	 * path each frame gives the same picture.
+	 */
+	private rasterizeTip(tip: BrushTip, dirty: Rect): void {
+		const stroke = this.renderer.getActiveStroke();
+		const s = this.settings;
+		if (!stroke || !s) return;
+		const style = TIP_STYLES[tip];
+		const size = s.size;
+		const hardness = clamp(s.hardness, 0, 1);
+		const step = Math.max(1, size * style.spacing);
+		const wrap = new Container();
+		let index = 0;
+		const addDab = (x: number, y: number, pressure: number, angle: number) => {
+			const i = index++;
+			const variant = style.variants > 1 ? Math.floor(hash2(this.seed, i) * style.variants) : 0;
+			const sprite = new Sprite(tipTexture(tip, size, hardness, variant));
+			sprite.anchor.set(0.5, 0.5);
+			sprite.position.set(x, y);
+			sprite.scale.set(style.sizeByPressure(pressure));
+			sprite.alpha = style.flow * style.alphaByPressure(pressure);
+			if (style.turn === 'random') sprite.rotation = hash2(this.seed + 1, i) * Math.PI * 2;
+			else if (style.turn === 'direction') sprite.rotation = angle + Math.PI / 2;
+			sprite.blendMode = style.build === 'max' ? 'max' : 'normal';
+			wrap.addChild(sprite);
+		};
+		const pressureOf = (p: StrokePoint) => clamp(p.pressure ?? 1, 0, 1);
+		const path = this.path;
+		if (path.length === 1) {
+			addDab(path[0].x, path[0].y, pressureOf(path[0]), 0);
+		} else {
+			// Dabs every `step` px along the path, carrying the rest over each
+			// segment so the spacing stays even.
+			// The direction at each point is that of its neighbours, and it
+			// turns smoothly in between: turned tips (bristles) do not jump
+			// at the corners of the path.
+			const dirAt = (k: number) => {
+				const a = path[Math.max(0, k - 1)];
+				const b = path[Math.min(path.length - 1, k + 1)];
+				return Math.atan2(b.y - a.y, b.x - a.x);
+			};
+			let carry = 0;
+			for (let k = 0; k < path.length - 1; k++) {
+				const a = path[k];
+				const b = path[k + 1];
+				const len = Math.hypot(b.x - a.x, b.y - a.y);
+				if (len <= 0) continue;
+				const a0 = dirAt(k);
+				let turn = dirAt(k + 1) - a0;
+				turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+				let t = carry;
+				if (k === 0) {
+					addDab(a.x, a.y, pressureOf(a), a0);
+					t = step;
+				}
+				for (; t <= len; t += step) {
+					const f = t / len;
+					addDab(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, pressureOf(a) + (pressureOf(b) - pressureOf(a)) * f, a0 + turn * f);
+				}
+				carry = t - len;
+			}
+		}
+		this.renderer.app.renderer.render({ container: wrap, target: stroke.target, clear: true });
+		wrap.destroy({ children: true });
+		if (style.grain > 0) {
+			// The paper's valleys take away part of the stroke ('erase'), in
+			// document space: the grain stays put under every stroke.
+			const paper = new TilingSprite({ texture: paperTexture(style.grain), width: dirty.width, height: dirty.height });
+			paper.position.set(dirty.x, dirty.y);
+			paper.tilePosition.set(-dirty.x, -dirty.y);
+			paper.blendMode = 'erase';
+			const holder = new Container();
+			holder.addChild(paper);
+			this.renderer.app.renderer.render({ container: holder, target: stroke.target, clear: false });
+			holder.destroy({ children: true });
+		}
 	}
 
 	/** Renders the live ERASER preview: the ACTIVE LAYER with the dab mask

@@ -12,6 +12,10 @@ interface Option {
 	icon: string;
 	label: string;
 	description: string;
+	/** A picture (data URL, white on transparent; drawn in the text colour)
+	 * shown in the menu instead of the description, which becomes the tooltip.
+	 * Made when the menu first opens. */
+	preview?: () => string;
 }
 	interface Props {
 		options: Option[];
@@ -111,11 +115,15 @@ interface Option {
 {#if open}
 	<div class="isp-menu" use:portal bind:this={menuEl} style="left:{menuPos.x}px; top:{menuPos.y}px; visibility:{placed ? 'visible' : 'hidden'};">
 		{#each options as opt (opt.id)}
-			<button class="isp-item" class:on={opt.id === value} onclick={() => select(opt.id)}>
+			<button class="isp-item" class:on={opt.id === value} class:has-stroke={!!opt.preview} onclick={() => select(opt.id)} title={opt.preview ? opt.description : undefined}>
 				<span class="isp-item-icon">{@render svg(opt.icon)}</span>
 				<span class="isp-item-texts">
 					<span class="isp-item-label">{opt.label}</span>
-					<span class="isp-item-desc">{opt.description}</span>
+					{#if opt.preview}
+						<span class="isp-item-stroke" role="img" aria-label={opt.description} style="--stroke: url({opt.preview()})"></span>
+					{:else}
+						<span class="isp-item-desc">{opt.description}</span>
+					{/if}
 				</span>
 				{#if opt.id === value}<span class="isp-check">✓</span>{/if}
 			</button>

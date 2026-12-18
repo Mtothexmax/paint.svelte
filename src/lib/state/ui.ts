@@ -4,6 +4,7 @@
 import { writable, get } from 'svelte/store';
 import { clamp } from '../core/geometry';
 import type { RGBA } from '../core/color';
+import { BRUSH_TIPS, type BrushTip } from '../core/brushTip';
 import type { MoveToolMode } from '../core/toolMode';
 
 export const activeToolId = writable<string>('brush');
@@ -127,6 +128,8 @@ export const brushSpacing = writable(15); // percent of brush size (Paint.NET st
  * (push pixels along the stroke). */
 export type BrushMode = 'paint' | 'exposure' | 'warp';
 export const brushMode = writable<BrushMode>('paint');
+/** The paint brush's tip (round, pencil, ink …; see render/brushTips.ts). */
+export const brushTip = writable<BrushTip>('round');
 /** Exposure brush: −100 (darker) … 100 (brighter). */
 export const brushExposure = writable(30);
 /** Warp brush: how far pixels follow the stroke, 0…100. */
@@ -168,6 +171,8 @@ if (typeof window !== 'undefined') {
 		const blend = (p as { blend?: unknown } | null)?.blend;
 		if (EXPOSURE_BLENDS.includes(blend as ExposureBlendName)) brushExposureBlend.set(blend as ExposureBlendName);
 		if (p?.mode === 'paint' || p?.mode === 'exposure' || p?.mode === 'warp') brushMode.set(p.mode);
+		const tip = (p as { tip?: unknown } | null)?.tip;
+		if (BRUSH_TIPS.includes(tip as BrushTip)) brushTip.set(tip as BrushTip);
 		if (typeof p?.exposure === 'number') brushExposure.set(Math.max(-100, Math.min(100, Math.round(p.exposure))));
 		if (typeof p?.strength === 'number') brushWarpStrength.set(Math.max(0, Math.min(100, Math.round(p.strength))));
 	} catch {
@@ -179,6 +184,7 @@ if (typeof window !== 'undefined') {
 				KEY,
 				JSON.stringify({
 					mode: get(brushMode),
+					tip: get(brushTip),
 					exposure: get(brushExposure),
 					strength: get(brushWarpStrength),
 					shadows: get(brushExposureShadows),
@@ -193,6 +199,7 @@ if (typeof window !== 'undefined') {
 		}
 	};
 	brushMode.subscribe(save);
+	brushTip.subscribe(save);
 	brushExposure.subscribe(save);
 	brushWarpStrength.subscribe(save);
 	brushExposureShadows.subscribe(save);

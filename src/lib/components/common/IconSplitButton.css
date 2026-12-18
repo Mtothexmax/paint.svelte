@@ -113,7 +113,7 @@
 	z-index: 2500;
 	min-width: 220px;
 	max-width: 300px;
-	max-height: 320px;
+	max-height: min(640px, calc(100vh - 16px));
 	overflow-y: auto;
 	background: linear-gradient(180deg, var(--chrome-hi), var(--chrome-lo));
 	border: 1px solid rgba(0, 0, 0, 0.7);
@@ -169,4 +169,27 @@
 .isp-check {
 	flex: 0 0 auto;
 	color: var(--accent-ring);
+}
+
+/* A sample stroke (brush tips) in the text colour, instead of a description. */
+.isp-item-stroke {
+	display: block;
+	width: 132px;
+	height: 30px;
+	background: currentColor;
+	-webkit-mask: var(--stroke) no-repeat left center / contain;
+	mask: var(--stroke) no-repeat left center / contain;
+}
+
+/* Options with a sample stroke: name on the left, stroke on the right. */
+.isp-item.has-stroke {
+	align-items: center;
+}
+.isp-item.has-stroke .isp-item-texts {
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+}
+.isp-item.has-stroke .isp-item-label {
+	min-width: 92px;
 }
