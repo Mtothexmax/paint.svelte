@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { autoFocus } from '../../state/mobile';
+	import { autoFocus, isMobile } from '../../state/mobile';
+	import { get } from 'svelte/store';
 	// Layer: components. New Image dialog (File > New… / Ctrl+Alt+N).
 	// Uses the shared MovableDialog so it inherits the same Claude-style
 	// chrome panel as every other popup (filter popups, image size, curves,
@@ -23,8 +24,10 @@
 		{ label: 'SVGA (800×600)', w: 800, h: 600 }
 	];
 
-	let width = $state(1920);
-	let height = $state(1080);
+	// Phones are held upright: a new picture starts in portrait there.
+	const portrait = get(isMobile);
+	let width = $state(portrait ? 1080 : 1920);
+	let height = $state(portrait ? 1920 : 1080);
 	let background = $state<'transparent' | 'white' | 'custom'>('transparent');
 	let customColor = $state('#c0392b');
 

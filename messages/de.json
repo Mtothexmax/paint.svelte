@@ -692,6 +692,7 @@
 	"new_from_clipboard": "Neu aus Zwischenablage",
 	"new_from_clipboard_2": "Neu aus Zwischenablage",
 	"new_full_hd_1920_x_1080": "Neu in Full HD (1920×1080)",
+	"new_full_hd_portrait_1080_x_1920": "Neu in Full HD hochkant (1080×1920)",
 	"new_image": "Neues Bild",
 	"new_version": "Neue Version",
 	"next_adjustment": "Nächste Korrektur: {nextDef}",

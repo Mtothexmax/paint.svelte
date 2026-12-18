@@ -46,7 +46,7 @@
 	></button>
 	{#if swap}
 		<button type="button" class="csp-swap" aria-label={m.swap_colours()} title={m.swap_colours()} onclick={swapColors}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L4 7l3 3M4 7h11a5 5 0 0 1 5 5v8M17 20l3-3"/></svg>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2L4 5l3 3M4 5h10a5 5 0 0 1 5 5v9M16 16l3 3 3-3"/></svg>
 		</button>
 	{/if}
 </span>

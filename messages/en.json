@@ -692,6 +692,7 @@
 	"new_from_clipboard": "New from clipboard",
 	"new_from_clipboard_2": "New From Clipboard",
 	"new_full_hd_1920_x_1080": "New Full HD (1920×1080)",
+	"new_full_hd_portrait_1080_x_1920": "New Full HD portrait (1080×1920)",
 	"new_image": "New Image",
 	"new_version": "New version",
 	"next_adjustment": "Next adjustment: {nextDef}",

@@ -221,6 +221,12 @@ test('dialogs put the caret into their first field on a computer, not on a phone
 	await app.setViewportSize({ width: 400, height: 860 });
 	await app.evaluate(async () => (await window.kit.lib('state/mobile.ts')).layoutMode.set('mobile'));
 	expect(await focused()).not.toBe('INPUT');
+	// A new picture on a phone starts upright.
+	await app.evaluate(async () => (await window.kit.lib('services/commandRegistry.ts')).commands.run('file.new'));
+	const inputs = app.locator('input[type=number]');
+	await expect(inputs.nth(0)).toHaveValue('1080');
+	await expect(inputs.nth(1)).toHaveValue('1920');
+	await app.keyboard.press('Escape');
 });
 
 test('strokes bend through the pointer positions; smoothing leaves out small wobbles', async ({ app }) => {
