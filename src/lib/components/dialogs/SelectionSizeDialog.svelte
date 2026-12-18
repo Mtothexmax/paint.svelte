@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { autoFocus } from '../../state/mobile';
 	// Layer: components. Exact selection size — opened by clicking the selection
 	// read-out in the status bar, so a marquee can be sized numerically instead
 	// of dragged to the right pixel.
@@ -76,10 +77,7 @@
 
 	onMount(() => {
 		// Opened to type numbers — put the caret there straight away.
-		queueMicrotask(() => {
-			widthEl?.focus();
-			widthEl?.select();
-		});
+		queueMicrotask(() => autoFocus(widthEl, true));
 	});
 </script>
 

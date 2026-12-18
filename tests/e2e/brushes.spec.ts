@@ -202,3 +202,18 @@ test('the phone colour pair swaps the colours', async ({ app }) => {
 	expect(await app.locator('.isp-label-inline').count()).toBe(0);
 	await app.screenshot({ path: 'C:/Users/mtoth/AppData/Local/Temp/claude/8058e9f3efeb525e/d0f13fdd-39f9-4569-bf29-2a2d81f79dc4/scratchpad/phone.png' });
 });
+
+test('dialogs put the caret into their first field on a computer, not on a phone', async ({ app }) => {
+	const focused = async () => {
+		await app.evaluate(async () => (await window.kit.lib('services/commandRegistry.ts')).commands.run('file.new'));
+		await app.waitForTimeout(300);
+		const tag = await app.evaluate(() => document.activeElement?.tagName ?? '');
+		await app.keyboard.press('Escape');
+		await app.waitForTimeout(200);
+		return tag;
+	};
+	expect(await focused()).toBe('INPUT');
+	await app.setViewportSize({ width: 400, height: 860 });
+	await app.evaluate(async () => (await window.kit.lib('state/mobile.ts')).layoutMode.set('mobile'));
+	expect(await focused()).not.toBe('INPUT');
+});

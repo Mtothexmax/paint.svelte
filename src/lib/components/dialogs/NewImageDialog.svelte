@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { autoFocus } from '../../state/mobile';
 	// Layer: components. New Image dialog (File > New… / Ctrl+Alt+N).
 	// Uses the shared MovableDialog so it inherits the same Claude-style
 	// chrome panel as every other popup (filter popups, image size, curves,
@@ -72,7 +73,7 @@
 	}
 
 	onMount(() => {
-		widthInput?.focus();
+		autoFocus(widthInput);
 		window.addEventListener('keydown', onGlobalKey, true);
 		return () => window.removeEventListener('keydown', onGlobalKey, true);
 	});

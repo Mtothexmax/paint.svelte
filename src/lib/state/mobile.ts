@@ -5,7 +5,7 @@
 // so the layout); a narrow desktop window keeps the desktop shell. View >
 // Desktop / Mobile Layout overrides that (remembered across restarts).
 
-import { derived, writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import { getSettings, saveSettings } from '../services/settingsService';
 
 /** Mobile device / mobile browser mode, from the user agent. */
@@ -53,4 +53,14 @@ export function toggleMobileSheet(sheet: MobileSheet): void {
 
 export function closeMobileSheet(): void {
 	mobileSheet.set(null);
+}
+
+/** Puts the caret into a field a dialog opened for typing, but only on a
+ * computer: on a phone (or any touch-only screen) that would pop up the
+ * on-screen keyboard over half the dialog, unasked. */
+export function autoFocus(el: HTMLInputElement | null | undefined, select = false): void {
+	if (!el || get(isMobile)) return;
+	if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return;
+	el.focus();
+	if (select) el.select();
 }

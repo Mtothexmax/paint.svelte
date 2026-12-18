@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { autoFocus } from '../../state/mobile';
 	// Layer: components. Image > Resize / Canvas Size dialog (Paint.NET style):
 	// switch between resizing the whole image (all layers scaled) and resizing
 	// just the canvas (content placed with a 9-position anchor, transparent
@@ -96,8 +97,7 @@
 		lastEdit = 'w';
 		ax = 0;
 		ay = 0;
-		widthEl?.focus();
-		widthEl?.select();
+		autoFocus(widthEl, true);
 	}
 
 	function updateFromPercent() {
@@ -158,10 +158,7 @@
 	onMount(() => {
 		window.addEventListener('keydown', onGlobalKey, true);
 		// Opened to type numbers — put the caret there straight away.
-		queueMicrotask(() => {
-			widthEl?.focus();
-			widthEl?.select();
-		});
+		queueMicrotask(() => autoFocus(widthEl, true));
 		return () => window.removeEventListener('keydown', onGlobalKey, true);
 	});
 </script>
