@@ -680,7 +680,6 @@
 	"mp_on_the_cpu_can_take_a_long_time": "⚠ {megapixels} MP on the CPU can take a long time.",
 	"multiply": "Multiply",
 	"n1024_x_1024_115_mb_download_webgpu_only": "1024 × 1024 · ~115 MB download · WebGPU only, slower, finer edges",
-	"n1_finger_tool_2_fingers_zoom_pan": "1 finger: tool · 2 fingers: zoom & pan",
 	"n1_right_click_10": "-1 / right-click -10",
 	"n1_right_click_10_2": "+1 / right-click +10",
 	"n512_x_512_94_mb_download_fast_runs_on_webgpu": "512 × 512 · ~94 MB download · fast, runs on WebGPU and CPU",
