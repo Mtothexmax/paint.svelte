@@ -64,6 +64,7 @@
 	import { OPTION_ICONS } from '../common/optionIcons';
 	import { BRUSH_TIPS, type BrushTip } from '../../core/brushTip';
 	import { tipPreview } from '../../render/brushTips';
+	import { isMobile } from '../../state/mobile';
 	import FontDropdown from '../common/FontDropdown.svelte';
 	import { portal } from '../common/portal';
 	import AlignLeftIcon from '../../assets/FormatAlignLeft.svg';
@@ -601,7 +602,7 @@
 		</button>
 	{:else if isPaint && !isPencil}
 		{#if $activeToolId === 'brush'}
-			<IconSplitButton options={BRUSH_OPTIONS} bind:value={brushKind} title={msg.brush_mode()} titleInButton />
+			<IconSplitButton options={BRUSH_OPTIONS} bind:value={brushKind} title={msg.brush_mode()} titleInButton={!$isMobile} />
 			{#if $brushMode === 'exposure'}
 				<ExposureMenu />
 			{:else if $brushMode === 'warp'}

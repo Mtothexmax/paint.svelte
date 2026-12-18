@@ -423,10 +423,14 @@ export class BrushEngine {
 		const dabTex = getDabTexture(size, hardness, aa);
 		const wrap2 = new Container();
 
-		const addDab = (x: number, y: number) => {
+		// Pen pressure (or the size of a finger's touch) narrows the round
+		// brush; a mouse always presses fully.
+		const pr = (p: StrokePoint) => TIP_STYLES.round.sizeByPressure(clamp(p.pressure ?? 1, 0, 1));
+		const addDab = (x: number, y: number, scale = 1) => {
 			const sprite = new Sprite(dabTex);
 			sprite.anchor.set(0.5, 0.5);
 			sprite.position.set(x, y);
+			sprite.scale.set(scale);
 			sprite.blendMode = 'max';
 			wrap2.addChild(sprite);
 		};
@@ -434,9 +438,9 @@ export class BrushEngine {
 		const step = Math.max(0.5, Math.min(2, size * Math.max(0.02, s.spacingRatio ?? 0.1)));
 
 		if (this.path.length === 1) {
-			addDab(this.path[0].x, this.path[0].y);
+			addDab(this.path[0].x, this.path[0].y, pr(this.path[0]));
 		} else {
-			addDab(this.path[0].x, this.path[0].y);
+			addDab(this.path[0].x, this.path[0].y, pr(this.path[0]));
 			for (let i = 0; i < this.path.length - 1; i++) {
 				const p1 = this.path[i];
 				const p2 = this.path[i + 1];
@@ -445,7 +449,7 @@ export class BrushEngine {
 				const nSteps = Math.ceil(dist / step);
 				for (let j = 1; j <= nSteps; j++) {
 					const t = j / nSteps;
-					addDab(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t);
+					addDab(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t, pr(p1) + (pr(p2) - pr(p1)) * t);
 				}
 			}
 		}

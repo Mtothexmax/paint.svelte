@@ -88,6 +88,14 @@ test('the ink pen gets wider the harder one presses', async ({ app }) => {
 	expect(light).toBeLessThan(hard / 2);
 });
 
+test('the round brush is narrower under light pressure', async ({ app }) => {
+	const width = (v: number[]) => column(v).filter((x) => x < 128).length;
+	const light = width(await paint(app, 'round', [{ y: 50, pressure: 0.1 }], 30));
+	const full = width(await paint(app, 'round', [{ y: 50, pressure: 1 }], 30));
+	expect(full).toBeGreaterThanOrEqual(24);
+	expect(light).toBeLessThan(full / 2);
+});
+
 test('finger pressure: real pressure, else the size of the touch, else full', async ({ app }) => {
 	const got = await app.evaluate(async () => {
 		const { penPressure } = await window.kit.lib('components/canvas/stroke.svelte.ts');
@@ -135,4 +143,28 @@ test('the brush dropdown lists the tips and the two other modes', async ({ app }
 	await arrow.click();
 	await items.nth(1).click();
 	expect(await state()).toEqual(['paint', 'pencil']);
+});
+
+test('the phone colour pair swaps the colours', async ({ app }) => {
+	await app.setViewportSize({ width: 400, height: 860 });
+	await app.evaluate(async () => {
+		const mobile = await window.kit.lib('state/mobile.ts');
+		mobile.layoutMode.set('mobile');
+		const ui = await window.kit.lib('state/ui.ts');
+		ui.foregroundColor.set({ r: 255, g: 0, b: 255, a: 255 });
+		ui.backgroundColor.set({ r: 0, g: 0, b: 0, a: 255 });
+		await window.kit.noise(60, 60);
+	});
+	await app.locator('.m-tools .csp-swap').click();
+	const fg = await app.evaluate(async () => {
+		const ui = await window.kit.lib('state/ui.ts');
+		let v: any;
+		ui.foregroundColor.subscribe((x: any) => (v = x))();
+		return v;
+	});
+	expect(fg).toEqual({ r: 0, g: 0, b: 0, a: 255 });
+	// Only the icon in the brush button: no room for its name on a phone.
+	await app.evaluate(async () => (await window.kit.lib('state/ui.ts')).activeToolId.set('brush'));
+	expect(await app.locator('.isp-label-inline').count()).toBe(0);
+	await app.screenshot({ path: 'C:/Users/mtoth/AppData/Local/Temp/claude/8058e9f3efeb525e/d0f13fdd-39f9-4569-bf29-2a2d81f79dc4/scratchpad/phone.png' });
 });

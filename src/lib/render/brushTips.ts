@@ -34,7 +34,7 @@ export interface TipStyle {
 const one = () => 1;
 
 export const TIP_STYLES: Record<BrushTip, TipStyle> = {
-	round: { spacing: 0, build: 'max', flow: 1, sizeByPressure: one, alphaByPressure: one, grain: 0, turn: 'none', variants: 1, hardness: null },
+	round: { spacing: 0, build: 'max', flow: 1, sizeByPressure: (p) => 0.2 + 0.8 * p, alphaByPressure: one, grain: 0, turn: 'none', variants: 1, hardness: null },
 	pencil: {
 		spacing: 0.08,
 		build: 'max',

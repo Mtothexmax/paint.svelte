@@ -13,6 +13,7 @@
 	<!-- Tap a square to edit that colour (the picker shows the same pair). -->
 	<ColorSwatchPair
 		size={50}
+		swap
 		onpick={(slot) => {
 			closeMobileSheet();
 			toggleColorPicker(slot);
