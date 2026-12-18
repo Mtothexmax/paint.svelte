@@ -130,6 +130,8 @@ export type BrushMode = 'paint' | 'exposure' | 'warp';
 export const brushMode = writable<BrushMode>('paint');
 /** The paint brush's tip (round, pencil, ink …; see render/brushTips.ts). */
 export const brushTip = writable<BrushTip>('round');
+/** Pen pressure and finger size change the brush strokes (switchable). */
+export const brushPressure = writable(false);
 /** Exposure brush: −100 (darker) … 100 (brighter). */
 export const brushExposure = writable(30);
 /** Warp brush: how far pixels follow the stroke, 0…100. */
@@ -173,6 +175,8 @@ if (typeof window !== 'undefined') {
 		if (p?.mode === 'paint' || p?.mode === 'exposure' || p?.mode === 'warp') brushMode.set(p.mode);
 		const tip = (p as { tip?: unknown } | null)?.tip;
 		if (BRUSH_TIPS.includes(tip as BrushTip)) brushTip.set(tip as BrushTip);
+		const pressure = (p as { pressure?: unknown } | null)?.pressure;
+		if (typeof pressure === 'boolean') brushPressure.set(pressure);
 		if (typeof p?.exposure === 'number') brushExposure.set(Math.max(-100, Math.min(100, Math.round(p.exposure))));
 		if (typeof p?.strength === 'number') brushWarpStrength.set(Math.max(0, Math.min(100, Math.round(p.strength))));
 	} catch {
@@ -185,6 +189,7 @@ if (typeof window !== 'undefined') {
 				JSON.stringify({
 					mode: get(brushMode),
 					tip: get(brushTip),
+					pressure: get(brushPressure),
 					exposure: get(brushExposure),
 					strength: get(brushWarpStrength),
 					shadows: get(brushExposureShadows),
@@ -200,6 +205,7 @@ if (typeof window !== 'undefined') {
 	};
 	brushMode.subscribe(save);
 	brushTip.subscribe(save);
+	brushPressure.subscribe(save);
 	brushExposure.subscribe(save);
 	brushWarpStrength.subscribe(save);
 	brushExposureShadows.subscribe(save);

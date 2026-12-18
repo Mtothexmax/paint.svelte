@@ -12,6 +12,7 @@
 		brushSpacing,
 		brushMode,
 		brushTip,
+		brushPressure,
 		brushWarpStrength,
 		brushWarpMode,
 		WARP_MODES,
@@ -65,6 +66,7 @@
 	import { BRUSH_TIPS, type BrushTip } from '../../core/brushTip';
 	import { tipPreview } from '../../render/brushTips';
 	import { isMobile } from '../../state/mobile';
+	import PressureIcon from '@material-symbols/svg-400/rounded/stylus.svg';
 	import FontDropdown from '../common/FontDropdown.svelte';
 	import { portal } from '../common/portal';
 	import AlignLeftIcon from '../../assets/FormatAlignLeft.svg';
@@ -602,7 +604,21 @@
 		</button>
 	{:else if isPaint && !isPencil}
 		{#if $activeToolId === 'brush'}
-			<IconSplitButton options={BRUSH_OPTIONS} bind:value={brushKind} title={msg.brush_mode()} titleInButton={!$isMobile} />
+			<IconSplitButton options={BRUSH_OPTIONS} bind:value={brushKind} title={msg.brush_mode()} titleInButton={!$isMobile}>
+				{#snippet header()}
+					<button
+						type="button"
+						class="isp-switch"
+						role="switch"
+						aria-checked={$brushPressure}
+						onclick={() => brushPressure.update((v) => !v)}
+					>
+						<img src={PressureIcon} alt="" draggable="false" />
+						<span class="isp-switch-label">{msg.pressure()}<small>{msg.pen_pressure_and_finger_size_change_the_stroke()}</small></span>
+						<span class="isp-switch-track" aria-hidden="true"></span>
+					</button>
+				{/snippet}
+			</IconSplitButton>
 			{#if $brushMode === 'exposure'}
 				<ExposureMenu />
 			{:else if $brushMode === 'warp'}

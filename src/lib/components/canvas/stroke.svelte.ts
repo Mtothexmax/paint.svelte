@@ -1,6 +1,8 @@
 // Layer: components/canvas. A brush stroke in progress: the engine that paints
 // it and the pointer that draws it.
 import type { Point } from '../../core/geometry';
+import { get } from 'svelte/store';
+import { brushPressure } from '../../state/ui';
 
 interface StrokeEngine {
 	lineTo(p: Point & { pressure?: number }): unknown;
@@ -15,16 +17,20 @@ interface StrokeEngine {
  * harder press covers more), and many neither: then, like a mouse, full.
  */
 export function penPressure(e: PointerEvent): number {
+	if (!get(brushPressure)) return 1;
 	if (e.pointerType === 'pen') return e.pressure > 0 ? e.pressure : 0.5;
 	if (e.pointerType !== 'touch') return 1;
 	// Without real pressure browsers report 0.5 (or 0 / 1) for a touch.
-	if (e.pressure > 0 && e.pressure < 1 && e.pressure !== 0.5) return e.pressure;
+	// Fingers seldom press past about 0.5: that much counts as full.
+	if (e.pressure > 0 && e.pressure < 1 && e.pressure !== 0.5) return clamp01((e.pressure - 0.03) / 0.45);
 	// Contact size in CSS px; 1 (or 0) when the phone does not know it. A
-	// light fingertip touches about 20 px across, a pressed thumb 60 px.
+	// light fingertip touches about 15 px across, a flat finger 40 px.
 	const d = Math.max(e.width || 0, e.height || 0);
-	if (d > 2) return Math.max(0.1, Math.min(1, (d - 12) / 40));
+	if (d > 2) return clamp01((d - 14) / 26);
 	return 1;
 }
+
+const clamp01 = (v: number) => Math.max(0.03, Math.min(1, v));
 
 export class Stroke<E extends StrokeEngine> {
 	/** Created at the first stroke, then kept. */

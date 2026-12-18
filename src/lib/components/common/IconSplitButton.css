@@ -193,3 +193,71 @@
 .isp-item.has-stroke .isp-item-label {
 	min-width: 92px;
 }
+
+/* Controls above the options (e.g. the brush's pressure switch). */
+.isp-header {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding-bottom: 4px;
+	margin-bottom: 4px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.isp-switch {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	background: transparent;
+	border: none;
+	border-radius: 5px;
+	color: var(--text);
+	cursor: pointer;
+	text-align: left;
+}
+.isp-switch:hover {
+	background: rgb(var(--accent-glow-rgb) / 0.25);
+}
+.isp-switch img {
+	width: 20px;
+	height: 20px;
+	filter: invert(1) brightness(0.9);
+}
+.isp-switch-label {
+	flex: 1 1 auto;
+	font-size: 13px;
+	font-weight: 600;
+}
+.isp-switch-label small {
+	display: block;
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--text-dim);
+}
+/* The switch itself: a track with a knob, accent coloured when on. */
+.isp-switch-track {
+	position: relative;
+	flex: none;
+	width: 34px;
+	height: 18px;
+	border-radius: 9px;
+	background: rgba(255, 255, 255, 0.18);
+	transition: background 0.15s;
+}
+.isp-switch-track::after {
+	content: '';
+	position: absolute;
+	left: 2px;
+	top: 2px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.15s;
+}
+.isp-switch[aria-checked='true'] .isp-switch-track {
+	background: var(--accent);
+}
+.isp-switch[aria-checked='true'] .isp-switch-track::after {
+	transform: translateX(16px);
+}

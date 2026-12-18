@@ -9,6 +9,7 @@ async function paint(app: Page, tip: string, strokes: { y: number; pressure: num
 			const { lib } = window.kit;
 			const { openSurfaceAsDocument } = await lib('services/fileService.ts');
 			const ui = await lib('state/ui.ts');
+			ui.brushPressure.set(true);
 			const r = await (await lib('render/EditorRenderer.ts')).rendererReady;
 			const w = 200, h = 100;
 			const c = new OffscreenCanvas(w, h);
@@ -99,6 +100,7 @@ test('the round brush is narrower under light pressure', async ({ app }) => {
 test('finger pressure: real pressure, else the size of the touch, else full', async ({ app }) => {
 	const got = await app.evaluate(async () => {
 		const { penPressure } = await window.kit.lib('components/canvas/stroke.svelte.ts');
+		(await window.kit.lib('state/ui.ts')).brushPressure.set(true);
 		const ev = (o: PointerEventInit) => penPressure(new PointerEvent('pointermove', o));
 		return [
 			ev({ pointerType: 'pen', pressure: 0.3 }),
@@ -111,10 +113,42 @@ test('finger pressure: real pressure, else the size of the touch, else full', as
 	});
 	expect(got[0]).toBeCloseTo(0.3);
 	expect(got[1]).toBe(1);
-	expect(got[2]).toBeCloseTo(0.7);
-	expect(got[3]).toBeCloseTo(0.25);
+	expect(got[2]).toBe(1); // a finger pressing 0.7 is already pressing hard
+	expect(got[3]).toBeCloseTo(8 / 26);
 	expect(got[4]).toBe(1);
 	expect(got[5]).toBe(1);
+});
+
+test('switching pressure off paints every stroke at full size', async ({ app }) => {
+	const got = await app.evaluate(async () => {
+		const { penPressure } = await window.kit.lib('components/canvas/stroke.svelte.ts');
+		const ui = await window.kit.lib('state/ui.ts');
+		const light = () => penPressure(new PointerEvent('pointermove', { pointerType: 'pen', pressure: 0.1 }));
+		let byDefault = true;
+		ui.brushPressure.subscribe((v: boolean) => (byDefault = v))();
+		const off = light();
+		ui.brushPressure.set(true);
+		const on = light();
+		ui.brushPressure.set(false);
+		return { byDefault, on, off };
+	});
+	expect(got.byDefault).toBe(false);
+	expect(got.on).toBeCloseTo(0.1);
+	expect(got.off).toBe(1);
+	await app.evaluate(async () => {
+		await window.kit.noise(60, 60);
+		(await window.kit.lib('state/ui.ts')).activeToolId.set('brush');
+	});
+	// The switch sits at the top of the brush dropdown, which stays open.
+	await app.locator('.isp-arrow').first().click();
+	const sw = app.getByRole('switch', { name: /pressure/i });
+	await expect(sw).toHaveAttribute('aria-checked', 'false');
+	await sw.click();
+	await expect(sw).toHaveAttribute('aria-checked', 'true');
+	await app.waitForTimeout(300);
+	await app.screenshot({ path: 'C:/Users/mtoth/AppData/Local/Temp/claude/8058e9f3efeb525e/d0f13fdd-39f9-4569-bf29-2a2d81f79dc4/scratchpad/druckschalter.png' });
+	await sw.click();
+	await expect(sw).toHaveAttribute('aria-checked', 'false');
 });
 
 test('the brush dropdown lists the tips and the two other modes', async ({ app }) => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
 	import './IconSplitButton.css';
 // Generic split button: [ icon + label | ▾ ]
@@ -24,8 +25,11 @@ interface Option {
 		/** when true, the current option's label is shown as text in the button
 		 * (in addition to its icon) — e.g. for selection ratio modes. */
 		titleInButton?: boolean;
+		/** Extra controls at the top of the menu (e.g. a switch); clicking
+		 * them leaves the menu open. */
+		header?: Snippet;
 	}
-	let { options, value = $bindable(), title = '', titleInButton = false }: Props = $props();
+	let { options, value = $bindable(), title = '', titleInButton = false, header }: Props = $props();
 
 	let btn: HTMLDivElement;
 	let menuEl = $state<HTMLDivElement>();
@@ -114,6 +118,9 @@ interface Option {
 
 {#if open}
 	<div class="isp-menu" use:portal bind:this={menuEl} style="left:{menuPos.x}px; top:{menuPos.y}px; visibility:{placed ? 'visible' : 'hidden'};">
+		{#if header}
+			<div class="isp-header">{@render header()}</div>
+		{/if}
 		{#each options as opt (opt.id)}
 			<button class="isp-item" class:on={opt.id === value} class:has-stroke={!!opt.preview} onclick={() => select(opt.id)} title={opt.preview ? opt.description : undefined}>
 				<span class="isp-item-icon">{@render svg(opt.icon)}</span>
