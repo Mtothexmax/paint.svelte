@@ -1,1 +1,0 @@
-import{ht as e}from"./Dy1VmD9f.js";import"./BOenVmux.js";import{n as t,t as n}from"./B4OKD3G0.js";var r=`jpeg`,i={quality:92,ask:!1},a=e(typeof window>`u`?i:n(r,i));function o(e){a.update(n=>{let i={...n,...e};return t(r,i),i})}export{a as n,o as r,i as t};
